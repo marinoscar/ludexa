@@ -42,6 +42,7 @@ import { api, platformApi } from './api';
 import { ADMIN_SECTIONS } from './config/adminSections';
 import { NAVIGATION } from './config/navigation';
 import { USER_SETTINGS_SECTIONS } from './config/userSettingsSections';
+import { BrandLogo } from './brand/BrandLogo';
 import { NotesPage } from './pages/NotesPage';
 import { AppPlatformHost } from './platformHost';
 import {
@@ -56,6 +57,7 @@ import {
   sliceUserMenuItems,
 } from './slices/manifest';
 import type { SliceRoute } from './slices/slice';
+import { ThemeModeSetting } from './theme';
 
 // The `orgs` feature: the organization cards show only in multi-organization mode.
 declare module '@marinoscar/platform-web/settings/headless' {
@@ -165,15 +167,32 @@ function Home() {
       <Typography color="text.secondary" sx={{ mt: 1 }}>
         Start with your notes, or open Settings.
       </Typography>
+      <Box sx={{ mt: 3 }}>
+        <ThemeModeSetting />
+      </Box>
     </Box>
   );
 }
+
+/** The sign-in page's brand: the Ludexa lockup, and the theme setting (it needs no account). */
+const LOGIN_SLOTS = {
+  Logo: () => (
+    <Box sx={{ display: 'flex', justifyContent: 'center', mb: 1 }}>
+      <BrandLogo variant="lockup" size={56} />
+    </Box>
+  ),
+  AfterContent: () => (
+    <Box sx={{ display: 'flex', justifyContent: 'center', mt: 3 }}>
+      <ThemeModeSetting />
+    </Box>
+  ),
+};
 
 /** The routes. Every settings page is reachable from a registry card (config/). */
 export function AppRoutes() {
   return (
     <Routes>
-      <Route path="/login" element={<LoginPage />} />
+      <Route path="/login" element={<LoginPage slots={LOGIN_SLOTS} />} />
       <Route path="/auth/callback" element={<AuthCallbackPage />} />
       {/* Where the OAuth server sends a person it cannot send back to the client: no sign-in, no API call. */}
       <Route path="/oauth/error" element={<OAuthErrorPage />} />
