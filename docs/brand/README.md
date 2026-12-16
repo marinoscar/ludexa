@@ -7,7 +7,7 @@ The mark, the wordmark, the color theme and the per-game themes for every Ludexa
   <img src="ludexa-banner.png" alt="ludexa: Your games. Your rules. Anywhere." width="100%">
 </picture>
 
-> **Status:** brand direction for a project at the planning stage. No application uses these files yet.
+> **Status:** the web app uses this brand: its theme, fonts, logo and icons ([Theme and fonts in the web app](#theme-and-fonts-in-the-web-app)).
 
 ## The idea
 
@@ -53,11 +53,24 @@ The SVG lockups set the wordmark as live text in Bricolage Grotesque, which only
 Every PNG comes from the SVG masters. After changing one, run from the repository root:
 
 ```bash
-npm i --no-save --no-package-lock @fontsource/bricolage-grotesque @fontsource/dm-sans
+npm ci                                             # the web app depends on @fontsource/bricolage-grotesque and @fontsource/dm-sans
 xvfb-run -a node scripts/brand/render-icons.mjs   # plain `node` on a machine with a desktop
+xvfb-run -a node scripts/brand/render-icons.mjs --only=web    # only the web icons (or --only=docs)
 ```
 
-It needs Playwright with Chromium. Chrome runs with a window, so a machine without a display needs a virtual one (`xvfb-run`). Commit what it writes. When the web and Android apps exist, extend the script to write their icons too, so every surface comes from one source.
+It needs Playwright with Chromium (`require('playwright')`; set `NODE_PATH` if it is installed globally). Chrome runs with a window, never headless, so a machine without a display needs a virtual one (`xvfb-run`). Commit what it writes.
+
+Besides the exports above it writes the web app's icons into `apps/web/public/`:
+
+| File | Source | Use |
+|---|---|---|
+| `icons/icon-192.png`, `icons/icon-512.png` | `ludexa-app-icon.svg` | Manifest, purpose `any` |
+| `icons/maskable-192.png`, `icons/maskable-512.png` | `ludexa-icon-maskable.svg` | Manifest, purpose `maskable` |
+| `icons/apple-touch-icon-180.png` | `ludexa-icon-square.svg` | iOS home screen |
+| `icons/favicon-32.png` | `ludexa-app-icon-small.svg` | PNG favicon |
+| `favicon.svg` | `ludexa-app-icon-small.svg` (copied) | SVG favicon, manifest `any` |
+
+When the Android app exists, extend the script to write its icons too, so every surface comes from one source.
 
 ## Wordmark
 
@@ -128,6 +141,20 @@ A daubed cell is a filled orange circle; a called cell not yet daubed is an outl
 - **Bricolage Grotesque** (700, 800): the wordmark, headings, scores, card ranks and Bingo numbers.
 - **DM Sans** (400 to 700): everything else.
 - Both are bundled with the app (for example through `@fontsource`): Ludexa loads no font from the network, in the APK or on the web (VISION §3).
+
+## Theme and fonts in the web app
+
+All of it lives in `apps/web/src/theme/` and `apps/web/src/brand/`, independent of the shell around it:
+
+- `theme/tokens.ts`: the shell tokens above, light and dark (`SHELL_TOKENS`), and `textPairs(tone)`, every text-on-background pair the shell draws. `theme/contrast.ts`: `contrastRatio(fg, bg)` (WCAG). `src/__tests__/themeTokens.test.ts` fails when any pair falls below 4.5:1 in either mode, or when `packages/shared/identity.json` drifts from the light Primary and Background.
+- `theme/createLudexaTheme.ts`: `createLudexaTheme('light' | 'dark')` builds the MUI theme on the platform shell's theme (so packaged pages keep working) with the tokens as the palette (`primary`, `secondary` = Token, `background`, `text`, `divider`, and `palette.brand` holding every token), DM Sans for text and Bricolage Grotesque for `h1`–`h6` and the `score` typography variant (tabular figures). `FONT_DISPLAY` and `FONT_BODY` are the font stacks for anything drawn outside MUI typography.
+- `theme/ThemeRoot.tsx` and `theme/ThemeModeSetting.tsx`: the theme setting is Light, Dark or System (follows `prefers-color-scheme`). `ThemeRoot` reuses the platform's `ShellRoot`, which switches without a reload and keeps the choice in `localStorage` under `ludexa.theme-mode`: no account, API or network. `ThemeModeSetting` is the picker (shown on the sign-in page and the home page for now); `useShellTheme()` reads and sets the mode from code.
+- `theme/fonts.ts` imports the `@fontsource` weights (Bricolage Grotesque 700 and 800, DM Sans 400 to 700). Vite copies the font files into `dist/assets/`; a font is never inlined as `data:` (`build.assetsInlineLimit`).
+- `brand/BrandLogo.tsx`: `<BrandLogo variant="mark" | "lockup" | "mono" size={40} />`, inline SVG with the masters' geometry (a test compares them), colors from the theme's mode, accessible name "Ludexa" (`decorative` hides it next to a visible name). Inline, so the lockup's wordmark uses the bundled Bricolage Grotesque.
+
+**No network.** `npm run check:offline-assets --workspace=web` (after `npm run build --workspace=web`) scans `apps/web/dist/**/*.{html,js,css,webmanifest}` for a URL in a position the browser loads (CSS `url()` and `@import`, a `src`/`href` of a resource tag, `import()`, `fetch()`, a worker or socket, a `.src`/`.href` assignment, a manifest entry) and checks the brand fonts are bundled files; it exits 1 and lists each problem otherwise (`apps/web/scripts/check-no-external.mjs`; its own tests are `src/__tests__/offlineAssets.test.ts`).
+
+**Content security policy.** The platform's nginx header already sends `font-src 'self' data:` and `img-src 'self' data: blob: https:`, and an app can only add to it (`infra/nginx/app.d/csp/`). The production build therefore adds its own `<meta http-equiv="Content-Security-Policy" content="font-src 'self'; img-src 'self' data: blob:">` (`PAGE_CSP` in `apps/web/vite.config.ts`). Both policies apply and the stricter wins, so the page loads fonts only from its own origin and images only from its origin or inline/local data. The dev server has no meta CSP, so Vite's HMR is unaffected. One effect: a remote avatar picture (a sign-in provider's) is not shown in the production build; the avatar falls back to initials.
 
 ## Usage rules
 
