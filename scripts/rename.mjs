@@ -117,8 +117,8 @@ export function buildStarterPlan(old, next) {
   add('install.sh', old.rawUrl, next.rawUrl, 1, 'the curl | bash URL in the header');
   add('install.sh', old.cloneUrl, next.cloneUrl, 1, 'the default clone URL');
 
-  add('apps/web/public/favicon.svg', `fill="${old.themeColor}"`, `fill="${next.themeColor}"`, 1, 'the favicon plate');
-  add('apps/web/public/icons/source.svg', `fill="${old.themeColor}"`, `fill="${next.themeColor}"`, 1, 'the icon master plate');
+  // The web icons are the Ludexa mark, rendered from docs/brand/ by scripts/brand/render-icons.mjs
+  // (not the starter's identity-coloured plate), so a rename does not edit them.
 
   add('.github/workflows/ci.yml', `POSTGRES_DB: ${old.testDb}`, `POSTGRES_DB: ${next.testDb}`, 2, 'the CI test database (service and job)');
 
