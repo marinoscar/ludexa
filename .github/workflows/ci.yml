@@ -78,6 +78,8 @@ jobs:
       # Unit tests, runPlatformConformance(), web and CLI suites.
       - run: npm test
       - run: npm run build
+      # The production web build loads nothing from the network (fonts, scripts, styles).
+      - run: npm run check:offline-assets --workspace=web
 
       # The db tier: the whole app against the migrated, seeded database.
       - run: npm run prisma:migrate --workspace=api
