@@ -80,6 +80,7 @@ ludexa/
 │   ├── local-storage/    # Persistence abstractions and migrations
 │   └── cloud-sync/       # Durable outbox and reconciliation
 ├── docs/brand/           # Mark, wordmark, color tokens and game themes
+├── docs/decisions/       # Design records (Solitaire rules and scoring)
 ├── infra/                # EAB deployment configuration
 ├── tests/                # Cross-platform and offline acceptance tests
 ├── .github/workflows/
@@ -130,6 +131,8 @@ npm run dev --workspace=web
 The full stack (API, web, nginx, PostgreSQL) runs with Docker Compose; the platform guide has the steps: [docs/platform.md, "Run it"](docs/platform.md#run-it).
 
 Read [VISION.MD](VISION.MD) for the product requirements, UX direction, architecture, game contracts, acceptance tests and roadmap.
+
+Solitaire's rules, scoring, interaction, hints, statistics and accessibility decisions are in [docs/decisions/solitaire.md](docs/decisions/solitaire.md).
 
 ## Brand
 
