@@ -80,6 +80,7 @@ ludexa/
 │   ├── local-storage/    # Persistence abstractions and migrations
 │   └── cloud-sync/       # Durable outbox and reconciliation
 ├── docs/brand/           # Mark, wordmark, color tokens and game themes
+├── docs/decisions/       # Design records (Solitaire rules and scoring)
 ├── infra/                # EAB deployment configuration
 ├── tests/                # Cross-platform and offline acceptance tests
 ├── .github/workflows/
@@ -100,6 +101,8 @@ This repository is at the **planning stage**. No executable application, APK, ba
 The first implementation milestone is to scaffold EAB, prove a fresh APK works in airplane mode, and implement the shared game SDK and local persistence. Only then integrate Solitaire and Bingo and add optional cloud synchronization.
 
 Read [VISION.MD](VISION.MD) for the product requirements, UX direction, architecture, game contracts, acceptance tests and proposed implementation roadmap.
+
+Solitaire's rules, scoring, interaction, hints, statistics and accessibility decisions are in [docs/decisions/solitaire.md](docs/decisions/solitaire.md).
 
 ## Brand
 
