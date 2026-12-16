@@ -168,6 +168,16 @@ export function createLocalStore(backend: Backend, options: StoreOptions = {}): 
     return profile;
   }
 
+  // Outbox entries are drained oldest first. Two writes in the same millisecond
+  // would otherwise tie and sort by their random opId, so this store's entries
+  // get strictly increasing timestamps.
+  let lastOutboxMs = 0;
+  function outboxStamp(): string {
+    const ms = Math.max(clock().getTime(), lastOutboxMs + 1);
+    lastOutboxMs = ms;
+    return new Date(ms).toISOString();
+  }
+
   async function enqueue(tx: Tx, profileId: string, entity: OutboxEntity, entityId: string, payload: unknown): Promise<void> {
     const entry: OutboxEntry = {
       opId: uuid(),
@@ -176,7 +186,7 @@ export function createLocalStore(backend: Backend, options: StoreOptions = {}): 
       entityId,
       payloadVersion: OUTBOX_PAYLOAD_VERSION,
       payload,
-      createdAt: now(),
+      createdAt: outboxStamp(),
       attempts: 0,
     };
     await tx.put('outbox', entry);
