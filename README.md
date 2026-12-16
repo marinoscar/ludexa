@@ -60,7 +60,7 @@ The Android app will load locally packaged web assets, not a remote website. The
 | Deployment and releases | EAB CLI, Docker, Nginx, GitHub Actions, signed APKs |
 | Testing | Vitest, Playwright, Android instrumentation and API integration tests |
 
-## Planned repository layout
+## Repository layout
 
 ```text
 ludexa/
@@ -95,11 +95,41 @@ See [EAB](https://github.com/marinoscar/EnterpriseAppBase) and [Hexactra](https:
 
 ## Getting started
 
-This repository is at the **planning stage**. No executable application, APK, backend, CI workflow or development commands have been implemented yet.
+Ludexa is an npm monorepo on the [EAB starter](docs/platform.md) and the published `@marinoscar/platform-*` packages. It needs **Node 24** (`.nvmrc`) and, for the optional API, PostgreSQL 16 (Docker or local).
 
-The first implementation milestone is to scaffold EAB, prove a fresh APK works in airplane mode, and implement the shared game SDK and local persistence. Only then integrate Solitaire and Bingo and add optional cloud synchronization.
+```bash
+git clone https://github.com/marinoscar/ludexa.git
+cd ludexa
+npm ci
+npm run prisma:generate --workspace=api   # the API's Prisma client
+```
 
-Read [VISION.MD](VISION.MD) for the product requirements, UX direction, architecture, game contracts, acceptance tests and proposed implementation roadmap.
+Checks, exactly as CI runs them (`.github/workflows/ci.yml`):
+
+```bash
+npm run platform:check    # installed migrations, composed schema and infra fragments equal the packages'
+npm run typecheck
+npm run lint
+npm test                  # API (with the platform conformance suites), web and CLI
+npm run build
+```
+
+The API tests read the same environment CI sets (`JWT_SECRET`, `COOKIE_SECRET`, `POSTGRES_*`, `GOOGLE_*`, `INITIAL_ADMIN_EMAIL`); see the `env:` block of the CI workflow for safe test values. The database tier runs against a migrated, seeded PostgreSQL:
+
+```bash
+npm run prisma:migrate --workspace=api && npm run prisma:seed --workspace=api
+npm run test:db --workspace=api
+```
+
+Run the web app (Vite on http://localhost:5173, proxying `/api` to http://localhost:3000):
+
+```bash
+npm run dev --workspace=web
+```
+
+The full stack (API, web, nginx, PostgreSQL) runs with Docker Compose; the platform guide has the steps: [docs/platform.md, "Run it"](docs/platform.md#run-it).
+
+Read [VISION.MD](VISION.MD) for the product requirements, UX direction, architecture, game contracts, acceptance tests and roadmap.
 
 ## Brand
 

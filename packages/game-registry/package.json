@@ -1,0 +1,10 @@
+{
+  "name": "@ludexa/game-registry",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Build-time registry of every game module bundled into the web app and the APK (VISION §5.3).",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": { ".": "./src/index.ts" }
+}
