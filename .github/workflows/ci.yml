@@ -64,6 +64,9 @@ jobs:
 
       - run: npm ci
 
+      # CLAUDE.md imports AGENTS.md and copies none of it.
+      - run: npm run check:agents
+
       # The platform's lock and drift checks: installed migrations, the
       # composed schema and the infra fragments equal what the packages ship.
       - run: npm run platform:check
