@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+import type { AnyGameModule } from '../src';
+import { RegistryError, defineRegistry, getGame, listGames } from '../src';
+import { tallyModule } from '@ludexa/game-test-game';
+
+const withManifest = (patch: Record<string, unknown>): AnyGameModule => ({
+  ...tallyModule,
+  manifest: { ...tallyModule.manifest, ...patch } as AnyGameModule['manifest'],
+});
+
+describe('the build registry', () => {
+  it('registers the test game', () => {
+    expect(listGames().map((g) => g.manifest.id)).toEqual(['test-game']);
+    expect(getGame('test-game')?.manifest.name).toBe('Tally');
+    expect(getGame('nope')).toBeUndefined();
+  });
+});
+
+describe('defineRegistry', () => {
+  it('accepts valid modules in order', () => {
+    const other = withManifest({ id: 'other-game' });
+    const registry = defineRegistry([tallyModule, other]);
+    expect(registry.listGames().map((g) => g.manifest.id)).toEqual(['test-game', 'other-game']);
+  });
+
+  it('rejects a duplicate id', () => {
+    expect(() => defineRegistry([tallyModule, tallyModule])).toThrow(/registered twice/);
+  });
+
+  it.each([
+    [{ offline: false }, /offline/],
+    [{ id: 'Not Kebab' }, /manifest.id must be kebab-case/],
+    [{ version: '1.0' }, /semantic version/],
+    [{ saveSchemaVersion: 0 }, /saveSchemaVersion/],
+    [{ modes: [] }, /manifest.modes/],
+    [{ modes: [{ id: 'a', label: 'A' }, { id: 'a', label: 'B' }] }, /mode ids must be unique/],
+  ])('rejects an invalid manifest %o', (patch, message) => {
+    expect(() => defineRegistry([withManifest(patch)])).toThrow(RegistryError);
+    expect(() => defineRegistry([withManifest(patch)])).toThrow(message);
+  });
+
+  it('rejects a theme with a failing contrast pair', () => {
+    const theme = tallyModule.manifest.theme;
+    const lowContrast = withManifest({ theme: { ...theme, colors: { ...theme.colors, text: '#3F4675' } } });
+    expect(() => defineRegistry([lowContrast])).toThrow(/Contrast text\/ground/);
+  });
+
+  it('rejects an incomplete engine and a missing view', () => {
+    const broken = { ...tallyModule, engine: { ...tallyModule.engine, reduce: undefined }, loadView: undefined } as unknown as AnyGameModule;
+    expect(() => defineRegistry([broken])).toThrow(/engine.reduce is missing[\s\S]*loadView is missing/);
+  });
+});
