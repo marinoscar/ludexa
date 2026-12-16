@@ -1,10 +1,53 @@
 # AGENTS.md
 
-Shared rules for AI assistants working on this app (loaded by OpenCode, and by Claude Code through `CLAUDE.md`). Start at [README.md](README.md).
+Shared rules for every coding agent in this repository (Claude Code, OpenCode and others). This file is the single source of truth: `CLAUDE.md` only imports it (`@AGENTS.md`), and `node scripts/check-agent-sync.mjs` fails CI when that stops being true. Edit this file, never a copy of it. Start at [README.md](README.md) and [VISION.MD](VISION.MD).
 
 ## What this repository is
 
-An app on the published `@marinoscar/platform-*` packages, started from the platform starter. Stack: React 19 + MUI (web), NestJS 11 on Fastify + Prisma 7 + zod (API), PostgreSQL 16, the platform CLI, nginx same-origin, Docker Compose, Node 24.
+**Ludexa** is an offline-first library of casual games for the web (an installable PWA) and Android (an APK with a bundled runtime). It is an app on the published `@marinoscar/platform-*` packages, started from the EnterpriseAppBase (EAB) starter ([docs/platform.md](docs/platform.md)). Stack: React 19 + MUI + Vite (web), pure TypeScript game engines on a small game SDK, IndexedDB for local data, NestJS 11 on Fastify + Prisma 7 + zod and PostgreSQL 16 for the optional cloud API, Node 24.
+
+| Area | Where |
+|---|---|
+| Web app (shell, library, PWA) | `apps/web` |
+| Optional cloud API (EAB) | `apps/api` |
+| CLI (`ludexa`) | `apps/cli` |
+| Android bundled runtime | `apps/android` |
+| Games, one workspace each | `games/<id>` |
+| Game SDK, registry, shared game UI | `packages/game-sdk`, `packages/game-registry`, `packages/game-ui` |
+| Local persistence and backup sync | `packages/local-storage`, `packages/cloud-sync` |
+| Identity and slice manifest | `packages/shared/identity.json`, `packages/shared/slices.json` |
+| Brand, decisions, runbooks | `docs/brand`, `docs/decisions`, `docs/runbooks` |
+
+## MANDATORY: hard product constraints (VISION §1.1)
+
+These are not settings and have no exceptions. Reject any approach that breaks one.
+
+- **Offline by design.** Every game installs, starts, plays, saves and resumes with no network, from the first launch of the APK and after the first load of the PWA.
+- **No runtime server dependency.** The API, a session, a CDN, a remote font or script, or remote configuration is never a gameplay prerequisite. The launch path makes no network call and waits for none.
+- **No ads and no tracking.** No ad SDK, analytics, fingerprinting or third-party beacon, ever.
+- **No mandatory account.** Every game plays as a local guest profile. Sign-in is optional, lives behind Settings → Account, and only adds backup sync.
+- **No interruption of play.** No sign-in prompt, update prompt, sync error or network error appears in front of a game. An expired, revoked or unreachable session pauses sync quietly.
+- **One library, durable progress, same behaviour on Android and web.** Games never read the session; local data is never deleted to recover from an error.
+
+## MANDATORY: issue-driven development
+
+All work is tracked in GitHub issues (`marinoscar/ludexa`). Nothing is implemented, and no branch is created, until an issue exists.
+
+- **Find first.** Search existing issues and reuse a match (`gh api -X GET search/issues -f q='repo:marinoscar/ludexa <terms>'`). If the user names an issue, work that issue.
+- **No issue? File one** in the existing format (see #3): Phase/Parent/Sequence/Prerequisites header, Objective, Implementation contract, Acceptance criteria (checkboxes), Verification. Multi-PR work is an `epic` issue with child issues.
+- **Respect prerequisites.** Don't start an issue whose prerequisites aren't done.
+- **One issue, one branch, one PR.** Branch `issue/<n>-<slug>` from an up-to-date `main`; the PR body says `Fixes #<n>`. When an epic uses an integration branch, issue branches are `epic/<epic>/issue/<n>-<slug>` from `epic/<epic>-<slug>`, issue PRs target that branch and say `Implements #<n>` (closing keywords only work on `main`), and only the epic's PR reaches `main`.
+- **Never push to `main`.** Every change reaches `main` through a reviewed PR with green checks.
+- **Update the issue** with what changed, the exact commands run and their real output. Never claim a test passed that you did not run.
+- **Report status as a table:** Issue # | Name | PR | Status (`Not started`, `In progress`, `Open — awaiting review`, `Merged`, `Blocked — <reason>`).
+
+## MANDATORY: browsers are headful
+
+Browser tests, screenshots and benchmarks run real, headful Chrome or Chromium: Playwright `chromium.launch({ headless: false })`, under `xvfb-run -a` where there is no display (CI, containers, cloud sessions). Never `headless: true`, never `--headless` in any form, never a `chrome-headless-shell` binary. A headless run does not render a page as a player sees it.
+
+## MANDATORY: no real people, companies or user material
+
+Never use real people, companies or material a user shares as examples, fixtures, test data, issues or commits. Use invented placeholders (`Player A`, `Org Alpha`, `@example.test`).
 
 ## MANDATORY: never edit platform code here
 
@@ -32,7 +75,7 @@ README, "Add your first feature" is the recipe for a model, permission, settings
 - Locate code with `grep -rn` before opening a file; read only the files a task names plus their direct neighbours.
 - Use one subagent at a time and hand it the section to read, not the whole document.
 
-## Platform invariants this app must still respect
+## Platform invariants this app must still respect (EAB starter)
 
 The packages enforce these in their own code; your code must not undo them. `apps/api/test/conformance.spec.ts` (`runPlatformConformance()`) checks the first, third and fourth on every `npm test`.
 
@@ -47,18 +90,21 @@ The packages enforce these in their own code; your code must not undo them. `app
 ## Key commands
 
 ```bash
-npm run setup                          # build the CLI and write infra/compose/.env
+npm ci                                 # Node 24 (.nvmrc)
+npm run prisma:generate --workspace=api
 npm run platform:check                 # migrations, composed schema and infra fragments equal the packages'
-npm run typecheck                      # all three workspaces (or --workspace=api|web|cli)
-npm test                               # API (with runPlatformConformance), web and CLI
-npm run test:db --workspace=api        # real-Postgres tier (*.db.spec.ts)
-npm run test:run --workspace=web       # Vitest, single run
+npm run typecheck                      # api, web, cli and every Ludexa package (check:types)
+npm run lint                           # ESLint over packages/, games/ and apps/web/src, 0 warnings
+npm test                               # API (needs the CI env block), web, CLI and every Ludexa package (test:unit)
 npm run build
+npm run check:agents                   # CLAUDE.md imports AGENTS.md and copies none of it
+npm run test:db --workspace=api        # real-Postgres tier (*.db.spec.ts)
+npm run dev --workspace=web            # Vite on :5173, /api proxied to :3000
 cd apps/api && npm run db:compose      # after editing a fragment in apps/api/prisma/fragments/; then prisma:generate
 ```
 
-Run the dev stack with the Compose commands in README, "Run it". Use the `npm run prisma:*` scripts, never bare `npx prisma`.
+A Ludexa package or game defines exactly two scripts, `test:unit` (vitest run) and `check:types` (tsc --noEmit); the root `test` and `typecheck` run them in every workspace. The API tests need the environment in the `env:` block of `.github/workflows/ci.yml`. Use the `npm run prisma:*` scripts, never bare `npx prisma`.
 
 ## Commits
 
-Conventional Commits (`<type>(<scope>): <summary>`), small and single-purpose, a behaviour change with its tests. Do not push or open a pull request unless asked.
+Conventional Commits: `<type>(<scope>): <imperative summary>` (`feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `ci`). Small, single-intent commits; a behaviour change ships with its tests and docs in the same PR. Reference the issue in the PR and, where useful, in commits.
