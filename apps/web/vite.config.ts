@@ -80,6 +80,19 @@ export function renderIndexHtml(html: string, identity: WebIdentity): string {
   return html.replaceAll('%APP_NAME%', escape(identity.productName)).replaceAll('%APP_THEME_COLOR%', identity.themeColor);
 }
 
+/**
+ * The manifest's icons: the Ludexa mark, rendered from docs/brand/ by
+ * `scripts/brand/render-icons.mjs` into public/icons/ ("any" keeps the rounded
+ * plate, "maskable" is full bleed with the mark in the safe zone).
+ */
+export const MANIFEST_ICONS = [
+  { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+  { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+  { src: '/icons/maskable-192.png', sizes: '192x192', type: 'image/png', purpose: 'maskable' },
+  { src: '/icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+  { src: '/favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
+] as const;
+
 /** The web app manifest, from the same identity. */
 export function renderManifest(identity: WebIdentity): string {
   const manifest = {
@@ -89,9 +102,29 @@ export function renderManifest(identity: WebIdentity): string {
     display: 'standalone',
     theme_color: identity.themeColor,
     background_color: identity.backgroundColor,
-    icons: [{ src: '/favicon.svg', sizes: 'any', type: 'image/svg+xml' }],
+    icons: MANIFEST_ICONS,
   };
   return `${JSON.stringify(manifest, null, 2)}\n`;
+}
+
+/**
+ * The page's own Content Security Policy, added as a `<meta>` to the
+ * production build only (the dev server's HMR is left alone). It narrows,
+ * never widens, what the platform's nginx header allows: fonts only from this
+ * origin (the bundled @fontsource files; no `data:` font, see
+ * `assetsInlineLimit`), images only from this origin or inline/local
+ * (`data:`, `blob:`). A meta CSP and a header CSP both apply, so the stricter
+ * one wins for these two directives; the header keeps every other directive.
+ */
+export const PAGE_CSP = "font-src 'self'; img-src 'self' data: blob:";
+
+/** `html` with the page CSP as the first element of `<head>`. */
+export function withPageCsp(html: string, policy = PAGE_CSP): string {
+  return html.replace('<head>', `<head>\n    <meta http-equiv="Content-Security-Policy" content="${policy}" />`);
+}
+
+function pageCspPlugin(): Plugin {
+  return { name: 'app-page-csp', apply: 'build', transformIndexHtml: (html) => withPageCsp(html) };
 }
 
 /** Renders the shell and serves/emits the manifest, so a rename touches identity.json only. */
@@ -112,9 +145,13 @@ function identityPlugin(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), identityPlugin(), serviceWorkerPlugin(), openIdConfigurationNotFound()],
-  // The packaged pages are one chunk until the app splits its routes.
-  build: { chunkSizeWarningLimit: 2000 },
+  plugins: [react(), identityPlugin(), pageCspPlugin(), serviceWorkerPlugin(), openIdConfigurationNotFound()],
+  build: {
+    // The packaged pages are one chunk until the app splits its routes.
+    chunkSizeWarningLimit: 2000,
+    // A font is always its own file: the page CSP allows `font-src 'self'` only, never `data:`.
+    assetsInlineLimit: (file) => (/\.(woff2?|ttf|otf)$/i.test(file) ? false : undefined),
+  },
   // `@app/shared` is a CommonJS workspace package: the dev server must pre-bundle
   // it, as the production build does, or its named exports are missing.
   optimizeDeps: { include: ['@app/shared'] },
