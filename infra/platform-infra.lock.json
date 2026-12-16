@@ -1,0 +1,53 @@
+{
+  "version": "0.1.0-next.46",
+  "identity": {
+    "cliName": "ludexa",
+    "envPrefix": "LUDEXA_",
+    "serviceName": "ludexa-api",
+    "workerImage": "ghcr.io/OWNER/REPO-worker:latest",
+    "testDatabase": "ludexa_test",
+    "testContainer": "ludexa-db-test"
+  },
+  "fragments": {
+    "compose": {
+      "files": {
+        "infra/compose/base.compose.yml": "6ca0d550027e04109d17bbe568e09a94a4736acffe4d7485295ad80a5016f98e",
+        "infra/compose/dev.compose.yml": "5c289ee8d21b816550c677b3dc35de37c7a8a7033bbd3a2b0c7c2b477825d07c",
+        "infra/compose/devdb.compose.yml": "3eb626711e6a4cd68178fe09ed8449c10c9c862782f1797891ad2a61bf9f6441",
+        "infra/compose/prod.compose.yml": "027ca7b6c38af5c056a465d849af205528f78a3c2ebc6a57b7a8534877125e6a",
+        "infra/compose/vps.compose.yml": "66803a7ddd394ec25c7dee610189f0526c51696f55593bada8b889d5adb2d53d",
+        "infra/compose/worker.compose.yml": "b39532287a7f14ebcb9a305d7324f9c705adc21e23a476da0be85e4dcca63550",
+        "infra/compose/worker.build.compose.yml": "8675ce8b0dfb5e8de057d9fed224bea918abfebf6c856d8c643156baf28c27d8",
+        "infra/compose/test.compose.yml": "e90e60e4f9a77cab450f49c7bbe21391ca0f3f45d68b78ce17ce22e6b7645dff",
+        "infra/compose/postgres-init/10-application-role.sh": "a7ea0ac5bdd7fa7537a3653e9e0c92fa8ca512718b1a7de60832666552dfb1f0"
+      },
+      "executable": [
+        "infra/compose/postgres-init/10-application-role.sh"
+      ]
+    },
+    "nginx": {
+      "files": {
+        "infra/nginx/nginx.conf": "e9543d3d1e83781be09f4d3a7e2bb2e9340a10aef55d429edcd6a658e82bb119",
+        "infra/nginx/csp.conf": "ba4bf880363112fc3a1780c1acddc2f394ddd9a208ba84216756504dceb3f839",
+        "infra/nginx/csp.dev.conf": "f5f1f5d84763b501ec76a1381e77e46cc95e36268afc78ebfca4e46dc9eefc02",
+        "infra/nginx/platform/security-headers.conf": "0beb0dfec1aab5c0215ff916b3ac0c26c318cd2da278673f5806b4f40d5ae3c1",
+        "infra/nginx/platform/sse-proxy.conf": "09d146b21acf14a29c8b5b4341b764d23c9be8319ff5d02359bd2c6d0d1cabe0",
+        "infra/nginx/platform/android-app.conf": "f8afebca96460e907d25586cb3fa7754adf82e6e1088cfc1c4a3ac099fe1962e",
+        "infra/nginx/platform/oauth-server.conf": "fc534625b15271b3fc309dbcd678c9bd44874bbbac3f9c1895838c90e1f9c74c"
+      }
+    },
+    "env": {
+      "files": {
+        "infra/compose/.env.example": "0c920085e79d3acc6ba6733fc70e4354e8b887aa46ef3caca5a5177e9724cb91",
+        "infra/compose/.env.worker.example": "46026c6f084e41d25d83cc55c88feac1b5accfcff46aaa1f37832a3f5d8ba26d"
+      }
+    },
+    "telemetry": {
+      "files": {
+        "infra/compose/telemetry.compose.yml": "4b24874db3bc359cad2e0dc0176400a46842f0b21faee7190e1c83a7f11c8f31",
+        "infra/compose/vps.telemetry.compose.yml": "e02c3447feec8a4e7fed7ea0ec4dfb4c44947eeafd0baa5d895894e5b48e32f1",
+        "infra/otel/otel-collector-config.yaml": "4f7f560b7787a8cea8152bd6e22664ae5e262f135f8944287d779647cdca3832"
+      }
+    }
+  }
+}
