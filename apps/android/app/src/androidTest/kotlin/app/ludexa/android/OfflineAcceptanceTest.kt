@@ -143,6 +143,15 @@ fun interface GameDriver {
     fun play(scenario: ActivityScenario<MainActivity>, id: String): DriveOutcome
 }
 
+/**
+ * Plays [id] to its end, or fails: for a check that needs a finished game. A game its UI cannot
+ * finish yet fails here with what is missing (never reported as finished).
+ */
+fun GameDriver.playToTheEnd(scenario: ActivityScenario<MainActivity>, id: String) {
+    val outcome = play(scenario, id)
+    if (outcome is DriveOutcome.NotYetCompletable) fail("$id cannot be played to its end through its UI yet: ${outcome.missing}")
+}
+
 object GameDrivers {
     const val TALLY = "test-game"
     const val SOLITAIRE = "solitaire"
