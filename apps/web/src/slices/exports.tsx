@@ -6,12 +6,13 @@
 import { dataExportSettingsPage } from '@marinoscar/platform-web/exports/ui';
 import { lazy } from 'react';
 
+import { underAccount } from '../config/accountPaths';
 import type { WebSlice } from './slice';
 
 const DataExportPage = lazy(() => import('@marinoscar/platform-web/exports/ui').then((m) => ({ default: m.DataExportPage })));
 
 export const exportsWebSlice: WebSlice = {
   id: 'exports',
-  routes: [{ path: 'settings/data-export', element: <DataExportPage /> }],
-  userCards: [{ group: 'Your data', cards: [{ ...dataExportSettingsPage.card, Icon: dataExportSettingsPage.Icon }] }],
+  routes: [{ path: 'account/settings/data-export', element: <DataExportPage /> }],
+  userCards: [{ group: 'Your data', cards: [underAccount({ ...dataExportSettingsPage.card, Icon: dataExportSettingsPage.Icon })] }],
 };

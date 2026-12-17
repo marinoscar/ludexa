@@ -1,0 +1,90 @@
+# web: the Ludexa app
+
+The web app and the code the Android APK bundles: React 19 + MUI + Vite. It opens straight into the game library, plays every game as a local guest profile, and never needs the network, the API or an account to play (VISION §1.1, §4). Sign-in and administration are a separate module that loads only on its own paths.
+
+```bash
+npm run dev --workspace=web            # Vite on :5173 (/api proxied to :3000; the games need neither)
+npm run test:run --workspace=web       # vitest + jsdom + fake-indexeddb
+npm run typecheck --workspace=web
+npm run build --workspace=web          # dist/
+npm run check:offline-assets --workspace=web   # dist/ loads nothing from another host
+npm run e2e:shell --workspace=web      # headful Chromium under xvfb-run (see "End-to-end" below)
+```
+
+## Routes
+
+Path routes (`createBrowserRouter`, `src/routes.tsx`). The same build runs on the web (nginx answers any extensionless path with `index.html`) and in the APK (its local server does the same), so deep links and reloads work in both.
+
+| Path | Page | Module |
+|---|---|---|
+| `/` | Library: "Pick up where you left off" (Resume), then every game as a card in its own theme | consumer |
+| `/games/:gameId` | Game details: description, modes, Play or Resume per mode | consumer |
+| `/play/:gameId?mode=<mode>` | The game, full-bleed, minimal chrome (back, new game). Mode defaults to the first | consumer |
+| `/stats`, `/achievements` | The active profile's results and unlocks on this device | consumer |
+| `/profiles` | List, add, rename and switch local profiles | consumer |
+| `/settings` | Theme, profile, Account, about/version | consumer |
+| `/account` | "Sign in to back up your progress (optional)"; signed in: link to account settings | account (lazy) |
+| `/account/settings/...`, `/account/notes` | The EAB per-user settings hub and its pages (tokens, connected apps, notifications, profile, danger zone, ...) | account (lazy) |
+| `/admin`, `/admin/settings/...` | Administration: signed in **and** holding an administrator permission (`src/account/adminPermissions.ts`); each page also checks its own | account (lazy) |
+| `/login`, `/auth/callback`, `/activate`, `/oauth/*` | Sign-in, device activation, OAuth consent and error | account (lazy) |
+
+Any other path goes to the library.
+
+## Two modules: consumer and account
+
+- **Consumer** (`src/routes.tsx`, `src/shell/`, `src/pages/consumer/`, `src/services/`): the launch path. It imports no API client, mounts no `AuthProvider` and makes no network request. `src/__tests__/consumerNoApi.test.tsx` renders `/`, `/settings`, `/play/test-game`, `/stats` and `/profiles` with `fetch` and `XMLHttpRequest` spied, and proves neither `src/account/AccountApp.tsx` nor `src/api.ts` is even imported until the player opens Settings → Account.
+- **Account** (`src/account/AccountApp.tsx`, loaded with `React.lazy` by `src/account/AccountGate.tsx`, the router's catch-all): the EAB starter app, unchanged in substance: `AuthProvider`, the identity pages, the platform shell, the two settings hubs (`src/config/`), the admin pages and the optional slices (`src/slices/`, set up when the module loads). Only it imports `src/api.ts`. The packaged per-user cards point at `/settings/...`; `src/config/accountPaths.ts` (`underAccount`) moves them under `/account/settings/...`. Issue #13 builds the real sign-in and linking here.
+
+## The consumer shell
+
+`src/shell/ConsumerShell.tsx`: the Ludexa lockup, the five destinations (`src/shell/navigation.ts`) in the top bar from 600 px and in a bottom bar below it (both are in the page; CSS shows one, so nothing flashes), a skip link, a visible focus ring (`focusStyles`), 48 px targets and the quiet status chip (`src/shell/StatusChip.tsx`). The play page has its own minimal chrome in the game's colours.
+
+## Services (`src/services/`)
+
+| Module | What |
+|---|---|
+| `appStore.ts` | `openAppStore(): Promise<{ store, health, defaultProfile }>`: the one `LocalStore` (Dexie), opened lazily; `ensureDefaultProfile()` silently; `requestPersistentStorage()` in the background. If IndexedDB can't be used, a memory store with `health: 'unavailable'` (games still play). `setLocalStoreFactory(f \| null)` for tests. |
+| `profiles.tsx` | `<ProfilesProvider>` and `useProfiles()`: `{ store, health, profiles, activeProfile, dataVersion, switchProfile, createProfile, renameProfile, touch }`. The active profile id is the global setting `ludexa.activeProfileId`. `useActiveProfile()`. |
+| `saveStore.ts` | `createSaveStore(store): SaveStorePort`, the SDK's save port over local storage (below). |
+| `envelope.ts` | The session state envelope: `{ envelope: 1, game, meta: { gameVersion, activeMs, startedAt } }`. |
+| `resilientSaveStore.ts` | `createResilientSaveStore(primary, onDegraded)`: the first storage failure (not a revision conflict) moves the session to memory and calls `onDegraded` once; play continues. |
+| `settingsPort.ts` | `loadSettingsPort(store, profileId, gameId, onError?)`: the SDK's synchronous `SettingsPort`, preloaded. `game.<gameId>.<key>` is stored in the game scope as `<key>`; other keys (`ludexa.*`) in the profile scope. |
+| `playSession.ts` | `openPlaySession({ game, store, profileId, mode, onStorageFailure?, onSnapshot? })`: settings, save store, controller, `start()` (starts are queued, so two quick mounts resume one save instead of dealing two). |
+| `gameViews.ts` | `loadGameView(game)` (cached) and `preloadGameViews()`: the library warms every game's view and the Latin font faces when idle. |
+| `sessions.ts` | `useActiveSessions(gameId?)`: the active profile's active sessions, newest first; unreadable saves are quarantined (kept, never deleted) and reported in `setAside`. `playPath(gameId, mode?)`. |
+| `status.ts` | `useOfflineStatus()`, `setPrecacheSource(source)`, `usePendingSync()`, `setPendingSyncSource(source)`, `createStatusSource(initial)` (below). |
+
+### How a save maps to local storage
+
+| SDK `StoredSave` | `@ludexa/local-storage` `GameSession` |
+|---|---|
+| `id`, `profileId`, `gameId`, `mode`, `seed`, `saveSchemaVersion`, `revision` | the same fields |
+| `state` | `state.game` |
+| `gameVersion`, `activeMs`, `startedAt` | `state.meta` (the session record has no field for them) |
+| `status` | `status` (`corrupt` reads as `abandoned`) |
+| `updatedAt` | `updatedAt` (ISO → epoch ms) |
+
+- `loadActive(profileId, gameId, mode)`: the newest active session of that mode.
+- `save(save, expectedRevision)`: `0` (or none, and absent) creates the session; otherwise `saveSession` with `expectedRevision`. Local storage's `ConflictError` becomes the SDK's `RevisionConflictError`.
+- `finish(sessionId, status)`: closes an active session; a no-op when `recordResult` already closed it.
+- `recordResult(result)`: outcome from `result.result.outcome` (`won`, `lost`, `abandoned`; a result without one is `won`), `score` and `moves` when the result has them, `activeTimeMs` from the SDK's `activeMs`, `data: { gameVersion, result }`. The local result id is a UUID chosen by local storage; one result per session makes a retry record nothing.
+
+### Status hooks (for #9 and #22)
+
+- `useOfflineStatus()` → `{ kind, label, description }`: `Offline ready` only when storage is usable **and** the precache source reports `true`; `Saved on this device` when storage is usable; `Not saving` when it is not. Never an error colour or dialog. The PWA (#9) calls `setPrecacheSource({ get, subscribe })` with its precache state (`true`, `false` or `null` for unknown).
+- `usePendingSync()` → the pending count, or `null` (shown only when not `null`). Cloud sync (#22) calls `setPendingSyncSource(...)` once the player is signed in (#13), and `setPendingSyncSource(null)` on sign-out.
+
+## How a game is mounted
+
+The registry (`@ludexa/game-registry`) lists every bundled game. `/play/:gameId` finds the module, loads its view (`module.loadView()`, cached) and opens a session (`openPlaySession`): `controller.start()` resumes the active save of the profile, game and mode, or deals a new game. The page renders `<View state dispatch services theme manifest />` with the snapshot's state, `dispatch` going to `controller.dispatch`, `services` from `createGameServices` and the manifest's own theme. `visibilitychange` calls `background()`/`foreground()` (saves and pauses the active-time clock); `pagehide` saves and flushes; leaving the page saves. "New game" abandons the current session and deals another. A storage failure shows "Progress can't be saved on this device right now" and play continues in memory.
+
+## End-to-end (`e2e/shell.e2e.mjs`)
+
+Headful Chromium (never headless), Playwright from the require path (`NODE_PATH`), against `vite preview` on port 5310 (or `BASE_URL`). Every request to `/api` is aborted and counted (must be 0). At 360, 390, 768, 1024, 1440 px and 640x360 / 844x390 landscape it plays Tally, leaves, resumes once and finishes; checks no horizontal overflow, no clipped navigation or status text, 48 px targets, and that the result was recorded once. Then, offline after the first load, it navigates the SPA and plays a whole game; checks `/account` offers optional sign-in with the API unreachable and `/admin` without a session leaves administration; and measures the cold start (navigation start to the `ludexa:library-interactive` mark, CPU throttled 4x, median of `COLD_RUNS`, first visit and repeat launch). Screenshots and `results.json` go to `SHOTS_DIR` (default `e2e/results/`, git-ignored).
+
+```bash
+npm run build --workspace=web
+NODE_PATH=/path/to/node_modules npm run e2e:shell --workspace=web
+```
+
+A cold reload with the network off needs the PWA's precache (#9); until then the e2e proves offline play after the first load.

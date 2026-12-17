@@ -2,8 +2,8 @@ import { useMemo, type ReactNode } from 'react';
 import { PlatformHostProvider, type PlatformWebHost } from '@marinoscar/platform-web/core';
 import { useAuth, useOAuthServerFeature, usePermissions } from '@marinoscar/platform-web/identity/headless';
 
-import { platformApi } from './api';
-import { useSliceFeatures } from './slices/manifest';
+import { platformApi } from '../api';
+import { useSliceFeatures } from '../slices/manifest';
 
 /** The host every packaged page reads: the transport, who is looking, what they may do. */
 export function AppPlatformHost({ children }: { children: ReactNode }) {

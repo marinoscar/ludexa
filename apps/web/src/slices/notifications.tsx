@@ -61,7 +61,7 @@ export const notificationsWebSlice: WebSlice = {
   banners: [PermissionBanner],
   routes: [
     // Any signed-in user may edit their own preferences.
-    { path: 'settings/notifications', element: <UserNotificationsPage /> },
+    { path: 'account/settings/notifications', element: <UserNotificationsPage /> },
     { path: 'admin/settings/notifications', permission: 'system_settings:read', element: <NotificationSettingsPage /> },
     { path: 'admin/settings/push', permission: 'push:read', element: <PushConfigPage /> },
     // Either string admits: the system one (every user) or the org one (that organization's members).
@@ -108,7 +108,7 @@ export const notificationsWebSlice: WebSlice = {
           title: 'Notifications',
           description: 'Choose which events notify you, and whether they arrive by email or in your browser.',
           Icon: NotificationsIcon,
-          path: '/settings/notifications',
+          path: '/account/settings/notifications',
         },
       ],
     },
