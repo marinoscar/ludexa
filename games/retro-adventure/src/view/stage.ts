@@ -1,5 +1,5 @@
 /**
- * The stage box (#87; #94 adds letterboxing, foldables, rotation and fullscreen):
+ * The stage box (#87; #94 fits the picture inside it, `viewport.ts`, `useStageFit.ts`):
  * the 8:5 picture scales to its box with crisp pixels, and the box is never
  * taller than the screen leaves room for, so the health and time row inside the
  * picture is always on screen (touch controls sit outside the box).

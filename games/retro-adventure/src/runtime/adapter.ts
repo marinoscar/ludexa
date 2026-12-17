@@ -5,7 +5,7 @@
  * `destroy` is idempotent and leaves nothing of any generation running.
  */
 import type { InputReader, LegacyConfig, LegacyEvent } from './host';
-import type { LegacyProbe, LegacySession, MountOptions } from './legacy-runtime';
+import type { AudioState, LegacyProbe, LegacySession, MountOptions } from './legacy-runtime';
 import type { PreparedPack } from './pack';
 import { clampMix, DEFAULT_MIX, type AudioMix } from './sound-mix';
 import type { RuntimeCheckpoint, RuntimeEvent, RuntimeEventPayload, RuntimeListener } from './runtime-events';
@@ -16,6 +16,8 @@ export interface StartOptions {
   readonly timed: boolean;
   /** Guard strength 0–100. */
   readonly strength?: number;
+  /** 'canvas' after a lost WebGL picture (#94); default 'auto' (WebGL where it works). */
+  readonly renderer?: 'auto' | 'canvas';
 }
 
 export interface RuntimeViewport {
@@ -37,6 +39,10 @@ export interface RuntimeSnapshot {
   /** What the view last set; reapplied to every generation (#94 uses them). */
   readonly viewport: RuntimeViewport | null;
   readonly audio: RuntimeAudio;
+  /** The session's audio context (#94). */
+  readonly audioState: AudioState;
+  /** The renderer Phaser chose (#94). */
+  readonly renderer: 'webgl' | 'canvas' | null;
 }
 
 export interface AdventureRuntime {
@@ -53,6 +59,8 @@ export interface AdventureRuntime {
   setReducedFlashing(on: boolean): void;
   /** Restart the current level at its entry state; the campaign clock goes on (#93). */
   restartLevel(): void;
+  /** Start sound after a tap or key press (#94). */
+  unlockAudio(): void;
   /** Whether the original screen-region gestures drive the hero (#88's Classic gestures style). Off by default. */
   setClassicGestures(on: boolean): void;
   pause(): void;
@@ -175,6 +183,8 @@ export function createAdventureRuntime(options: AdventureRuntimeOptions): Advent
           classicGestures: () => classicGestures,
           audio,
           reducedFlashing: () => reducedFlashing,
+          renderer: start.renderer ?? 'auto',
+          onGraphicsLost: () => emit(gen, { type: 'graphicsLost' }),
           onEvent: (event) => forward(gen, start)(event),
         });
       } catch (error) {
@@ -210,6 +220,9 @@ export function createAdventureRuntime(options: AdventureRuntimeOptions): Advent
       if (destroyed || !session) return;
       session.restartLevel();
     },
+    unlockAudio() {
+      if (!destroyed) session?.unlockAudio();
+    },
     pause() {
       pausedWanted = true;
       session?.pause();
@@ -220,7 +233,7 @@ export function createAdventureRuntime(options: AdventureRuntimeOptions): Advent
     },
     snapshot() {
       if (destroyed || !session) return null;
-      return { sessionId, generation, paused: session.paused, elapsedMs: session.clock.elapsedMs(), clockStarted: session.clock.started, probe: session.probe(), viewport, audio };
+      return { sessionId, generation, paused: session.paused, elapsedMs: session.clock.elapsedMs(), clockStarted: session.clock.started, probe: session.probe(), viewport, audio, audioState: session.audioState(), renderer: session.renderer() };
     },
     subscribe(listener) {
       if (destroyed) return () => undefined;

@@ -24,6 +24,8 @@ export type RuntimeEventPayload =
   | { readonly type: 'died'; readonly level: number }
   | { readonly type: 'campaignCompleted'; readonly level: number }
   | { readonly type: 'timerExpired'; readonly level: number }
+  /** The WebGL picture was lost (#94): the view restarts from the campaign's checkpoint on canvas. */
+  | { readonly type: 'graphicsLost' }
   | { readonly type: 'recoverableError'; readonly code: 'asset_missing'; readonly detail: string }
   | { readonly type: 'fatalError'; readonly code: 'pack_failed' | 'mount_failed'; readonly detail: string };
 

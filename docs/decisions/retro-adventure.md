@@ -260,3 +260,34 @@ Only after all of that passes can the room-safe kind be added to `CHECKPOINT_KIN
 **Evidence.**
 - Vitest: `test/menus.test.tsx`, `test/sound-mix.test.ts`, `test/adapter.test.ts` (sound, flashing, restart), and the web app's `playPath.test.ts`.
 - `apps/web/e2e/retro-adventure-menus.e2e.mjs` (headful), with screenshots at 360 × 740, 844 × 390 and 1280 × 800.
+
+## 14. Every screen, full screen, sound and a lost picture (#94)
+
+**Fit.** The engine draws a 320 × 200 (8:5) picture at twice its size. `src/view/viewport.ts` picks the size on screen:
+- a whole number of device pixels per picture pixel, when that keeps at least 80% of the largest fit;
+- otherwise the largest fit, still drawn without smoothing.
+
+The picture is centred, and the rest of its box is letterboxed. `useStageFit` measures again on every resize, rotation, fold and full-screen change (ResizeObserver and the visual viewport). Only the picture's size changes: the game, its canvas and its clock go on. The game's area keeps clear of notches and the gesture bar (`env(safe-area-inset-*)`).
+
+**Full screen** is a button in the pause menu, so the request always follows a tap or a key. It uses the Fullscreen API on the game's area; leaving the game leaves full screen. When the browser refuses, the menu says that full screen isn't available here and the game goes on. The Android shell has no full-screen capability. Whether the Android web view grants the Fullscreen API is **unverified** (#99).
+
+**Wake lock.** The screen is held awake only while the game is playing. Pausing, hiding the page or leaving releases it, and a refusal or a missing API changes nothing.
+
+**Sound.**
+- Browsers keep a page's audio suspended until a gesture, so the first tap or key press on the game screen resumes Phaser's audio context.
+- Phaser mutes on pause (`muteOnPause`), and the view pauses on hide and on a lost focus.
+- Leaving destroys the game, which closes its audio context, so nothing plays after exit.
+- Every sound comes from the pack on the device, so sound needs no network.
+
+**A lost WebGL picture.** The session listens for `webglcontextlost` on its canvas. When it fires, the session pauses itself, and the view starts a new generation on the canvas renderer from the campaign's checkpoint: the start of the current level, with the clock as last synced. While it restarts, the view says *The picture was lost. Restarting this level…*. The saved campaign is not touched. Phaser 2.6.2 does not restore its textures after a WebGL loss, so the canvas renderer, which needs no GPU context, is the recovery path. It stays in use for the rest of that visit.
+
+**Evidence.**
+- Vitest: `test/viewport.test.ts` (fit, full screen refusal, wake lock).
+- `apps/web/e2e/retro-adventure-screen.e2e.mjs`, headful:
+  - six screen sizes: compact portrait, phone landscape, fold cover, unfolded, tablet, desktop;
+  - rotation and folding without a restart;
+  - full screen and back;
+  - the wake lock;
+  - sound after a key press and with the network off, and closed after exit;
+  - a forced `WEBGL_lose_context` recovering on canvas with the save unchanged.
+- **Unverified** until #99: real phones, a real foldable, and the Android web view's full screen and wake lock.

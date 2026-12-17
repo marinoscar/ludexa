@@ -33,6 +33,9 @@ function fakeMount() {
       resume: () => (paused = false),
       restartLevel: vi.fn(),
       setAudio: vi.fn(),
+      unlockAudio: vi.fn(),
+      audioState: () => 'running' as const,
+      renderer: () => 'webgl' as const,
       destroy() {
         s.destroyCalls += 1;
         destroyed = true;
