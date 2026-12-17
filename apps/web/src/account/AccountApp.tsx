@@ -38,15 +38,16 @@ import { ShellAppBar, ShellLayout, ShellUserMenu } from '@marinoscar/platform-we
 import { UserTimeZoneSync } from '@marinoscar/platform-web/timezone/headless';
 import type { ReactElement, ReactNode } from 'react';
 
-import { api, platformApi } from './api';
-import { ADMIN_SECTIONS } from './config/adminSections';
-import { NAVIGATION } from './config/navigation';
-import { USER_SETTINGS_SECTIONS } from './config/userSettingsSections';
-import { BrandLogo } from './brand/BrandLogo';
-import { NotesPage } from './pages/NotesPage';
+import { api, platformApi } from '../api';
+import { ADMIN_SECTIONS } from '../config/adminSections';
+import { NAVIGATION } from '../config/navigation';
+import { USER_SETTINGS_SECTIONS } from '../config/userSettingsSections';
+import { BrandLogo } from '../brand/BrandLogo';
+import { NotesPage } from '../pages/NotesPage';
 import { AppPlatformHost } from './platformHost';
 import {
   beforeLogout,
+  setupSlices,
   sliceAppBarActions,
   sliceBanners,
   sliceHostedProviders,
@@ -55,9 +56,15 @@ import {
   sliceRoutes,
   sliceShellProviders,
   sliceUserMenuItems,
-} from './slices/manifest';
-import type { SliceRoute } from './slices/slice';
-import { ThemeModeSetting } from './theme';
+} from '../slices/manifest';
+import type { SliceRoute } from '../slices/slice';
+import { ThemeModeSetting } from '../theme';
+import { AccountPage } from './AccountPage';
+import { ADMIN_PERMISSIONS } from './adminPermissions';
+
+// Each enabled optional slice configures itself once, when this module loads
+// (the notification client, the link renderers): never on the consumer launch path.
+setupSlices();
 
 // The `orgs` feature: the organization cards show only in multi-organization mode.
 declare module '@marinoscar/platform-web/settings/headless' {
@@ -81,6 +88,18 @@ function Gate({ permission, children }: { permission: string; children: ReactEle
   return (
     <RequirePermission permission={permission} fallback={<Navigate to="/" replace />}>
       {children}
+    </RequirePermission>
+  );
+}
+
+/**
+ * Administration is for administrators only: signed in AND holding one of the
+ * permissions that open a Console card. Anyone else goes back to the games.
+ */
+function AdminGate() {
+  return (
+    <RequirePermission permissions={[...ADMIN_PERMISSIONS]} fallback={<Navigate to="/" replace />}>
+      <Outlet />
     </RequirePermission>
   );
 }
@@ -157,7 +176,8 @@ function guarded(route: SliceRoute): ReactElement {
   );
 }
 
-function Home() {
+/** The administrators' welcome page (`/admin`). */
+function AdminHome() {
   const { user } = useAuth();
   return (
     <Box>
@@ -165,7 +185,7 @@ function Home() {
         Welcome{user?.displayName ? `, ${user.displayName}` : ''}
       </Typography>
       <Typography color="text.secondary" sx={{ mt: 1 }}>
-        Start with your notes, or open Settings.
+        Open Administration to manage users, jobs and this deployment.
       </Typography>
       <Box sx={{ mt: 3 }}>
         <ThemeModeSetting />
@@ -188,7 +208,15 @@ const LOGIN_SLOTS = {
   ),
 };
 
-/** The routes. Every settings page is reachable from a registry card (config/). */
+/** Slice routes split by where they live: a user's own pages under /account, administration under /admin. */
+const sliceAccountRoutes = sliceRoutes.filter((route) => !route.path.startsWith('admin'));
+const sliceAdminRoutes = sliceRoutes.filter((route) => route.path.startsWith('admin'));
+
+/**
+ * The account module's routes (absolute paths: the consumer router mounts this
+ * module on its catch-all). Every settings page is reachable from a registry
+ * card (config/). `/account` itself needs no sign-in; everything else does.
+ */
 export function AppRoutes() {
   return (
     <Routes>
@@ -196,46 +224,54 @@ export function AppRoutes() {
       <Route path="/auth/callback" element={<AuthCallbackPage />} />
       {/* Where the OAuth server sends a person it cannot send back to the client: no sign-in, no API call. */}
       <Route path="/oauth/error" element={<OAuthErrorPage />} />
+      {/* Settings -> Account: optional sign-in. Signed out it offers sign-in; signed in it links to the account settings. */}
+      <Route path="/account" element={<AccountPage />} />
       {/* Slice routes that need no sign-in (the sharing slice's public link page). */}
       {slicePublicRoutes.map((route) => (
         <Route key={route.path} path={`/${route.path}`} element={<Suspense fallback={spinner}>{route.element}</Suspense>} />
       ))}
       <Route element={<RequireAuth loading={spinner} />}>
         {/* Device activation (`<cli> login`, the Android app): signed in, full
-            screen, outside the shell. Without it the catch-all sends /activate home. Its
-            API client comes from IdentityWebAdaptersProvider below (no shell here). */}
-        <Route path="activate" element={<ActivateDevicePage />} />
+            screen, outside the shell. Its API client comes from
+            IdentityWebAdaptersProvider below (no shell here). */}
+        <Route path="/activate" element={<ActivateDevicePage />} />
         {/* OAuth consent: signed in, full screen, outside the shell, like /activate. */}
-        <Route path="oauth/consent" element={<OAuthConsentPage />} />
+        <Route path="/oauth/consent" element={<OAuthConsentPage />} />
         <Route element={shell}>
-          <Route index element={<Home />} />
-          <Route path="notes" element={<Gate permission="notes:read"><NotesPage /></Gate>} />
-          <Route path="settings" element={<Hub sections={USER_SETTINGS_SECTIONS} hubKey="user-settings-hub" title="Settings" subtitle="Manage your account preferences." />} />
-          <Route path="settings/tokens" element={<UserTokensPage />} />
-          <Route path="settings/connected-apps" element={<ConnectedAppsPage />} />
-          <Route path="admin/settings" element={<Hub sections={ADMIN_SECTIONS} hubKey="admin-settings-hub" title="Administration" subtitle="Users, background jobs and the health of this deployment." />} />
-          <Route path="admin/settings/users" element={<Gate permission="users:read"><UsersPage /></Gate>} />
-          <Route path="admin/settings/oauth-clients" element={<Gate permission="oauth_clients:read"><OAuthClientsPage /></Gate>} />
-          <Route path="admin/settings/organization" element={<Gate permission="org_members:read"><OrganizationPage /></Gate>} />
-          <Route
-            path="admin/settings/organizations"
-            element={
-              <Gate permission="organizations:read">
-                <OrganizationsPage
-                  renderActions={(organization, { refresh }) => <OffboardOrganizationButton organization={organization} onCompleted={refresh} />}
-                />
-              </Gate>
-            }
-          />
-          <Route path="admin/settings/jobs" element={<Gate permission="jobs:read"><JobsPage /></Gate>} />
-          <Route path="admin/settings/jobs/insights" element={<Gate permission="jobs:read"><JobInsightsPage /></Gate>} />
-          <Route path="admin/settings/doctor" element={<Gate permission="system_settings:read"><DoctorPage /></Gate>} />
-          <Route path="settings/danger-zone" element={<UserDangerZonePage />} />
-          <Route path="admin/settings/factory-reset" element={<Gate permission={factoryResetSettingsPage.card.permission!}><FactoryResetPage /></Gate>} />
-          {/* The enabled optional slices' pages (packages/shared/slices.json; src/slices/). */}
-          {sliceRoutes.map((route) => (
+          <Route path="account/notes" element={<Gate permission="notes:read"><NotesPage /></Gate>} />
+          <Route path="account/settings" element={<Hub sections={USER_SETTINGS_SECTIONS} hubKey="user-settings-hub" title="Account settings" subtitle="Manage your account preferences." />} />
+          <Route path="account/settings/tokens" element={<UserTokensPage />} />
+          <Route path="account/settings/connected-apps" element={<ConnectedAppsPage />} />
+          <Route path="account/settings/danger-zone" element={<UserDangerZonePage />} />
+          {/* The enabled optional slices' own pages for the user (packages/shared/slices.json; src/slices/). */}
+          {sliceAccountRoutes.map((route) => (
             <Route key={route.path} path={route.path} element={guarded(route)} />
           ))}
+          <Route element={<AdminGate />}>
+            <Route path="admin" element={<AdminHome />} />
+            <Route path="admin/settings" element={<Hub sections={ADMIN_SECTIONS} hubKey="admin-settings-hub" title="Administration" subtitle="Users, background jobs and the health of this deployment." />} />
+            <Route path="admin/settings/users" element={<Gate permission="users:read"><UsersPage /></Gate>} />
+            <Route path="admin/settings/oauth-clients" element={<Gate permission="oauth_clients:read"><OAuthClientsPage /></Gate>} />
+            <Route path="admin/settings/organization" element={<Gate permission="org_members:read"><OrganizationPage /></Gate>} />
+            <Route
+              path="admin/settings/organizations"
+              element={
+                <Gate permission="organizations:read">
+                  <OrganizationsPage
+                    renderActions={(organization, { refresh }) => <OffboardOrganizationButton organization={organization} onCompleted={refresh} />}
+                  />
+                </Gate>
+              }
+            />
+            <Route path="admin/settings/jobs" element={<Gate permission="jobs:read"><JobsPage /></Gate>} />
+            <Route path="admin/settings/jobs/insights" element={<Gate permission="jobs:read"><JobInsightsPage /></Gate>} />
+            <Route path="admin/settings/doctor" element={<Gate permission="system_settings:read"><DoctorPage /></Gate>} />
+            <Route path="admin/settings/factory-reset" element={<Gate permission={factoryResetSettingsPage.card.permission!}><FactoryResetPage /></Gate>} />
+            {/* The enabled optional slices' administration pages. */}
+            {sliceAdminRoutes.map((route) => (
+              <Route key={route.path} path={route.path} element={guarded(route)} />
+            ))}
+          </Route>
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
@@ -258,7 +294,8 @@ const identityApi = createIdentityApi(platformApi);
 /** The OAuth pages' client, for the same reason (the consent page renders outside the shell). */
 const oauthApi = createOAuthServerApi(platformApi);
 
-export default function App() {
+/** The account module: the EAB identity, account and administration app, mounted only on its own paths. */
+export default function AccountApp() {
   return (
     <AuthProvider client={api} onBeforeLogout={beforeLogout}>
       {/* Every packaged time renders in the signed-in user's profile time zone (cleared on sign-out). */}

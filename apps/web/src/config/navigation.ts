@@ -4,12 +4,13 @@ import SettingsIcon from '@mui/icons-material/Settings';
 import StickyNote2OutlinedIcon from '@mui/icons-material/StickyNote2Outlined';
 import type { ShellNavigation } from '@marinoscar/platform-web/shell/headless';
 
-import { sliceConsolePermissions } from '../slices/manifest';
+import { ADMIN_PERMISSIONS } from '../account/adminPermissions';
 import { ADMIN_SECTIONS } from './adminSections';
 import { USER_SETTINGS_SECTIONS } from './userSettingsSections';
 
 /**
- * The app's navigation, declared once: the platform shell's rail, bottom bar
+ * The account module's navigation (sign-in, account settings, administration;
+ * the consumer shell has its own, `src/shell/navigation.ts`), declared once: the platform shell's rail, bottom bar
  * (four destinations at most) and user menu draw these, the compact AppBar
  * drills into the two settings hubs, and the rail lists the admin cards on
  * `/admin/*` (Console mode). Every `permission` is the exact string the API
@@ -17,23 +18,24 @@ import { USER_SETTINGS_SECTIONS } from './userSettingsSections';
  */
 export const NAVIGATION: ShellNavigation<'home' | 'notes' | 'settings' | 'console'> = {
   destinations: [
-    { key: 'home', label: 'Home', compactLabel: 'Home', Icon: HomeIcon, path: '/' },
-    { key: 'notes', label: 'Notes', compactLabel: 'Notes', Icon: StickyNote2OutlinedIcon, path: '/notes', permission: 'notes:read' },
-    { key: 'settings', label: 'Settings', compactLabel: 'Settings', Icon: SettingsIcon, path: '/settings' },
+    // Back to the games: the consumer app's library.
+    { key: 'home', label: 'Games', compactLabel: 'Games', Icon: HomeIcon, path: '/' },
+    { key: 'notes', label: 'Notes', compactLabel: 'Notes', Icon: StickyNote2OutlinedIcon, path: '/account/notes', permission: 'notes:read' },
+    { key: 'settings', label: 'Account settings', compactLabel: 'Account', Icon: SettingsIcon, path: '/account/settings' },
     {
       key: 'console',
       label: 'Administration',
       compactLabel: 'Admin',
       Icon: AdminPanelSettingsIcon,
       path: '/admin/settings',
-      anyPermission: ['system_settings:read', 'users:read', 'org_members:read', 'organizations:read', 'jobs:read', ...sliceConsolePermissions],
+      anyPermission: [...ADMIN_PERMISSIONS],
       pinned: true,
     },
   ],
-  destinationRoutes: { home: ['/'], notes: ['/notes'], settings: ['/settings'], console: ['/admin'] },
+  destinationRoutes: { home: ['/'], notes: ['/account/notes'], settings: ['/account/settings'], console: ['/admin'] },
   settingsSurfaces: [
     { sections: ADMIN_SECTIONS, hubPath: '/admin/settings', hubTitle: 'Administration' },
-    { sections: USER_SETTINGS_SECTIONS, hubPath: '/settings', hubTitle: 'Settings' },
+    { sections: USER_SETTINGS_SECTIONS, hubPath: '/account/settings', hubTitle: 'Account settings' },
   ],
   console: { prefix: '/admin', sections: ADMIN_SECTIONS },
 };

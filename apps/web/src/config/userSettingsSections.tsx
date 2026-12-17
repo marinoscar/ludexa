@@ -5,6 +5,7 @@ import { DANGER_ZONE_GROUP_LABEL } from '@marinoscar/platform-web/user-data/head
 import { dangerZoneSettingsPage } from '@marinoscar/platform-web/user-data/ui';
 
 import { sliceUserCards } from '../slices/manifest';
+import { underAccount } from './accountPaths';
 import { composeSections } from '../slices/sections';
 
 /**
@@ -16,7 +17,7 @@ import { composeSections } from '../slices/sections';
 const CORE_USER_SECTIONS: SettingsSectionDef[] = [
   { label: 'Account', cards: [] },
   // `Connected apps` (the OAuth server's grants) shows only while the server is on (`feature: 'oauthServer'`).
-  { label: 'Security', cards: [...identityUserSettingsSections.security, ...identityUserSettingsSections.connectedApps] },
+  { label: 'Security', cards: [...identityUserSettingsSections.security, ...identityUserSettingsSections.connectedApps].map(underAccount) },
   {
     label: 'Notes',
     cards: [
@@ -24,17 +25,17 @@ const CORE_USER_SECTIONS: SettingsSectionDef[] = [
         title: 'My notes',
         description: 'Write, archive and delete your own notes.',
         Icon: StickyNote2OutlinedIcon,
-        path: '/notes',
+        path: '/account/notes',
         permission: 'notes:read',
       },
     ],
   },
   // `Danger Zone` stays LAST (docs/specs/settings-ui.md): add new groups above it.
-  { label: DANGER_ZONE_GROUP_LABEL, cards: [{ ...dangerZoneSettingsPage.card, Icon: dangerZoneSettingsPage.Icon }] },
+  { label: DANGER_ZONE_GROUP_LABEL, cards: [underAccount({ ...dangerZoneSettingsPage.card, Icon: dangerZoneSettingsPage.Icon })] },
 ];
 
 /**
- * The per-user settings hub (`/settings`). The sample card is the app's own:
+ * The per-user settings hub (`/account/settings`). The sample card is the app's own:
  * `notes:read` is the permission `GET /api/notes` enforces
  * (apps/api/src/notes/notes.controller.ts). APPEND new cards; an optional
  * slice's card is declared in `src/slices/<id>.tsx`.

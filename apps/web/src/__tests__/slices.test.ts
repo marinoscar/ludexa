@@ -88,7 +88,7 @@ describe('the core alone (no optional slice)', () => {
   it('keeps the Danger Zone last in both hubs', async () => {
     const app = await compose([]);
     expect(app.dangerZoneLastViolations(app.ADMIN_SECTIONS, '/admin/settings/factory-reset')).toEqual([]);
-    expect(app.dangerZoneLastViolations(app.USER_SETTINGS_SECTIONS, '/settings/danger-zone')).toEqual([]);
+    expect(app.dangerZoneLastViolations(app.USER_SETTINGS_SECTIONS, '/account/settings/danger-zone')).toEqual([]);
   });
 });
 
@@ -113,7 +113,7 @@ describe.each(ids.map((id) => [id]))('the %s slice', (id) => {
     const paths = app.cards.map((card) => card.path!);
     expect(new Set(paths).size).toBe(paths.length);
     expect(app.dangerZoneLastViolations(app.ADMIN_SECTIONS, '/admin/settings/factory-reset')).toEqual([]);
-    expect(app.dangerZoneLastViolations(app.USER_SETTINGS_SECTIONS, '/settings/danger-zone')).toEqual([]);
+    expect(app.dangerZoneLastViolations(app.USER_SETTINGS_SECTIONS, '/account/settings/danger-zone')).toEqual([]);
     const routed = new Set(app.routes.map((route) => `/${route.path}`));
     // The core's own cards are routed in App.tsx; every slice card must be in the slices' routes.
     const sliceCardPaths = enabled.flatMap((on) => declared(on).cardPaths);

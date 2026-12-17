@@ -11,6 +11,7 @@ import { groupsSettingsPage } from '@marinoscar/platform-web/sharing/ui';
 import { lazy } from 'react';
 
 import { platformApi } from '../api';
+import { underAccount } from '../config/accountPaths';
 import type { WebSlice } from './slice';
 
 const GroupsPage = lazy(() => import('@marinoscar/platform-web/sharing/ui').then((m) => ({ default: m.GroupsPage })));
@@ -32,10 +33,10 @@ export const sharingWebSlice: WebSlice = {
   id: 'sharing',
   setup: registerAppLinkRenderers,
   routes: [
-    { path: 'settings/groups', permission: 'groups:read', element: <GroupsPage /> },
-    { path: 'settings/groups/:id', permission: 'groups:read', element: <GroupDetailPage /> },
+    { path: 'account/settings/groups', permission: 'groups:read', element: <GroupsPage /> },
+    { path: 'account/settings/groups/:id', permission: 'groups:read', element: <GroupDetailPage /> },
   ],
   // Outside the sign-in gate: a link's holder need not have an account. No host is mounted there, so the transport is passed directly.
   publicRoutes: [{ path: 's', element: <PublicLinkPage apiClient={platformApi} /> }],
-  userCards: [{ group: 'Sharing', cards: [{ ...groupsSettingsPage.card, Icon: groupsSettingsPage.Icon }] }],
+  userCards: [{ group: 'Sharing', cards: [underAccount({ ...groupsSettingsPage.card, Icon: groupsSettingsPage.Icon })] }],
 };

@@ -1,0 +1,104 @@
+import type { LocalStore, Profile } from '@ludexa/local-storage';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react';
+
+import { openAppStore, type StorageHealth } from './appStore';
+
+/** The global (device) setting that remembers the active profile. */
+export const ACTIVE_PROFILE_SETTING = 'ludexa.activeProfileId';
+
+export interface ProfilesValue {
+  readonly store: LocalStore;
+  readonly health: StorageHealth;
+  readonly profiles: readonly Profile[];
+  readonly activeProfile: Profile;
+  /** Bumped whenever a profile's data may have changed (a game was played): lists re-read. */
+  readonly dataVersion: number;
+  switchProfile(id: string): Promise<void>;
+  createProfile(name: string): Promise<Profile>;
+  renameProfile(id: string, name: string): Promise<void>;
+  /** Tell readers that saves or results changed. */
+  touch(): void;
+}
+
+const ProfilesContext = createContext<ProfilesValue | null>(null);
+
+interface Loaded {
+  readonly store: LocalStore;
+  readonly health: StorageHealth;
+  readonly profiles: readonly Profile[];
+  readonly activeId: string;
+}
+
+async function readProfiles(store: LocalStore, preferredId?: string): Promise<{ profiles: Profile[]; activeId: string }> {
+  const profiles = await store.listProfiles();
+  const remembered = preferredId ?? (await store.getSetting<string>({ kind: 'global' }, ACTIVE_PROFILE_SETTING).catch(() => undefined));
+  const active = profiles.find((p) => p.id === remembered) ?? profiles.find((p) => p.isDefault) ?? profiles[0];
+  return { profiles, activeId: active!.id };
+}
+
+/**
+ * The local profiles and the active one. Profiles need no account; switching
+ * changes whose saves, results and settings every page reads. The children
+ * render only once the store is open (a few milliseconds; IndexedDB is local).
+ */
+export function ProfilesProvider({ children, fallback = null }: { children: ReactNode; fallback?: ReactNode }): ReactElement {
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [dataVersion, setDataVersion] = useState(0);
+
+  useEffect(() => {
+    let live = true;
+    void openAppStore().then(async ({ store, health, defaultProfile }) => {
+      const { profiles, activeId } = await readProfiles(store).catch(() => ({ profiles: [defaultProfile], activeId: defaultProfile.id }));
+      if (live) setLoaded({ store, health, profiles, activeId });
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const reload = useCallback(async (activeId?: string) => {
+    if (!loaded) return;
+    const next = await readProfiles(loaded.store, activeId ?? loaded.activeId);
+    setLoaded({ ...loaded, ...next });
+  }, [loaded]);
+
+  const value = useMemo<ProfilesValue | null>(() => {
+    if (!loaded) return null;
+    const { store } = loaded;
+    return {
+      store,
+      health: loaded.health,
+      profiles: loaded.profiles,
+      activeProfile: loaded.profiles.find((p) => p.id === loaded.activeId) ?? loaded.profiles[0]!,
+      dataVersion,
+      async switchProfile(id) {
+        await store.setSetting({ kind: 'global' }, ACTIVE_PROFILE_SETTING, id).catch(() => undefined);
+        await reload(id);
+      },
+      async createProfile(name) {
+        const profile = await store.createProfile({ name: name.trim() });
+        await reload();
+        return profile;
+      },
+      async renameProfile(id, name) {
+        await store.updateProfile(id, { name: name.trim() });
+        await reload();
+      },
+      touch: () => setDataVersion((v) => v + 1),
+    };
+  }, [loaded, dataVersion, reload]);
+
+  if (value === null) return <>{fallback}</>;
+  return <ProfilesContext.Provider value={value}>{children}</ProfilesContext.Provider>;
+}
+
+export function useProfiles(): ProfilesValue {
+  const value = useContext(ProfilesContext);
+  if (value === null) throw new Error('useProfiles needs <ProfilesProvider>');
+  return value;
+}
+
+/** The active profile (shorthand). */
+export function useActiveProfile(): Profile {
+  return useProfiles().activeProfile;
+}
