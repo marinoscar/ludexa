@@ -84,6 +84,11 @@ export interface SessionUpdate {
   readonly expectedRevision?: number;
   /** Optional status change (for example `abandoned`). Not `corrupt`. */
   readonly status?: Exclude<SessionStatus, 'corrupt'>;
+  /**
+   * The game's save format version `state` is written in, when it changed (a save
+   * migrated on load and written back in the current version). Omitted: unchanged.
+   */
+  readonly saveSchemaVersion?: number;
 }
 
 /**

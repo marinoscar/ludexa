@@ -431,11 +431,32 @@ export function migrateGame(data: unknown, fromVersion: number): unknown {
   throw new SolitaireSaveError('unsupported-version', `no migration from version ${fromVersion}`);
 }
 
-/** Read a save of any known version (v1 and v2 are migrated); throws `SolitaireSaveError`. */
+/**
+ * The schema version a payload is shaped like: v3 has `board`, `history` and `redo`; v2
+ * has `board` and `history` but no `redo`; v1 is a bare board (`stock`, `tableau`).
+ * Null when it is none of them.
+ */
+export function saveShapeVersion(data: unknown): 1 | 2 | 3 | null {
+  if (!isObject(data)) return null;
+  if ('board' in data && 'history' in data) return 'redo' in data ? 3 : 2;
+  if ('stock' in data && 'tableau' in data) return 1;
+  return null;
+}
+
+/**
+ * Read a save of any known version (v1 and v2 are migrated); throws `SolitaireSaveError`.
+ *
+ * A version newer than this engine's is refused. A save whose label is older than its
+ * shape (a migrated save written back in v3 by a store that kept the old label) is read
+ * as the newer shape: the label is only ever raised, never lowered, and the full checks
+ * still run, so a mislabelled save loads instead of being set aside.
+ */
 export function deserializeGame(data: unknown, saveSchemaVersion: number = SAVE_SCHEMA_VERSION): SolitaireGame {
-  if (saveSchemaVersion === 1 || saveSchemaVersion === 2) return parseGame(migrateGame(data, saveSchemaVersion));
-  if (saveSchemaVersion !== SAVE_SCHEMA_VERSION) {
+  if (saveSchemaVersion !== 1 && saveSchemaVersion !== 2 && saveSchemaVersion !== SAVE_SCHEMA_VERSION) {
     throw new SolitaireSaveError('unsupported-version', `save schema version ${String(saveSchemaVersion)} is not supported`);
   }
+  const shape = saveShapeVersion(data);
+  const version = shape !== null && shape > saveSchemaVersion ? shape : saveSchemaVersion;
+  if (version === 1 || version === 2) return parseGame(migrateGame(data, version));
   return parseGame(data);
 }

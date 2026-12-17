@@ -94,6 +94,22 @@ jobs:
           NODE_PATH: ${{ runner.temp }}/pw/node_modules
           SHOTS_DIR: ${{ runner.temp }}/shots
         run: npm run e2e:shell --workspace=web
+      # The PWA's offline precache (#9): "Offline ready" only once every file is
+      # cached, a cold reload offline plays every game (OFF-09), eviction and
+      # denied storage (OFF-10), a failed precache and its recovery, an update
+      # across two builds while a game is open, and Chrome's installability check.
+      - name: PWA e2e (headful, xvfb)
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+          SHOTS_DIR: ${{ runner.temp }}/shots
+        run: npm run e2e:pwa --workspace=web
+      # Backup with a revoked session (#13): a fake API by request routing, no
+      # server and no OAuth provider; play never stops, nothing prompts.
+      - name: Backup e2e (headful, xvfb)
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+          SHOTS_DIR: ${{ runner.temp }}/shots/backup
+        run: npm run e2e:backup --workspace=web
       - name: Upload shell e2e evidence
         if: always()
         uses: actions/upload-artifact@v4

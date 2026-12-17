@@ -56,6 +56,7 @@ export {
   parseGame,
   validateGame,
   migrateGame,
+  saveShapeVersion,
 } from './game';
 export type { SolitaireGame, SolitaireGameAction, UndoRedoAction, HistoryEntry, PlayResult, SolitaireScoredResult } from './game';
 export {

@@ -1,5 +1,5 @@
 /// <reference types="vitest/config" />
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import react from '@vitejs/plugin-react';
@@ -9,6 +9,8 @@ import { build as viteBuild, defineConfig, type Plugin } from 'vite';
 import { openIdConfigurationNotFound, wellKnownProxy } from './build-config/oauth-well-known';
 // The build stamp the Android build checks before packaging dist/ (build-config/build-info.ts).
 import { buildInfoPlugin } from './build-config/build-info';
+// The PWA's precache manifest, prepended to /sw.js (build-config/precache.ts).
+import { createPrecacheManifest, withPrecacheManifest } from './build-config/precache';
 
 /** The identity fields the page shell and the manifest show (packages/shared/identity.json). */
 export interface WebIdentity {
@@ -50,16 +52,17 @@ export async function buildServiceWorker(entry = join(HERE, 'src', 'sw.ts')): Pr
 }
 
 /**
- * Serves (dev) and emits (build) /sw.js while the notifications slice is
- * enabled; with the slice off there is no worker and /sw.js is a 404.
+ * Serves (dev) and writes (build) /sw.js: the offline precache (#9) and Web
+ * Push. The build writes it after every other file of dist/ exists, with the
+ * precache manifest of exactly those files prepended
+ * (`build-config/precache.ts`). The dev server's worker has no manifest, so it
+ * caches nothing.
  */
 function serviceWorkerPlugin(): Plugin {
-  const enabled = () => readEnabledSlices().includes('notifications');
   return {
     name: 'app-service-worker',
     configureServer(server) {
       server.middlewares.use('/sw.js', (_req, res, next) => {
-        if (!enabled()) return next();
         buildServiceWorker().then(
           (code) => {
             res.setHeader('Content-Type', 'text/javascript');
@@ -70,8 +73,9 @@ function serviceWorkerPlugin(): Plugin {
         );
       });
     },
-    async generateBundle() {
-      if (enabled()) this.emitFile({ type: 'asset', fileName: 'sw.js', source: await buildServiceWorker() });
+    async writeBundle(options) {
+      const dir = options.dir ?? join(HERE, 'dist');
+      writeFileSync(join(dir, 'sw.js'), withPrecacheManifest(await buildServiceWorker(), createPrecacheManifest(dir)));
     },
   };
 }
