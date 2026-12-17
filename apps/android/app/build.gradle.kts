@@ -4,6 +4,7 @@
 
 import groovy.json.JsonSlurper
 import java.time.Instant
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
@@ -42,6 +43,100 @@ if (apiOrigin.isNotEmpty() && !Regex("^https://[a-z0-9.-]+(:[0-9]{1,5})?$").matc
 /** Kotlin package of the sources; identity-neutral on purpose (never renamed with the product). */
 val codeNamespace = "app.ludexa.android"
 
+// ---------------------------------------------------------------------------------------------
+// Release signing (#12; docs/runbooks/android-release.md). The key never lives in Git.
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Where the release key comes from, first match wins:
+ *  1. the environment: ANDROID_KEYSTORE_FILE, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS,
+ *     ANDROID_KEY_PASSWORD (the names EAB's CLI (`ludexa android build`) and CI pass);
+ *  2. a properties file named by LUDEXA_SIGNING_PROPERTIES or -Pludexa.signingProperties
+ *     (keys storeFile, storePassword, keyAlias, keyPassword);
+ *  3. the CLI's own signing config, ~/.ludexa/android/signing.json, written by
+ *     `ludexa android keystore init|import` (keystorePath, storePassword, keyAlias, keyPassword).
+ * A keystore or a signing file inside the repository is refused: it would be one `git add` away
+ * from being published. Without a key, a release build fails (a debug build never needs one).
+ */
+data class ReleaseSigning(val storeFile: File, val storePassword: String, val keyAlias: String, val keyPassword: String, val source: String)
+
+val repositoryRoot: File = rootProject.file("../..").canonicalFile
+
+fun insideRepository(file: File): Boolean = file.canonicalFile.toPath().startsWith(repositoryRoot.toPath())
+
+fun signingFromValues(
+    storeFile: String?,
+    storePassword: String?,
+    keyAlias: String?,
+    keyPassword: String?,
+    source: String,
+): ReleaseSigning? {
+    val values = listOf(storeFile, storePassword, keyAlias, keyPassword)
+    if (values.all { it.isNullOrBlank() }) return null
+    if (values.any { it.isNullOrBlank() }) {
+        throw GradleException("Release signing from $source is incomplete: it needs the keystore file, both passwords and the key alias.")
+    }
+    val store = File(storeFile!!.trim())
+    if (!store.isFile) throw GradleException("Release signing from $source: the keystore ${store.path} does not exist.")
+    if (insideRepository(store)) {
+        throw GradleException("Release signing from $source: the keystore ${store.path} is inside the repository. Keep it outside Git (docs/runbooks/android-release.md).")
+    }
+    return ReleaseSigning(store, storePassword!!, keyAlias!!.trim(), keyPassword!!, source)
+}
+
+fun releaseSigning(): ReleaseSigning? {
+    signingFromValues(
+        System.getenv("ANDROID_KEYSTORE_FILE"),
+        System.getenv("ANDROID_KEYSTORE_PASSWORD"),
+        System.getenv("ANDROID_KEY_ALIAS"),
+        System.getenv("ANDROID_KEY_PASSWORD"),
+        "the ANDROID_KEYSTORE_FILE/ANDROID_KEYSTORE_PASSWORD/ANDROID_KEY_ALIAS/ANDROID_KEY_PASSWORD environment",
+    )?.let { return it }
+
+    val propertiesPath = (findProperty("ludexa.signingProperties") as String?)?.trim()?.takeIf { it.isNotEmpty() }
+        ?: System.getenv("LUDEXA_SIGNING_PROPERTIES")?.trim()?.takeIf { it.isNotEmpty() }
+    if (propertiesPath != null) {
+        val file = File(propertiesPath)
+        if (!file.isFile) throw GradleException("Release signing: the properties file $propertiesPath does not exist.")
+        if (insideRepository(file)) throw GradleException("Release signing: $propertiesPath is inside the repository. Keep it outside Git.")
+        val props = Properties().apply { file.inputStream().use { load(it) } }
+        return signingFromValues(
+            props.getProperty("storeFile"),
+            props.getProperty("storePassword"),
+            props.getProperty("keyAlias"),
+            props.getProperty("keyPassword"),
+            file.path,
+        )
+    }
+
+    val cliConfig = File(System.getProperty("user.home"), ".ludexa/android/signing.json")
+    if (cliConfig.isFile) {
+        @Suppress("UNCHECKED_CAST")
+        val json = JsonSlurper().parse(cliConfig) as Map<String, Any?>
+        return signingFromValues(
+            json["keystorePath"] as String?,
+            json["storePassword"] as String?,
+            json["keyAlias"] as String?,
+            json["keyPassword"] as String?,
+            cliConfig.path,
+        )
+    }
+    return null
+}
+
+// Read once; a broken signing setup only fails a build that packages a release, never a debug build.
+val signingLookup: Result<ReleaseSigning?> = runCatching { releaseSigning() }
+val signing: ReleaseSigning? = signingLookup.getOrNull()
+
+/**
+ * Which build type the instrumented tests run against: `debug` (the default, every run of #11)
+ * or `release` (-Pludexa.testBuildType=release), for OFF-07, the signed upgrade test.
+ */
+val instrumentedBuildType: String = (findProperty("ludexa.testBuildType") as String?)?.trim()?.takeIf { it.isNotEmpty() } ?: "debug"
+check(instrumentedBuildType == "debug" || instrumentedBuildType == "release") {
+    "-Pludexa.testBuildType must be debug or release (got $instrumentedBuildType)."
+}
+
 android {
     namespace = codeNamespace
     compileSdk = 35
@@ -62,12 +157,31 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        signing?.let { key ->
+            create("release") {
+                storeFile = key.storeFile
+                storePassword = key.storePassword
+                keyAlias = key.keyAlias
+                keyPassword = key.keyPassword
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
+            }
+        }
+    }
+
+    testBuildType = instrumentedBuildType
+
     buildTypes {
         release {
-            // Shrinking is off for now (#12 owns release signing and hardening); the release
-            // build differs from debug by BuildConfig.DEBUG: no WebView debugging.
+            // Shrinking stays off: the app is a few Kotlin classes around the web build, and an
+            // unshrunk release keeps the instrumented tests (OFF-07) able to drive it. The
+            // release build differs from debug by BuildConfig.DEBUG (no WebView debugging) and
+            // by its signing key.
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signing?.let { signingConfigs.getByName("release") }
         }
     }
 
@@ -100,6 +214,24 @@ android {
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
+}
+
+// A release APK is only ever produced signed with the release key: without one, any task that
+// packages a release fails before it runs (an unsigned release could never be installed or
+// updated). Debug builds are signed with the SDK's debug key and need nothing.
+gradle.taskGraph.whenReady {
+    val packagingRelease = allTasks.any { it.project == project && Regex("^package(Release|ReleaseAndroidTest)$").matches(it.name) }
+    signingLookup.exceptionOrNull()?.let { if (packagingRelease) throw it }
+    if (packagingRelease && signing == null) {
+        throw GradleException(
+            "No release signing key. Set ANDROID_KEYSTORE_FILE, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and " +
+                "ANDROID_KEY_PASSWORD, or LUDEXA_SIGNING_PROPERTIES=<file outside the repository>, or run " +
+                "`ludexa android keystore init` (docs/runbooks/android-release.md). A debug build needs none: ./gradlew assembleDebug.",
+        )
+    }
+    if (packagingRelease) {
+        logger.lifecycle("Release signing: key \"${signing?.keyAlias}\" from ${signing?.source}.")
     }
 }
 

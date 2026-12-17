@@ -17,6 +17,10 @@ export const REQUIRED_GATES = [
   'off03_verify_exactResumeAfterForceStop',
   'off04_seed_profilesAndSavesBeforeReboot',
   'off04_verify_profilesAndSavesAfterReboot',
+  // OFF-07 (#12): a signed upgrade, installed offline over the previous release, keeps saves,
+  // statistics and settings, and every game still plays.
+  'off07_seed_savesStatsAndSettingsBeforeUpgrade',
+  'off07_verify_savesStatsAndSettingsAfterUpgrade',
 ];
 
 /**
