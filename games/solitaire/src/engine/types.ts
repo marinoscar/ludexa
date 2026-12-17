@@ -161,4 +161,12 @@ export interface SolitaireResult {
   readonly timed: boolean;
   readonly pass: number;
   readonly recycles: number;
+  /** The only outcome with a result (R13; an abandoned game has none). */
+  readonly outcome: 'won';
+  /** Section 1: actions on the undo stack at the win. */
+  readonly moves: number;
+  /** The running score at the win (Standard move-score, Vegas score, 0 for None), before any time rule. */
+  readonly moveScore: number;
+  /** Hints shown in the game (#21). */
+  readonly hintsUsed: number;
 }

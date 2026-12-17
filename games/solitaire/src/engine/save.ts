@@ -4,8 +4,8 @@ import { isValidSeed } from './deal';
 import { maxPasses } from './rules';
 import type { Card, SolitaireState } from './types';
 
-/** The save format version this engine writes and reads. */
-export const SAVE_SCHEMA_VERSION = 1;
+/** The board's own format: the whole save in schema v1, `board` and `start` in v2 (`game.ts`). */
+export const BOARD_SCHEMA_VERSION = 1;
 
 export type SaveErrorCode =
   | 'unsupported-version'
@@ -22,7 +22,10 @@ export type SaveErrorCode =
   | 'bad-foundation'
   | 'bad-run'
   | 'bad-waste-fan'
-  | 'bad-pass';
+  | 'bad-pass'
+  | 'bad-history'
+  | 'bad-score'
+  | 'bad-counter';
 
 /**
  * Thrown by `deserialize` for a payload that is not a valid Solitaire save. It is the
@@ -147,15 +150,12 @@ export function validate(state: unknown): state is SolitaireState {
   }
 }
 
-/** A JSON-safe deep copy of the state (plain objects, arrays, numbers, strings, booleans). */
-export function serialize(state: SolitaireState): unknown {
+/** A JSON-safe deep copy of a board (plain objects, arrays, numbers, strings, booleans). */
+export function serializeBoard(state: SolitaireState): unknown {
   return JSON.parse(JSON.stringify(state)) as unknown;
 }
 
-/** Rebuild a state from `serialize`'s output; throws `SolitaireSaveError` on anything invalid. */
-export function deserialize(data: unknown, saveSchemaVersion: number = SAVE_SCHEMA_VERSION): SolitaireState {
-  if (saveSchemaVersion !== SAVE_SCHEMA_VERSION) {
-    fail('unsupported-version', `save schema version ${String(saveSchemaVersion)} is not supported`);
-  }
+/** Read a board written by `serializeBoard` (the v1 save format); throws `SolitaireSaveError`. */
+export function deserializeBoard(data: unknown): SolitaireState {
   return parseState(data);
 }
