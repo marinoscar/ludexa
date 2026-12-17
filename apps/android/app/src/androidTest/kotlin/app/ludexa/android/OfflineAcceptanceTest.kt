@@ -150,17 +150,23 @@ object GameDrivers {
     }
 
     /**
-     * Solitaire (games/solitaire, #22 and #23): wins a whole game through the real UI, with real
-     * taps (UiAutomator) and no hook into the app. The move knowledge is the game's own Hint
+     * Solitaire (games/solitaire, #22, #23, #24): wins a whole game through the real UI, with
+     * real taps (UiAutomator) and no hook into the app. The move knowledge is the game's own Hint
      * button: press Hint, tap the card it rings (tap-to-move, on by default, sends it to its best
-     * legal place), or the stock when the hint is a draw; repeat until the shell shows "Game
-     * over". The deal is the app's own random deal; when the game says "No more useful moves."
-     * the driver starts a new game from the shell's header and plays again. Following Hint this
-     * way wins about 46% of random draw-1 deals (460 of 1,000 random seeds, simulated on the
-     * engine with rankHints and tapAction), so [MAX_DEALS] deals all lose with a chance near 0.06%.
+     * legal place), or the stock when the hint is a draw; when every card is face up and the
+     * stock and waste are empty the game offers Finish (the default `autoFinish` 'ask'), which
+     * wins at once. Won is the game's own results dialog (`[data-results]`, "You won") with
+     * every foundation up to King. The deal is the app's own random deal; on "No more useful
+     * moves." the driver starts a new game from the shell's header (and confirms it) and plays
+     * again. Following Hint this way wins about 46% of random draw-1 deals (463 of 1,000 random
+     * seeds, simulated on the engine with rankHints and tapAction), so [MAX_DEALS] deals all
+     * lose with a chance near 0.06%.
      */
     private val solitaire = GameDriver { scenario, _ ->
         val root = "${ShellContract.GAME} [data-solitaire]"
+        // Won: the game's own results dialog (#24; Solitaire shows its results, not the shell's footer).
+        val won = "!!document.querySelector('$root [data-results]')"
+        fun button(label: String) = "[...document.querySelectorAll('$root button')].find(b => b.textContent.trim() === '$label')"
         val moves = { jsString(scenario.js("document.querySelector('$root [data-stat=\"moves\"]').textContent")).filter(Char::isDigit) }
         fun awaitFreshDeal() {
             scenario.awaitTrue("document.querySelectorAll('$root [data-pile]').length === 13", timeoutMs = 10_000)
@@ -180,6 +186,14 @@ object GameDrivers {
                 "true",
                 scenario.js("(() => { const b = [...document.querySelectorAll('header button')].find(e => e.textContent.trim() === 'New game'); if (!b) return false; b.click(); return true; })()"),
             )
+            // A played game that is not won asks first ("This game will count as a loss").
+            val confirm = "[...document.querySelectorAll('[role=dialog][aria-labelledby=\"new-game-title\"] button')].find(e => e.textContent.trim() === 'New game')"
+            scenario.awaitTrue("!!($confirm) || /Moves\\s*0$/.test(document.querySelector('$root [data-stat=\"moves\"]')?.textContent ?? '')", timeoutMs = 10_000)
+            if (scenario.js("!!($confirm)") == "true") {
+                assertEquals("the New game confirmation", "true", scenario.js("(() => { const b = $confirm; b.click(); return true; })()"))
+                // Its backdrop takes taps while it fades out.
+                scenario.awaitTrue("!document.querySelector('[role=dialog][aria-labelledby=\"new-game-title\"]') && !document.querySelector('.MuiBackdrop-root')", timeoutMs = 10_000)
+            }
             awaitFreshDeal()
         }
 
@@ -194,17 +208,28 @@ object GameDrivers {
             var lastPile = ""
             var lastTapAt = 0L
             while (true) {
-                if (scenario.js(ShellContract.GAME_OVER) == "true") {
-                    Acceptance.log("Solitaire won on deal $deal after $taps taps ($totalTaps taps in all), moves ${moves()}")
+                if (scenario.js(won) == "true") {
+                    val results = jsString(scenario.js("document.querySelector('$root [data-results]').innerText"))
+                    Acceptance.log("Solitaire won on deal $deal after $taps taps ($totalTaps taps in all): ${results.replace('\n', ' ')}")
+                    assertTrue("Solitaire's results say the game is won: $results", results.contains("You won"))
                     assertTrue("Solitaire's foundations hold the 52 cards", scenario.js("[...document.querySelectorAll('$root [data-pile^=\"F\"]')].every(p => / up to King$/.test(p.getAttribute('aria-label')))") == "true")
                     return@GameDriver
                 }
                 assertTrue("deal $deal is still going after $taps taps (a won deal needs about 160)", taps < MAX_TAPS_PER_DEAL)
                 // Every card at rest: a card in flight is not where a tap lands.
                 scenario.awaitTrue("document.getAnimations().length === 0", timeoutMs = 5_000)
-                // The last move wins: the game disables Hint at once, the shell's footer follows.
-                if (scenario.js("[...document.querySelectorAll('$root button')].find(b => b.textContent.trim() === 'Hint').disabled") == "true") {
-                    scenario.awaitTrue(ShellContract.GAME_OVER, timeoutMs = 10_000)
+                // Every card face up, stock and waste empty: the game offers Finish (#24, the default
+                // `autoFinish` 'ask'), which wins at once; its playback and celebration lead to the results.
+                if (scenario.js("!!${button("Finish")}") == "true") {
+                    Acceptance.log("Solitaire deal $deal: Finish offered after $taps taps")
+                    Acceptance.screenshot("off02-solitaire-finish")
+                    assertEquals("Solitaire's Finish button", "true", scenario.js(ShellContract.click("Finish")))
+                    scenario.awaitTrue(won, timeoutMs = 20_000)
+                    continue
+                }
+                // The last move won (Hint disabled), or a playback runs (no Hint): the results follow.
+                if (scenario.js("(() => { const b = ${button("Hint")}; return !b || b.disabled; })()") == "true") {
+                    scenario.awaitTrue(won, timeoutMs = 20_000)
                     continue
                 }
                 assertEquals("Solitaire's Hint button", "true", scenario.js(ShellContract.click("Hint")))
@@ -243,7 +268,7 @@ object GameDrivers {
                 taps += 1
                 totalTaps += 1
                 scenario.awaitTrue(
-                    "document.querySelector('$root [data-stat=\"moves\"]').textContent.replace(/\\D/g, '') !== '$before' || ${ShellContract.GAME_OVER}",
+                    "document.querySelector('$root [data-stat=\"moves\"]').textContent.replace(/\\D/g, '') !== '$before' || $won",
                     timeoutMs = 5_000,
                 )
             }
@@ -255,7 +280,7 @@ object GameDrivers {
     /** Deals the Solitaire driver plays before it gives up (see the driver). */
     private const val MAX_DEALS = 12
 
-    /** A won deal took at most 171 hinted moves in the simulation; a deal past this is stuck. */
+    /** A deal took at most 177 hinted moves in the simulation; a deal past this is stuck. */
     private const val MAX_TAPS_PER_DEAL = 400
 
     fun forGame(id: String): GameDriver? = when (id) {
