@@ -8,78 +8,15 @@
 // Needs Playwright with Chromium on the require path (NODE_PATH), like apps/web/e2e.
 // After every cycle: no canvas left, no timer pending, and once all cycles end
 // no animation frame keeps firing and no audio context stays open.
-import { createServer } from 'node:http';
-import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { loadChromium, serveHarness } from './lib/serve.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const GAME = resolve(HERE, '..');
-const require = createRequire(import.meta.url);
 const CYCLES = Number(process.env.CYCLES ?? 20);
-
-let chromium;
-try {
-  ({ chromium } = require('playwright'));
-} catch {
-  console.error('Playwright is not on the require path. Set NODE_PATH to the node_modules that holds it.');
-  process.exit(2);
-}
-const esbuild = require('esbuild');
-
-// The Android app's policy (apps/android, WebViewAssetLoader), minus nothing.
-const CSP = [
-  "default-src 'self'",
-  "script-src 'self'",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
-  "media-src 'self' blob:",
-  "connect-src 'self'",
-  "font-src 'self'",
-  "object-src 'none'",
-  "base-uri 'none'",
-].join('; ');
-
-const phaserPath = require.resolve('phaser/build/phaser.min.js');
-const runtimePath = join(GAME, 'vendor/princejs/generated/retro-legacy-princejs.js');
-const bundle = await esbuild.build({
-  entryPoints: [join(HERE, 'harness.ts')],
-  bundle: true,
-  write: false,
-  format: 'esm',
-  target: 'es2022',
-  plugins: [
-    {
-      name: 'url-imports',
-      setup(build) {
-        build.onResolve({ filter: /\?url$/ }, (args) => ({ path: args.path, namespace: 'url' }));
-        build.onLoad({ filter: /.*/, namespace: 'url' }, (args) => ({
-          contents: `export default ${JSON.stringify(args.path.includes('phaser') ? '/phaser.min.js' : '/retro-legacy-princejs.js')};`,
-          loader: 'js',
-        }));
-      },
-    },
-  ],
-});
-
-const files = {
-  '/': ['text/html', '<!doctype html><meta charset="utf-8"><title>disposal</title><div id="game"></div><script type="module" src="/harness.js"></script>'],
-  '/harness.js': ['text/javascript', bundle.outputFiles[0].text],
-  '/phaser.min.js': ['text/javascript', readFileSync(phaserPath)],
-  '/retro-legacy-princejs.js': ['text/javascript', readFileSync(runtimePath)],
-};
-const server = createServer((req, res) => {
-  const file = files[req.url ?? '/'];
-  if (!file) {
-    res.writeHead(404).end();
-    return;
-  }
-  res.writeHead(200, { 'content-type': file[0], 'content-security-policy': CSP, 'cache-control': 'no-store' });
-  res.end(file[1]);
-});
-await new Promise((r) => server.listen(0, '127.0.0.1', r));
-const origin = `http://127.0.0.1:${server.address().port}`;
+const chromium = loadChromium();
+const server = await serveHarness(join(HERE, 'harness.ts'));
+const { origin } = server;
 
 const failures = [];
 const check = (ok, message) => {
