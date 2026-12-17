@@ -91,6 +91,9 @@ const webOutputs = [
   ['icons/maskable-512.png', 512, 512, square(maskable)],
   ['icons/apple-touch-icon-180.png', 180, 180, square(squareIcon)],
   ['icons/favicon-32.png', 32, 32, square(appIconSmall), true],
+  // The notification badge (a white silhouette the OS tints): the platform's push
+  // diagnostics and service-worker handlers default to /icons/badge-96.png.
+  ['icons/badge-96.png', 96, 96, square(monoIn('#ffffff')), true],
 ];
 
 const jobs = [
