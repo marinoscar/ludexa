@@ -144,7 +144,13 @@ function identityPlugin(): Plugin {
   };
 }
 
+/** The app's version, shown in Settings → About: the root package.json's. */
+export function readAppVersion(path = join(HERE, '..', '..', 'package.json')): string {
+  return (JSON.parse(readFileSync(path, 'utf8')) as { version: string }).version;
+}
+
 export default defineConfig({
+  define: { __APP_VERSION__: JSON.stringify(readAppVersion()) },
   plugins: [react(), identityPlugin(), pageCspPlugin(), serviceWorkerPlugin(), openIdConfigurationNotFound()],
   build: {
     // The packaged pages are one chunk until the app splits its routes.

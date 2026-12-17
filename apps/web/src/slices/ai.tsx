@@ -61,7 +61,7 @@ export const aiWebSlice: WebSlice = {
     { path: 'admin/settings/ai/models', permission: 'ai_config:read', element: <RequireAiEnabled><AiModelsPage /></RequireAiEnabled> },
     { path: 'admin/settings/ai/usage', permission: 'ai_config:read', element: <RequireAiEnabled><AiUsagePage /></RequireAiEnabled> },
     { path: 'admin/settings/ai/organization-keys', permission: 'org_ai_config:read', element: <RequireAiEnabled><OrgAiKeysPage /></RequireAiEnabled> },
-    { path: 'settings/ai', permission: 'ai:use', element: <RequireAiEnabled><UserAiKeysPage /></RequireAiEnabled> },
+    { path: 'account/settings/ai', permission: 'ai:use', element: <RequireAiEnabled><UserAiKeysPage /></RequireAiEnabled> },
   ],
   adminCards: [
     {
@@ -109,7 +109,7 @@ export const aiWebSlice: WebSlice = {
           title: 'AI Keys',
           description: 'Add your own API key for each AI provider, check it works, and see which models it can reach.',
           Icon: KeyOutlinedIcon,
-          path: '/settings/ai',
+          path: '/account/settings/ai',
           permission: 'ai:use',
           feature: 'ai',
         },

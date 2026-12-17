@@ -16,7 +16,7 @@ export const storageWebSlice: WebSlice = {
   routes: [
     // `storage_config:read` is the string `GET /api/admin/storage-config` enforces (NOT `storage:*`, which every user holds).
     { path: 'admin/settings/storage', permission: 'storage_config:read', element: <StorageConfigPage /> },
-    { path: 'settings/profile', element: <UserProfilePage /> },
+    { path: 'account/settings/profile', element: <UserProfilePage /> },
   ],
   adminCards: [
     {
@@ -40,7 +40,7 @@ export const storageWebSlice: WebSlice = {
           title: 'Profile',
           description: 'Your display name, profile image and time zone, and the email you signed in with.',
           Icon: PersonIcon,
-          path: '/settings/profile',
+          path: '/account/settings/profile',
         },
       ],
     },

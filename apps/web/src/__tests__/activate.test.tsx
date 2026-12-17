@@ -12,7 +12,7 @@ vi.mock('@marinoscar/platform-web/identity/headless', async (importOriginal) => 
   RequireAuth: () => <Outlet />,
 }));
 
-import App from '../App';
+import AccountApp from '../account/AccountApp';
 
 describe('/activate', () => {
   it('renders the platform device approval page with its API client', async () => {
@@ -20,7 +20,7 @@ describe('/activate', () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
     const { container } = render(
       <MemoryRouter initialEntries={['/activate?code=B3JD-VPSB']}>
-        <App />
+        <AccountApp />
       </MemoryRouter>,
     );
     expect(await screen.findByRole('heading')).toBeInTheDocument();
