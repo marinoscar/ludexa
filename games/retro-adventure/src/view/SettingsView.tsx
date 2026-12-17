@@ -1,14 +1,18 @@
 /**
  * The game's settings sheet on its page (#86): the keyboard controls, stored
  * per profile under `game.retro-adventure.keyboard.bindings`, and the touch
- * controls (#88, `touch.layout`, `touch.physicalInput`). Later issues add
- * gamepad (#89), sound and display (#93) sections here.
+ * controls (#88, `touch.layout`, `touch.physicalInput`), the controller (#89,
+ * `gamepad.bindings`, `gamepad.deadZone`) and the controls test, which needs no
+ * campaign. #93 adds sound and display.
  */
 import type { GameSettingsViewProps } from '@ludexa/game-sdk';
 import { useState, type ReactElement } from 'react';
 import { BINDINGS_SETTING, parseBindings, serializeBindings, type KeyBindings } from '../input/bindings';
 import { parseTouchLayout, TOUCH_LAYOUT_SETTING, type TouchLayout } from '../input/touch-layout';
 import { ControlsEditor } from './ControlsEditor';
+import { ControlsTest } from './ControlsTest';
+import { GamepadSettings } from './GamepadSettings';
+import { usePadSettings } from './usePadSettings';
 import { parsePhysicalChoice, PHYSICAL_INPUT_SETTING, TouchSettings, type PhysicalInputChoice } from './TouchSettings';
 
 export function readBindings(settings: GameSettingsViewProps['settings']): KeyBindings {
@@ -27,6 +31,8 @@ export function AdventureSettingsView({ settings, theme, manifest, onClose }: Ga
     setPhysical(next);
     void settings.set(PHYSICAL_INPUT_SETTING, next);
   };
+  const pad = usePadSettings(settings);
+  const [testing, setTesting] = useState(false);
   const c = theme.colors;
   const change = (next: KeyBindings) => {
     setBindings(next);
@@ -50,6 +56,21 @@ export function AdventureSettingsView({ settings, theme, manifest, onClose }: Ga
       <ControlsEditor bindings={bindings} onChange={change} theme={theme} />
       <hr style={{ border: 0, borderTop: `1px solid ${c.divider}`, margin: '16px 0' }} />
       <TouchSettings layout={touch} onChange={changeTouch} physical={physical} onPhysicalChange={changePhysical} theme={theme} />
+      <hr style={{ border: 0, borderTop: `1px solid ${c.divider}`, margin: '16px 0' }} />
+      <GamepadSettings bindings={pad.bindings} onChange={pad.setBindings} deadZone={pad.deadZone} onDeadZoneChange={pad.setDeadZone} theme={theme} />
+      <hr style={{ border: 0, borderTop: `1px solid ${c.divider}`, margin: '16px 0' }} />
+      <button
+        type="button"
+        aria-expanded={testing}
+        aria-controls="adventure-controls-test"
+        onClick={() => setTesting((open) => !open)}
+        style={{ minHeight: 44, padding: '0 16px', borderRadius: 8, border: `1px solid ${c.muted}`, background: c.surface, color: c.text, font: 'inherit' }}
+      >
+        {testing ? 'Close the controls test' : 'Test controls'}
+      </button>
+      <div id="adventure-controls-test" hidden={!testing} style={{ marginTop: 12 }}>
+        {testing && <ControlsTest keys={bindings} pad={pad.bindings} deadZone={pad.deadZone} theme={theme} />}
+      </div>
     </section>
   );
 }
