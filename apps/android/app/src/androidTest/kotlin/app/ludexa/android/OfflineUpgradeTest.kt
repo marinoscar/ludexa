@@ -88,6 +88,7 @@ class OfflineUpgradeTest {
             scenario.awaitTrue("!(${ShellContract.GAME_OVER}) && ${ShellContract.gameStarted(game)}", timeoutMs = 10_000)
             assertEquals("Tally's Take button", "true", scenario.js(ShellContract.click("Take")))
             SystemClock.sleep(500)
+            assertEquals("the seeded game is still in progress", "false", scenario.js(ShellContract.GAME_OVER))
             marker.put("game", game).put("screen", jsString(scenario.js(ShellContract.GAME_SCREEN)))
             Acceptance.screenshot("off07-seed-game")
             assertEquals("true", scenario.js(ShellContract.BACK_TO_LIBRARY))

@@ -70,6 +70,15 @@ class OfflineResumeTest {
                 // One move, so the save holds progress, not a fresh deal.
                 assertEquals("Tally's Take button", "true", scenario.js(ShellContract.click("Take")))
                 SystemClock.sleep(500)
+                if (scenario.js(ShellContract.GAME_OVER) == "true") {
+                    // The move ended a game an earlier test left near the target (a finished game is
+                    // not resumed): start a new one, whose first Take (1 to 9 of 15) never ends it.
+                    assertEquals("true", scenario.js(ShellContract.click("Play again")))
+                    scenario.awaitTrue("!(${ShellContract.GAME_OVER}) && ${ShellContract.gameStarted(game)}", timeoutMs = 10_000)
+                    assertEquals("Tally's Take button", "true", scenario.js(ShellContract.click("Take")))
+                    SystemClock.sleep(500)
+                }
+                assertEquals("the seeded game is still in progress", "false", scenario.js(ShellContract.GAME_OVER))
                 marker.put("game", game).put("screen", jsString(scenario.js(ShellContract.GAME_SCREEN)))
                 Acceptance.screenshot("$offId-seed-game")
                 // Leave through the shell's own link: the play page saves when it unmounts.
