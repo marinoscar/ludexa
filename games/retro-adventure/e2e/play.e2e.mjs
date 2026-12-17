@@ -38,7 +38,16 @@ const until = async (page, predicate, arg, timeout = 15000) => {
 
 async function open() {
   const page = await browser.newPage({ viewport: { width: 640, height: 400 } });
-  const state = { foreign: [], errors: [], csp: [] };
+  const state = { foreign: [], blocked: [], errors: [], csp: [] };
+  // #81: every request that is not the test origin is intercepted and aborted,
+  // so a remote fallback would fail the level instead of silently loading.
+  await page.route(
+    (url) => url.origin !== server.origin,
+    (route) => {
+      state.blocked.push(route.request().url());
+      return route.abort('blockedbyclient');
+    },
+  );
   page.on('request', (r) => {
     const u = r.url();
     if (!u.startsWith(server.origin) && !u.startsWith('blob:') && !u.startsWith('data:')) state.foreign.push(u);
@@ -85,6 +94,7 @@ try {
     const missing = await page.evaluate(() => [...new Set(window.play.events.filter((e) => e.type === 'assetMissing' && !e.path.startsWith('assets/cutscenes/')).map((e) => e.path))]);
     check(missing.length === 0, `the practice pack has every file the runtime asks for, cutscenes aside (${missing.slice(0, 5).join(', ') || 'none missing'})`);
     check(state.foreign.length === 0, `no request left the origin (${state.foreign.join(', ') || 'none'})`);
+    check(state.blocked.length === 0, `no request was blocked by the interception (${state.blocked.join(', ') || 'none'})`);
     check(state.csp.length === 0, `no CSP violation (${state.csp.join(' | ') || 'none'})`);
     check(state.errors.length === 0, `no page error (${state.errors.slice(0, 2).join(' | ') || 'none'})`);
     console.log(`     events: ${(await eventTypes(page)).join(', ')}`);
