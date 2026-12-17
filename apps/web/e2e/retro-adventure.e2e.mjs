@@ -23,6 +23,11 @@
 //  7. #87, on a phone (touch emulation, coarse pointer): the on-screen controller surrounds
 //     the picture without covering it, a tap on Pause opens the pause menu, Resume
 //     closes it, and a held D-pad finger moves the hero.
+//  8. IN-03, #88, on the phone: Large buttons, 40% opacity, the left-handed mirror and a
+//     drag in the Move touch controls editor all apply, never put a control over the
+//     picture, and survive a reload (stored on the device); Classic gestures turns the
+//     visible controls off and the picture itself on, and back; Reset restores the
+//     defaults; a keyboard key offers to hide the touch controls, and they come back.
 // Screenshots go to SHOTS_DIR (default e2e/results/retro-adventure/).
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -326,6 +331,120 @@ try {
     await menu.getByRole('button', { name: 'Resume' }).tap();
     check(await menu.waitFor({ state: 'detached', timeout: 10000 }).then(() => true, () => false), 'Resume (a tap) closes it');
     await mobile.screenshot({ path: join(SHOTS, 'touch-playing.png') });
+
+    // 8. IN-03: customise, persist, gestures, reset, physical input.
+    const tapAt = async (point) => {
+      const p = { ...point, id: 2, radiusX: 4, radiusY: 4, force: 1 };
+      await touch('touchStart', [p]);
+      await touch('touchEnd', [p]);
+    };
+    const openControls = async () => {
+      await tapAt(await at('[data-touch="pause"]'));
+      await menu.waitFor({ timeout: 10000 });
+      await menu.getByRole('button', { name: 'Controls', exact: true }).tap();
+    };
+    const resume = async () => {
+      await menu.getByRole('button', { name: 'Resume' }).tap();
+      await menu.waitFor({ state: 'detached', timeout: 10000 });
+    };
+    const geometry = () =>
+      mobile.evaluate(() => {
+        const r = (el) => el && el.getBoundingClientRect().toJSON();
+        const canvas = r(document.querySelector('[data-adventure-stage] canvas'));
+        const controls = [...document.querySelectorAll('[data-touch]')].map((el) => ({ name: el.getAttribute('data-touch'), ...r(el), opacity: getComputedStyle(el.closest('[data-touch-group], [data-touch="dpad"], [data-touch="joystick"]') ?? el).opacity }));
+        return { canvas, controls };
+      });
+    const noOverlap = (g) => g.controls.filter((c) => c.x < g.canvas.x + g.canvas.width && c.x + c.width > g.canvas.x && c.y < g.canvas.y + g.canvas.height && c.y + c.height > g.canvas.y).map((c) => c.name);
+    const find = (g, name) => g.controls.find((c) => c.name === name);
+
+    await openControls();
+    await menu.getByRole('radio', { name: 'Large' }).tap();
+    await menu.getByLabel(/Opacity/).fill('40');
+    await menu.getByRole('checkbox', { name: /Left-handed/ }).tap();
+    await resume();
+    let g = await geometry();
+    check(find(g, 'jump').width >= 88, `Large makes Jump bigger (${Math.round(find(g, 'jump').width)} px)`);
+    check(Math.abs(Number(find(g, 'dpad').opacity) - 0.4) < 0.01, `opacity 40% applies (${find(g, 'dpad').opacity})`);
+    check(find(g, 'dpad').x > g.canvas.x + g.canvas.width && find(g, 'jump').x + find(g, 'jump').width < g.canvas.x, 'the mirror puts the D-pad right and Jump and Action left');
+    check(noOverlap(g).length === 0, `after resizing and mirroring no control covers the picture (${noOverlap(g).join(', ') || 'none'})`);
+
+    // Drag the D-pad in the editor.
+    await tapAt(await at('[data-touch="pause"]'));
+    await menu.waitFor({ timeout: 10000 });
+    await menu.getByRole('button', { name: 'Move touch controls' }).tap();
+    const editor = mobile.getByRole('region', { name: 'Move touch controls' });
+    check(await editor.waitFor({ timeout: 10000 }).then(() => true, () => false), 'Move touch controls opens the drag editor');
+    const before8 = find(await geometry(), 'dpad');
+    const from = { x: before8.x + before8.width / 2, y: before8.y + before8.height / 2, id: 3, radiusX: 4, radiusY: 4, force: 1 };
+    await touch('touchStart', [from]);
+    for (let i = 1; i <= 10; i += 1) {
+      await touch('touchMove', [{ ...from, y: from.y - 15 * i }]);
+      await mobile.waitForTimeout(40);
+    }
+    await mobile.waitForTimeout(300); // rest the finger, as a person does, so the lift is no fling
+    await touch('touchEnd', []); // the only finger lifts: CDP takes the points still down
+    await mobile.waitForTimeout(200);
+    const moved = find(await geometry(), 'dpad');
+    check(moved.y < before8.y - 20, `dragging moves the D-pad up (${Math.round(before8.y)} → ${Math.round(moved.y)})`);
+    await editor.getByRole('button', { name: 'Done' }).tap();
+    await resume();
+    g = await geometry();
+    const placed = find(g, 'dpad');
+    check(noOverlap(g).length === 0, 'after the drag no control covers the picture');
+    await mobile.screenshot({ path: join(SHOTS, 'touch-customised.png') });
+
+    // Reload: everything was stored on the device.
+    await mobile.reload();
+    await mobile.locator('[data-adventure-stage] canvas').waitFor({ timeout: 60000 });
+    await mobile.waitForTimeout(1500);
+    g = await geometry();
+    const kept = find(g, 'dpad');
+    check(Math.abs(kept.y - placed.y) < 2 && kept.x > g.canvas.x + g.canvas.width && Math.abs(Number(kept.opacity) - 0.4) < 0.01 && find(g, 'jump').width >= 88, `after a reload the size, opacity, mirror and dragged place are kept (D-pad y ${Math.round(kept.y)})`);
+
+    // Classic gestures: no visible controls; the picture itself moves the hero.
+    await openControls();
+    await menu.getByRole('radio', { name: 'Classic gestures' }).tap();
+    await resume();
+    g = await geometry();
+    check(!find(g, 'dpad') && !find(g, 'jump') && find(g, 'pause') && find(g, 'info'), 'Classic gestures: no D-pad or buttons, Time and Pause stay');
+    const leftThird = { x: g.canvas.x + g.canvas.width * 0.12, y: g.canvas.y + g.canvas.height * 0.5, id: 4, radiusX: 4, radiusY: 4, force: 1 };
+    const heroWhileHeld = async (point) => {
+      const seen = new Set();
+      await touch('touchStart', [point]);
+      for (let i = 0; i < 15; i += 1) {
+        seen.add(await mobile.locator('[data-adventure-stage]').getAttribute('data-hero-action'));
+        await mobile.waitForTimeout(100);
+      }
+      await touch('touchEnd', [point]);
+      await mobile.waitForTimeout(600);
+      return [...seen];
+    };
+    const moving = (actions) => actions.some((a) => /run|turn|step/.test(a ?? ''));
+    const held8 = await heroWhileHeld(leftThird);
+    check(moving(held8), `Classic gestures: holding the left third of the picture moves the hero (${held8.join(', ')})`);
+    // Back to buttons: touching the picture does nothing any more (one handler only).
+    await openControls();
+    await menu.getByRole('radio', { name: 'Buttons' }).tap();
+    await resume();
+    await mobile.waitForTimeout(1200);
+    const held9 = await heroWhileHeld(leftThird);
+    check(!moving(held9), `back on Buttons, touching the picture no longer moves the hero (${held9.join(', ')})`);
+
+    // Reset.
+    await openControls();
+    await menu.getByRole('button', { name: 'Reset touch controls' }).tap();
+    await resume();
+    g = await geometry();
+    check(find(g, 'dpad').x + find(g, 'dpad').width < g.canvas.x && Number(find(g, 'dpad').opacity) > 0.8 && find(g, 'jump').width < 88, 'Reset touch controls restores the defaults');
+
+    // A keyboard key: the offer to hide, then Show brings them back.
+    await mobile.keyboard.press('ArrowRight');
+    const offer = mobile.locator('[data-touch-offer]');
+    check(await offer.waitFor({ timeout: 5000 }).then(() => true, () => false), 'a keyboard key offers to hide the touch controls');
+    await offer.getByRole('button', { name: 'Hide touch controls' }).tap();
+    check((await mobile.locator('[data-touch="dpad"]').count()) === 0, 'Hide hides them (Time and Pause stay)');
+    await mobile.getByRole('button', { name: 'Show touch controls' }).tap();
+    check((await mobile.locator('[data-touch="dpad"]').count()) === 1, 'Show touch controls brings them back');
     await phone.close();
   }
 

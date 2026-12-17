@@ -177,3 +177,19 @@ describe('adventure runtime adapter', () => {
     expect(runtime.snapshot()).toMatchObject({ viewport: { width: 800, height: 500 }, audio: { muted: true, volume: 1 } });
   });
 });
+
+describe('classic gestures (#88)', () => {
+  it('off by default; the switch is read live by the mounted session, also across a new generation', async () => {
+    const { runtime, sessions } = setup();
+    await runtime.start(START);
+    const read = () => sessions.at(-1)!.options.classicGestures?.();
+    expect(read()).toBe(false);
+    runtime.setClassicGestures(true);
+    expect(read()).toBe(true);
+    await runtime.start(START);
+    expect(sessions).toHaveLength(2);
+    expect(read()).toBe(true);
+    runtime.setClassicGestures(false);
+    expect(read()).toBe(false);
+  });
+});
