@@ -37,11 +37,15 @@ export function parseBadging(output) {
   };
 }
 
-/** Signer #1's SHA-256 digest and subject from `apksigner verify --print-certs`. */
+/**
+ * The first signer's SHA-256 digest and subject from `apksigner verify --print-certs`. Older
+ * build-tools print `Signer #1 certificate …`, 37 prints `V3.0 Signer: certificate …`, and a
+ * rotated key `Signer (minSdkVersion=…) certificate …`: the first certificate line of any form.
+ */
 export function parseSigner(output) {
   return {
-    sha256: /Signer #1 certificate SHA-256 digest:\s*([0-9a-f]{64})/i.exec(output)?.[1]?.toLowerCase() ?? null,
-    dn: /Signer #1 certificate DN:\s*(.+)/.exec(output)?.[1]?.trim() ?? null,
+    sha256: /^[^\n]*\bSigner\b[^\n]*?certificate SHA-256 digest:\s*([0-9a-f]{64})\s*$/im.exec(output)?.[1]?.toLowerCase() ?? null,
+    dn: /^[^\n]*\bSigner\b[^\n]*?certificate DN:\s*(.+)$/m.exec(output)?.[1]?.trim() ?? null,
   };
 }
 
@@ -103,8 +107,10 @@ export function inspectApk(path, tools = buildToolsDir()) {
   let verified = false;
   let verifyError = null;
   try {
-    signer = parseSigner(execFileSync(join(tools, 'apksigner'), ['verify', '--print-certs', path], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }));
+    const out = execFileSync(join(tools, 'apksigner'), ['verify', '--print-certs', path], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    signer = parseSigner(out);
     verified = true;
+    if (signer.sha256 === null) verifyError = `no certificate digest in apksigner's output: ${out.trim().split('\n').slice(0, 4).join(' | ')}`;
   } catch (error) {
     verifyError = String(error.stderr || error.stdout || error.message).trim().split('\n').slice(0, 5).join(' | ');
   }

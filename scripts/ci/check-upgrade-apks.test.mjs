@@ -29,6 +29,11 @@ describe('parsers', () => {
   it('reads apksigner certificates', () => {
     const out = `Signer #1 certificate DN: CN=Ludexa CI throwaway\nSigner #1 certificate SHA-256 digest: ${KEY_A.toUpperCase()}\n`;
     assert.deepEqual(parseSigner(out), { sha256: KEY_A, dn: 'CN=Ludexa CI throwaway' });
+    const newer = `Signer (minSdkVersion=24, maxSdkVersion=2147483647) certificate DN: CN=Ludexa CI throwaway\nSigner (minSdkVersion=24, maxSdkVersion=2147483647) certificate SHA-256 digest: ${KEY_A}\n`;
+    assert.deepEqual(parseSigner(newer), { sha256: KEY_A, dn: 'CN=Ludexa CI throwaway' });
+    const v37 = `V3.0 Signer: certificate DN: CN=Ludexa CI throwaway\nV3.0 Signer: certificate SHA-256 digest: ${KEY_A}\nV3.0 Signer: certificate SHA-1 digest: ${'c'.repeat(40)}\n`;
+    assert.deepEqual(parseSigner(v37), { sha256: KEY_A, dn: 'CN=Ludexa CI throwaway' });
+    assert.deepEqual(parseSigner('WARNING: nothing'), { sha256: null, dn: null });
   });
 });
 
