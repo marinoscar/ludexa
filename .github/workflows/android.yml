@@ -69,15 +69,12 @@ jobs:
       - name: Build the web app
         run: npm run build --workspace=web
 
-      - name: Remove a lazily loaded chunk (red-path demonstration only)
+      - name: Remove a game's view chunk (red-path demonstration only)
         if: env.LUDEXA_CI_BREAK_ASSET == '1'
         run: |
-          chunk=$(node -e "
-            const fs = require('fs');
-            const games = JSON.parse(fs.readFileSync('apps/web/dist/build-info.json', 'utf8')).games;
-            const js = fs.readdirSync('apps/web/dist/assets').filter((f) => f.endsWith('.js') && !f.startsWith('index-')).sort();
-            console.log(js.find((f) => games.some((g) => f.toLowerCase().includes(g))) ?? js.find((f) => !f.startsWith('jsx-runtime')));
-          ")
+          # A game's view is its own lazily loaded chunk (loadView: () => import('./view')).
+          chunk=$(ls apps/web/dist/assets | grep -E '^view-.*\.js$' | head -n 1)
+          [ -n "$chunk" ] || chunk=$(ls apps/web/dist/assets | grep -E '\.js$' | grep -v '^index-' | head -n 1)
           echo "Deleting apps/web/dist/assets/$chunk"
           rm "apps/web/dist/assets/$chunk"
 
