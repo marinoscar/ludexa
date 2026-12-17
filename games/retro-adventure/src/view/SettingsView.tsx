@@ -1,12 +1,15 @@
 /**
  * The game's settings sheet on its page (#86): the keyboard controls, stored
- * per profile under `game.retro-adventure.keyboard.bindings`. Later issues add
- * touch (#88), gamepad (#89), sound and display (#93) sections here.
+ * per profile under `game.retro-adventure.keyboard.bindings`, and the touch
+ * controls (#88, `touch.layout`, `touch.physicalInput`). Later issues add
+ * gamepad (#89), sound and display (#93) sections here.
  */
 import type { GameSettingsViewProps } from '@ludexa/game-sdk';
 import { useState, type ReactElement } from 'react';
 import { BINDINGS_SETTING, parseBindings, serializeBindings, type KeyBindings } from '../input/bindings';
+import { parseTouchLayout, TOUCH_LAYOUT_SETTING, type TouchLayout } from '../input/touch-layout';
 import { ControlsEditor } from './ControlsEditor';
+import { parsePhysicalChoice, PHYSICAL_INPUT_SETTING, TouchSettings, type PhysicalInputChoice } from './TouchSettings';
 
 export function readBindings(settings: GameSettingsViewProps['settings']): KeyBindings {
   return parseBindings(settings.get<unknown>(BINDINGS_SETTING, null));
@@ -14,6 +17,16 @@ export function readBindings(settings: GameSettingsViewProps['settings']): KeyBi
 
 export function AdventureSettingsView({ settings, theme, manifest, onClose }: GameSettingsViewProps): ReactElement {
   const [bindings, setBindings] = useState(() => readBindings(settings));
+  const [touch, setTouch] = useState(() => parseTouchLayout(settings.get<unknown>(TOUCH_LAYOUT_SETTING, null)));
+  const [physical, setPhysical] = useState(() => parsePhysicalChoice(settings.get<unknown>(PHYSICAL_INPUT_SETTING, null)));
+  const changeTouch = (next: TouchLayout) => {
+    setTouch(next);
+    void settings.set(TOUCH_LAYOUT_SETTING, next);
+  };
+  const changePhysical = (next: PhysicalInputChoice) => {
+    setPhysical(next);
+    void settings.set(PHYSICAL_INPUT_SETTING, next);
+  };
   const c = theme.colors;
   const change = (next: KeyBindings) => {
     setBindings(next);
@@ -35,6 +48,8 @@ export function AdventureSettingsView({ settings, theme, manifest, onClose }: Ga
         </button>
       </div>
       <ControlsEditor bindings={bindings} onChange={change} theme={theme} />
+      <hr style={{ border: 0, borderTop: `1px solid ${c.divider}`, margin: '16px 0' }} />
+      <TouchSettings layout={touch} onChange={changeTouch} physical={physical} onPhysicalChange={changePhysical} theme={theme} />
     </section>
   );
 }
