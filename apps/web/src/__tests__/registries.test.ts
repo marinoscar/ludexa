@@ -40,6 +40,17 @@ describe('settings registries', () => {
     expect(listRoute?.[1]).toBe('notes:read');
     expect(card?.permission).toBe(listRoute?.[1]);
   });
+
+  it('show the About card last in Operations, with the permission GET /api/admin/about enforces', () => {
+    const operations = ADMIN_SECTIONS.find((section) => section.label === 'Operations');
+    const card = operations?.cards.at(-1);
+    expect(card?.title).toBe('About');
+    expect(card?.path).toBe('/admin/settings/about');
+    // The host slice's default (AboutModule.forRoot in apps/api/src/platform/about.config.ts sets no other).
+    expect(read('../../../api/src/platform/about.config.ts')).not.toMatch(/permission:/);
+    expect(card?.permission).toBe('system_settings:read');
+    expect(appSource).toMatch(/path="admin\/settings\/about" element=\{<Gate permission="system_settings:read"><AboutPage \/><\/Gate>\}/);
+  });
 });
 
 // The shell's navigation (the rail, the bottom bar, the user menu) reaches the

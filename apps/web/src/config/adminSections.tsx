@@ -1,7 +1,8 @@
+import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import { doctorSettingsPage } from '@marinoscar/platform-web/doctor/ui';
 import { identityAdminSections } from '@marinoscar/platform-web/identity/ui';
 import { jobsAdminSections } from '@marinoscar/platform-web/jobs/ui';
-import type { SettingsSectionDef } from '@marinoscar/platform-web/settings/ui';
+import type { SettingsCardDef, SettingsSectionDef } from '@marinoscar/platform-web/settings/ui';
 import { DANGER_ZONE_GROUP_LABEL } from '@marinoscar/platform-web/user-data/headless';
 import { factoryResetSettingsPage } from '@marinoscar/platform-web/user-data/ui';
 
@@ -33,9 +34,26 @@ const CORE_ADMIN_SECTIONS: SettingsSectionDef[] = [
 ];
 
 /**
+ * What is deployed here: the API version, the last deploy (`ludexa deploy`'s
+ * record) and its history, the database. APPENDED to `Operations` after every
+ * slice's cards, so it is the group's last card. `system_settings:read` is what
+ * the host slice's `GET /api/admin/about` enforces (`apps/api/src/platform/about.config.ts`).
+ */
+export const ABOUT_ADMIN_CARD: SettingsCardDef = {
+  title: 'About',
+  description: 'What is deployed here: the version, the commit, the last deploy and its history, the database.',
+  Icon: InfoOutlinedIcon,
+  path: '/admin/settings/about',
+  permission: 'system_settings:read',
+};
+
+/**
  * The admin settings hub (`/admin/settings`), as data. Every card's
  * `permission` is the exact string the API route enforces. The packaged
  * slices ship their cards; the app decides where they go. A core card is
  * appended above; an optional slice's card is declared in `src/slices/<id>.tsx`.
  */
-export const ADMIN_SECTIONS: SettingsSectionDef[] = composeSections(CORE_ADMIN_SECTIONS, sliceAdminCards);
+export const ADMIN_SECTIONS: SettingsSectionDef[] = composeSections(CORE_ADMIN_SECTIONS, [
+  ...sliceAdminCards,
+  { group: 'Operations', cards: [ABOUT_ADMIN_CARD] },
+]);

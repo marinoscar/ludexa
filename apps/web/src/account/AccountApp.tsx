@@ -3,6 +3,7 @@ import { Box, CircularProgress, Typography } from '@mui/material';
 import { Fragment, Suspense, type ComponentType } from 'react';
 import { Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import { DoctorPage } from '@marinoscar/platform-web/doctor/ui';
+import { AboutPage } from '@marinoscar/platform-web/host/ui';
 import {
   AuthProvider,
   createIdentityApi,
@@ -276,6 +277,7 @@ export function AppRoutes() {
             <Route path="admin/settings/jobs" element={<Gate permission="jobs:read"><JobsPage /></Gate>} />
             <Route path="admin/settings/jobs/insights" element={<Gate permission="jobs:read"><JobInsightsPage /></Gate>} />
             <Route path="admin/settings/doctor" element={<Gate permission="system_settings:read"><DoctorPage /></Gate>} />
+            <Route path="admin/settings/about" element={<Gate permission="system_settings:read"><AboutPage /></Gate>} />
             <Route path="admin/settings/factory-reset" element={<Gate permission={factoryResetSettingsPage.card.permission!}><FactoryResetPage /></Gate>} />
             {/* The enabled optional slices' administration pages. */}
             {sliceAdminRoutes.map((route) => (
