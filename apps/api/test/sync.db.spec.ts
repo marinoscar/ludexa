@@ -3,6 +3,8 @@
 // SYNC-01 (repeated and interrupted pushes create no duplicates), two devices
 // converging, account isolation (SYNC-02) and revision ordering.
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 
 import { createApp } from '../src/main';
@@ -247,5 +249,57 @@ describe('backup sync, end to end', () => {
     expect(pullNewer.statusCode).toBe(409);
     const tooMany = await push(token, Array.from({ length: 201 }, () => resultOp(randomUUID())));
     expect(tooMany.statusCode).toBe(400);
+  });
+});
+
+// The merge-rule scenarios the client's fake server also runs
+// (packages/cloud-sync/test/contract.test.ts): one fixture, two servers.
+interface Scenario {
+  name: string;
+  pushes: unknown[][];
+  expect: {
+    results: Array<{ id: string | null; score: number }>;
+    achievements: Array<{ achievementId: string; unlockedAt: string }>;
+    settings: Array<{ key: string; value: unknown; deleted: boolean }>;
+    rejected?: Record<string, string>;
+  };
+}
+const SCENARIOS = (
+  JSON.parse(readFileSync(join(__dirname, '..', '..', '..', 'packages', 'cloud-sync', 'test', 'fixtures', 'merge-scenarios.json'), 'utf8')) as {
+    scenarios: Scenario[];
+  }
+).scenarios;
+
+function view(records: PullRecord[]) {
+  return {
+    results: records.filter((r) => r.entity === 'result').map((r) => ({ id: r.entityId, score: r.payload.score })).sort((a, b) => Number(a.score) - Number(b.score)),
+    achievements: records
+      .filter((r) => r.entity === 'achievement')
+      .map((r) => ({ achievementId: r.payload.achievementId, unlockedAt: r.payload.unlockedAt }))
+      .sort((a, b) => String(a.achievementId).localeCompare(String(b.achievementId))),
+    settings: records
+      .filter((r) => r.entity === 'setting')
+      .map((r) => ({ key: r.payload.key, value: r.payload.value, deleted: r.payload.deleted }))
+      .sort((a, b) => String(a.key).localeCompare(String(b.key))),
+  };
+}
+
+describe('backup sync: the shared merge-rule scenarios', () => {
+  SCENARIOS.forEach((scenario, index) => {
+    it(scenario.name, async () => {
+      const token = await login(`scenario-${index}-${run}@example.test`);
+      const rejected: Record<string, string> = {};
+      for (const ops of scenario.pushes) {
+        const res = await push(token, ops);
+        expect(res.statusCode).toBe(200);
+        for (const r of body<PushResponse>(res).rejected) rejected[r.opId] = r.code;
+      }
+      const got = view((await pullAll(token)).records);
+      expect(got.results.map((r) => r.score)).toEqual(scenario.expect.results.map((r) => r.score));
+      scenario.expect.results.forEach((r, i) => r.id && expect(got.results[i].id).toBe(r.id));
+      expect(got.achievements).toEqual(scenario.expect.achievements);
+      expect(got.settings).toEqual(scenario.expect.settings);
+      expect(rejected).toEqual(scenario.expect.rejected ?? {});
+    });
   });
 });
