@@ -108,16 +108,9 @@ class OfflineAcceptanceTest {
                     }
                     Acceptance.screenshot("off02-$id-started")
                     val driver = GameDrivers.forGame(id) ?: fail("no OFF-02 driver for game $id: add one to GameDrivers") as Nothing
-                    when (val outcome = driver.play(scenario, id)) {
-                        DriveOutcome.Completed -> {
-                            Acceptance.screenshot("off02-$id-completed")
-                            Acceptance.log("OFF-02: $id started, played and completed")
-                        }
-                        is DriveOutcome.NotYetCompletable -> {
-                            Acceptance.screenshot("off02-$id-played")
-                            Acceptance.log("OFF-02: $id started and played; COMPLETION NOT YET DRIVABLE: ${outcome.missing}")
-                        }
-                    }
+                    driver.playToTheEnd(scenario, id)
+                    Acceptance.screenshot("off02-$id-completed")
+                    Acceptance.log("OFF-02: $id started, played and completed")
                 }
             }
             if (info.shell != "ludexa") notApplicableOnStarter("OFF-02", "starting, playing and completing ${info.games}", info)
@@ -125,31 +118,9 @@ class OfflineAcceptanceTest {
     }
 }
 
-/** What a driver could do with a game through its real UI. */
-sealed interface DriveOutcome {
-    /** Started, played and finished: the shell's "Game over" footer is on screen. */
-    data object Completed : DriveOutcome
-
-    /**
-     * Started and played as far as the game's UI takes input today, and it cannot be finished
-     * through the UI yet. [missing] names what is missing; the driver must fail (a tripwire) as
-     * soon as that input exists, so the gap cannot outlive the feature that closes it.
-     */
-    data class NotYetCompletable(val missing: String) : DriveOutcome
-}
-
-/** Plays one game through its real UI; one per registered game (OFF-02 fails for a game without one). */
+/** Plays one game through the DOM to its end; one per registered game (OFF-02 fails for a game without one). */
 fun interface GameDriver {
-    fun play(scenario: ActivityScenario<MainActivity>, id: String): DriveOutcome
-}
-
-/**
- * Plays [id] to its end, or fails: for a check that needs a finished game. A game its UI cannot
- * finish yet fails here with what is missing (never reported as finished).
- */
-fun GameDriver.playToTheEnd(scenario: ActivityScenario<MainActivity>, id: String) {
-    val outcome = play(scenario, id)
-    if (outcome is DriveOutcome.NotYetCompletable) fail("$id cannot be played to its end through its UI yet: ${outcome.missing}")
+    fun playToTheEnd(scenario: ActivityScenario<MainActivity>, id: String)
 }
 
 object GameDrivers {
@@ -169,66 +140,123 @@ object GameDrivers {
                 Acceptance.log("Tally ended after $moves moves: $outcome")
                 assertTrue("Tally was played (moves: $moves)", moves > 0)
                 assertTrue("Tally's end message: $outcome", outcome == "You hit the target." || outcome == "Over or out of numbers.")
-                return@GameDriver DriveOutcome.Completed
+                return@GameDriver
             }
             assertEquals("Tally's Take button", "true", scenario.js(ShellContract.click("Take")))
             moves += 1
             SystemClock.sleep(250)
         }
-        fail("Tally did not end after 20 Take presses") as Nothing
+        fail("Tally did not end after 20 Take presses")
     }
 
     /**
-     * Solitaire (games/solitaire/src/view/, #22). The board renders, but takes no move input
-     * yet: taps, drags and keyboard focus on `[data-pile]`/`[data-card]` arrive with #23. So
-     * this driver checks a fresh deal on screen (13 piles; 28 cards on the columns, 24 in the stock, empty waste and foundations; Moves 0) and plays what the
-     * UI offers today: Hint (the engine's ranked move, shown as a ring on the board or "No
-     * more useful moves."), and the Table and cards menu, opened and closed. It reports the
-     * game as not yet completable, and FAILS once the board takes input (a pile or card gets
-     * a tabindex or a button role), so #23 must extend it to play a deal to the end.
+     * Solitaire (games/solitaire, #22 and #23): wins a whole game through the real UI, with real
+     * taps (UiAutomator) and no hook into the app. The move knowledge is the game's own Hint
+     * button: press Hint, tap the card it rings (tap-to-move, on by default, sends it to its best
+     * legal place), or the stock when the hint is a draw; repeat until the shell shows "Game
+     * over". The deal is the app's own random deal; when the game says "No more useful moves."
+     * the driver starts a new game from the shell's header and plays again. Following Hint this
+     * way wins about 42% of random draw-1 deals (126 of seeds 1 to 300, simulated on the engine
+     * with rankHints and tapAction), so [MAX_DEALS] deals all lose with a chance near 0.15%.
      */
     private val solitaire = GameDriver { scenario, _ ->
         val root = "${ShellContract.GAME} [data-solitaire]"
-        scenario.awaitTrue("document.querySelectorAll('$root [data-pile]').length === 13", timeoutMs = 10_000)
-        // A fresh deal: 28 cards on the seven columns, 24 in the stock (only its top is drawn),
-        // the waste and the foundations empty.
-        assertEquals("28 cards on the columns", "28", scenario.js("document.querySelectorAll('$root [data-pile^=\"T\"] [data-card]').length"))
-        val stockLabel = jsString(scenario.js("document.querySelector('$root [data-pile=\"stock\"]').getAttribute('aria-label')"))
-        assertEquals("the stock", "Stock, 24 cards", stockLabel)
-        assertEquals("the waste", "\"Waste, empty\"", scenario.js("document.querySelector('$root [data-pile=\"waste\"]').getAttribute('aria-label')"))
-        assertEquals("the foundations", "0", scenario.js("document.querySelectorAll('$root [data-pile^=\"F\"] [data-card]').length"))
-        Acceptance.log("Solitaire dealt: $stockLabel; columns: " + jsString(scenario.js("[...document.querySelectorAll('$root [data-pile^=\"T\"]')].map(p => p.getAttribute('aria-label')).join(' | ')")))
-
-        // Tripwire: the board takes input now (#23), so this driver must play a whole deal.
-        val interactive = scenario.js(
-            "document.querySelectorAll('$root [data-board] [tabindex], $root [data-board] [role=button], $root [data-pile][tabindex], $root [data-card][tabindex]').length",
-        )
-        assertEquals(
-            "Solitaire's board takes input now (tap, drag or keyboard, #23): extend the OFF-02 Solitaire driver to play a deal to the end",
-            "0",
-            interactive,
-        )
-
-        // Hint: the engine's best move for this deal, on screen.
-        assertEquals("Solitaire's Hint button", "true", scenario.js(ShellContract.click("Hint")))
-        scenario.awaitTrue("/^(Hint: |No more useful moves)/.test(document.querySelector('$root [role=status]').textContent)", timeoutMs = 5_000)
-        val hint = jsString(scenario.js("document.querySelector('$root [role=status]').textContent"))
-        if (hint.startsWith("Hint: ")) {
-            assertEquals("the hint ring on the board", "true", scenario.js("!!document.querySelector('$root [data-ring=\"hint\"]')"))
+        val moves = { jsString(scenario.js("document.querySelector('$root [data-stat=\"moves\"]').textContent")).filter(Char::isDigit) }
+        fun awaitFreshDeal() {
+            scenario.awaitTrue("document.querySelectorAll('$root [data-pile]').length === 13", timeoutMs = 10_000)
+            // A fresh deal: 28 cards on the seven columns, 24 in the stock, the waste and the foundations empty, no move.
+            scenario.awaitTrue(
+                "document.querySelectorAll('$root [data-pile^=\"T\"] [data-card]').length === 28" +
+                    " && document.querySelector('$root [data-pile=\"stock\"]').getAttribute('aria-label') === 'Stock, 24 cards'" +
+                    " && document.querySelector('$root [data-pile=\"waste\"]').getAttribute('aria-label') === 'Waste, empty'" +
+                    " && document.querySelectorAll('$root [data-pile^=\"F\"] [data-card]').length === 0" +
+                    " && /Moves\\s*0$/.test(document.querySelector('$root [data-stat=\"moves\"]').textContent)",
+                timeoutMs = 10_000,
+            )
         }
-        Acceptance.log("Solitaire hint: $hint")
-        Acceptance.screenshot("off02-solitaire-hint")
-        if (hint.startsWith("Hint: ")) assertEquals("true", scenario.js(ShellContract.click("Close")))
+        fun newGame() {
+            assertEquals(
+                "the shell's New game button",
+                "true",
+                scenario.js("(() => { const b = [...document.querySelectorAll('header button')].find(e => e.textContent.trim() === 'New game'); if (!b) return false; b.click(); return true; })()"),
+            )
+            awaitFreshDeal()
+        }
 
-        // The game menu opens over the table and closes.
-        assertEquals("Solitaire's Menu button", "true", scenario.js(ShellContract.click("Menu")))
-        scenario.awaitTrue("!!document.querySelector('$root [role=dialog][aria-label=\"Table and cards\"]')", timeoutMs = 5_000)
-        assertEquals("true", scenario.js(ShellContract.click("Close")))
-        scenario.awaitTrue("!document.querySelector('$root [role=dialog]')", timeoutMs = 5_000)
-        assertEquals("no move was made: the UI takes none yet", "true", scenario.js("/Moves\\s*0$/.test(document.querySelector('$root [data-stat=\"moves\"]').textContent)"))
+        // A game left in progress by an earlier test is replaced: the driver plays a fresh deal.
+        scenario.awaitTrue("document.querySelectorAll('$root [data-pile]').length === 13", timeoutMs = 10_000)
+        if (moves() != "0") newGame() else awaitFreshDeal()
 
-        DriveOutcome.NotYetCompletable("Solitaire's board takes no move input yet (taps, drags and keyboard arrive with #23)")
+        var totalTaps = 0
+        for (deal in 1..MAX_DEALS) {
+            Acceptance.log("Solitaire deal $deal: " + jsString(scenario.js("[...document.querySelectorAll('$root [data-pile^=\"T\"]')].map(p => p.getAttribute('aria-label')).join(' | ')")))
+            var taps = 0
+            var lastPile = ""
+            var lastTapAt = 0L
+            while (true) {
+                if (scenario.js(ShellContract.GAME_OVER) == "true") {
+                    Acceptance.log("Solitaire won on deal $deal after $taps taps ($totalTaps taps in all), moves ${moves()}")
+                    assertTrue("Solitaire's foundations hold the 52 cards", scenario.js("[...document.querySelectorAll('$root [data-pile^=\"F\"]')].every(p => / up to King$/.test(p.getAttribute('aria-label')))") == "true")
+                    return@GameDriver
+                }
+                assertTrue("deal $deal is still going after $taps taps (a won deal needs about 160)", taps < MAX_TAPS_PER_DEAL)
+                // Every card at rest: a card in flight is not where a tap lands.
+                scenario.awaitTrue("document.getAnimations().length === 0", timeoutMs = 5_000)
+                // The last move wins: the game disables Hint at once, the shell's footer follows.
+                if (scenario.js("[...document.querySelectorAll('$root button')].find(b => b.textContent.trim() === 'Hint').disabled") == "true") {
+                    scenario.awaitTrue(ShellContract.GAME_OVER, timeoutMs = 10_000)
+                    continue
+                }
+                assertEquals("Solitaire's Hint button", "true", scenario.js(ShellContract.click("Hint")))
+                scenario.awaitTrue("/^(Hint: |No more useful moves)/.test(document.querySelector('$root [role=status]').textContent)", timeoutMs = 5_000)
+                val hint = jsString(scenario.js("document.querySelector('$root [role=status]').textContent"))
+                if (!hint.startsWith("Hint: ")) {
+                    Acceptance.log("Solitaire deal $deal: no more useful moves after $taps taps, moves ${moves()}")
+                    if (deal == 1) Acceptance.screenshot("off02-solitaire-stuck")
+                    break
+                }
+                if (deal == 1 && taps == 0) Acceptance.screenshot("off02-solitaire-hint")
+                // The hinted unit's head card (the ring's top-left corner is 5 px out from it), or the stock.
+                val target = org.json.JSONObject(
+                    jsString(
+                        scenario.js(
+                            "(() => { const ring = document.querySelector('$root [data-ring=\"hint\"]');" +
+                                " const pileEl = ring ? ring.closest('[data-pile]') : null; const pile = pileEl ? pileEl.getAttribute('data-pile') : 'stock';" +
+                                " if (pile === 'stock') { const q = document.querySelector('$root [data-pile=\"stock\"]').getBoundingClientRect();" +
+                                "   return JSON.stringify({ pile, x: q.left + q.width / 2, y: q.top + Math.min(q.height / 2, 30) }); }" +
+                                " const r = ring.getBoundingClientRect(); let best = null, d = 1e9;" +
+                                " for (const c of pileEl.querySelectorAll('[data-card]')) { const q = c.getBoundingClientRect();" +
+                                "   const e = Math.abs(q.left - r.left - 5) + Math.abs(q.top - r.top - 5); if (e < d) { d = e; best = q; } }" +
+                                " if (!best) return JSON.stringify({ pile, error: 'no card under the ring' });" +
+                                " return JSON.stringify({ pile, x: best.left + best.width / 2, y: best.top + Math.min(12, best.height / 2) }); })()",
+                        ),
+                    ),
+                )
+                val pile = target.getString("pile")
+                assertFalse("the hinted card for `$hint`: ${target.optString("error")}", target.has("error"))
+                // A second tap on the same pile within 300 ms of a move is ignored by design (I5).
+                if (pile == lastPile) SystemClock.sleep(maxOf(0L, 350L - (SystemClock.uptimeMillis() - lastTapAt)))
+                val before = moves()
+                scenario.tapAt(target.getDouble("x"), target.getDouble("y"), "the hinted pile $pile ($hint)")
+                lastPile = pile
+                lastTapAt = SystemClock.uptimeMillis()
+                taps += 1
+                totalTaps += 1
+                scenario.awaitTrue(
+                    "document.querySelector('$root [data-stat=\"moves\"]').textContent.replace(/\\D/g, '') !== '$before' || ${ShellContract.GAME_OVER}",
+                    timeoutMs = 5_000,
+                )
+            }
+            if (deal < MAX_DEALS) newGame()
+        }
+        fail("Solitaire: none of $MAX_DEALS deals was won by following Hint ($totalTaps taps)") as Nothing
     }
+
+    /** Deals the Solitaire driver plays before it gives up (see the driver). */
+    private const val MAX_DEALS = 12
+
+    /** A won deal took at most 155 hinted moves in the simulation; a deal past this is stuck. */
+    private const val MAX_TAPS_PER_DEAL = 400
 
     fun forGame(id: String): GameDriver? = when (id) {
         TALLY -> tally
