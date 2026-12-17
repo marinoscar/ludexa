@@ -9,6 +9,7 @@ npm run typecheck --workspace=web
 npm run build --workspace=web          # dist/
 npm run check:offline-assets --workspace=web   # dist/ loads nothing from another host
 npm run e2e:shell --workspace=web      # headful Chromium under xvfb-run (see "End-to-end" below)
+npm run e2e:pwa --workspace=web        # the offline precache: OFF-09, OFF-10, update, installability
 ```
 
 ## Routes
@@ -87,4 +88,41 @@ npm run build --workspace=web
 NODE_PATH=/path/to/node_modules npm run e2e:shell --workspace=web
 ```
 
-A cold reload with the network off needs the PWA's precache (#9); until then the e2e proves offline play after the first load.
+A cold reload with the network off is the PWA e2e's job (below).
+
+## The PWA: offline precache and "Offline ready" (#9)
+
+The installed web app plays every game with no connection after its first load (VISION §3.2). One service worker, `/sw.js`, built from `src/sw.ts`, does it, beside the Web Push handlers of the notifications slice (same worker, same scope; the platform's handlers are registered on it unchanged).
+
+| File | Role |
+|---|---|
+| `build-config/precache.ts` | `createPrecacheManifest(dist)`: every file of the build (the shell, every lazy chunk of every registered game, every font subset, icons, the web app manifest) except `sw.js`, `build-info.json` and maps; `version` is a hash of every path and its contents. `vite.config.ts` writes `/sw.js` after the rest of `dist/`, with the manifest prepended (`self.__LUDEXA_PRECACHE__ = {...}`). |
+| `src/pwa/precacheWorker.ts` | The worker's half. **Install** fetches every URL (bypassing the HTTP cache) into `ludexa-precache-<version>`; one failure fails the install, so the previous version keeps serving and the browser retries later; a complete cache gets a completion marker. **Activate** follows only a complete install (atomic switch), keeps the previous complete cache (a page still open on the old version, a game in progress, keeps loading its own chunks) and deletes older and incomplete ones. **Fetch**: navigations get the cached `index.html`, precached files come from the cache, everything falls back to the network; never `/api`, `/.well-known/`, `/sw.js`, another origin or a non-GET. |
+| `src/pwa/precacheStatus.ts` | The page's half, started by `main.tsx` (production builds only; nothing in the launch path waits for it). It registers `/sw.js`, asks the active worker for its manifest and checks **in Cache Storage itself** that every URL is there, then calls `setPrecacheSource` with the result. It checks again when a worker activates, when the page becomes visible and when the device comes back online; an evicted cache is reported at once and refilled by the worker when online; Cache Storage denied is `false`. |
+
+"Offline ready" therefore means: the active version's cache was verified complete **and** local storage is usable (`services/status.ts`). Storage denied shows "Not saving"; an incomplete or evicted cache shows "Saved on this device". Nothing is ever deleted from local storage by the precache.
+
+**Updates.** A new build is a new version: the browser sees a new `/sw.js`, the new worker downloads the whole new version beside the old one and activates only when it is complete. An open page is not reloaded and keeps playing (its chunks are still cached); the next launch runs the new version. No update prompt.
+
+**Android.** The APK serves its bundled `dist/` itself (`apps/android`, E01.8) and never needs the worker: on the app-local origin (`appassets.androidplatform.net`) the page registers nothing for the precache and reports it complete (every file is in the APK), and a worker registered there anyway (the notifications slice) caches and intercepts nothing, so an APK upgrade is never served stale files.
+
+**CSP.** The page's meta CSP (`font-src`, `img-src`) is unchanged; the platform's header allows the worker (`worker-src 'self'`) and its same-origin fetches (`connect-src 'self'`). The e2e serves the build with that header.
+
+**Dev server.** Its `/sw.js` has no manifest: it caches and intercepts nothing, and the page does not start the precache in dev.
+
+## PWA end-to-end (`e2e/pwa.e2e.mjs`)
+
+Headful Chromium, Playwright from `NODE_PATH`, against `dist/` served by the script's own server (SPA fallback, the platform's production CSP header from `infra/nginx/csp.conf`, `/sw.js` not cached), which it can take down (every connection destroyed) and switch to a second build. "Offline" is the browser context offline **and** the server down. Every `/api` request is refused and counted.
+
+1. First load with one file delayed 2.5 s: the status is not "Offline ready" while it downloads, and when "Offline ready" appears every URL of `dist/sw.js`'s manifest is in Cache Storage. Timing in `results.json`.
+2. OFF-09: offline, HTTP cache cleared, a cold launch opens the library, opens every registered game (never opened before), plays Tally to the end and opens a deep link; nothing reaches the server.
+3. Installability: Chrome's own check (`Page.getInstallabilityErrors`, as Lighthouse) on a regular profile reports no error.
+4. OFF-10 eviction: caches deleted while offline: the status leaves "Offline ready" at once and the saved game is still there; back online, the cache is refilled and "Offline ready" returns; the game resumes.
+5. OFF-10 storage denied (IndexedDB refused): "Not saving", never "Offline ready" although the precache is complete; the game plays.
+6. Failed precache (one chunk answers 500): never "Offline ready"; once fixed and online, the install is retried and "Offline ready" appears.
+7. Update across two builds (B: build A with a changed `index.html` and so a new version): with a game in progress, B is precached and activates; the open game is not reloaded and keeps playing; both caches exist; the next launch, offline, runs B and resumes the game.
+
+```bash
+npm run build --workspace=web
+NODE_PATH=/path/to/node_modules npm run e2e:pwa --workspace=web
+```
