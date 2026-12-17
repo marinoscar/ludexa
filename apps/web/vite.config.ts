@@ -8,7 +8,7 @@ import { build as viteBuild, defineConfig, type Plugin } from 'vite';
 // The OAuth server's well-known documents in the dev server (build-config/oauth-well-known.ts).
 import { openIdConfigurationNotFound, wellKnownProxy } from './build-config/oauth-well-known';
 // The build stamp the Android build checks before packaging dist/ (build-config/build-info.ts).
-import { buildInfoPlugin } from './build-config/build-info';
+import { buildInfoPlugin, readGitSha } from './build-config/build-info';
 // The PWA's precache manifest, prepended to /sw.js (build-config/precache.ts).
 import { createPrecacheManifest, withPrecacheManifest } from './build-config/precache';
 
@@ -155,8 +155,17 @@ export function readAppVersion(path = join(HERE, '..', '..', 'package.json')): s
   return (JSON.parse(readFileSync(path, 'utf8')) as { version: string }).version;
 }
 
+/**
+ * The short commit (7 characters) the bundle is built from, shown in Settings → About; `null`
+ * outside a Git checkout. The same commit `dist/build-info.json` records (`readGitSha`), read
+ * at build time: the app never asks the network which build it runs.
+ */
+export function readAppCommit(cwd = HERE): string | null {
+  return readGitSha(cwd)?.slice(0, 7) ?? null;
+}
+
 export default defineConfig({
-  define: { __APP_VERSION__: JSON.stringify(readAppVersion()) },
+  define: { __APP_VERSION__: JSON.stringify(readAppVersion()), __APP_COMMIT__: JSON.stringify(readAppCommit()) },
   plugins: [react(), identityPlugin(), pageCspPlugin(), serviceWorkerPlugin(), openIdConfigurationNotFound(), buildInfoPlugin(HERE)],
   build: {
     // The packaged pages are one chunk until the app splits its routes.
