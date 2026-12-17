@@ -1,0 +1,50 @@
+{
+  "description": "A Ludexa database at schema version 1, serialized table by table. Invented data only. Never edit: it is what version 1 wrote.",
+  "schemaVersion": 1,
+  "tables": {
+    "profiles": [
+      { "id": "0b9a6c1e-6f2d-4f43-9a51-7d0a7f1c0001", "name": "Player 1", "createdAt": "2026-01-01T10:00:00.000Z", "updatedAt": "2026-01-01T10:00:00.000Z", "isDefault": true },
+      { "id": "0b9a6c1e-6f2d-4f43-9a51-7d0a7f1c0002", "name": "Player B", "avatar": "owl", "createdAt": "2026-01-02T10:00:00.000Z", "updatedAt": "2026-01-02T10:00:00.000Z", "isDefault": false }
+    ],
+    "sessions": [
+      {
+        "id": "5e55a000-0000-4000-8000-000000000001", "profileId": "0b9a6c1e-6f2d-4f43-9a51-7d0a7f1c0001", "gameId": "solitaire",
+        "saveSchemaVersion": 1, "mode": "klondike-draw-1", "seed": 1234, "state": { "tableau": [[1, 2], [3]], "moves": 12 },
+        "revision": 4, "status": "active", "createdAt": "2026-01-03T10:00:00.000Z", "updatedAt": "2026-01-03T10:05:00.000Z"
+      },
+      {
+        "id": "5e55a000-0000-4000-8000-000000000002", "profileId": "0b9a6c1e-6f2d-4f43-9a51-7d0a7f1c0001", "gameId": "minesweeper",
+        "saveSchemaVersion": 2, "mode": "easy", "seed": 99, "state": { "revealed": [0, 5, 9] },
+        "revision": 2, "status": "finished", "createdAt": "2026-01-04T10:00:00.000Z", "updatedAt": "2026-01-04T10:02:00.000Z"
+      },
+      {
+        "id": "5e55a000-0000-4000-8000-000000000003", "profileId": "0b9a6c1e-6f2d-4f43-9a51-7d0a7f1c0002", "gameId": "solitaire",
+        "saveSchemaVersion": 1, "mode": "klondike-draw-3", "seed": 7, "state": null,
+        "revision": 1, "status": "active", "createdAt": "2026-01-05T10:00:00.000Z", "updatedAt": "2026-01-05T10:00:00.000Z"
+      }
+    ],
+    "results": [
+      {
+        "id": "4e501700-0000-4000-8000-000000000001", "profileId": "0b9a6c1e-6f2d-4f43-9a51-7d0a7f1c0001", "gameId": "minesweeper",
+        "sessionId": "5e55a000-0000-4000-8000-000000000002", "mode": "easy", "seed": 99, "outcome": "won", "score": 310,
+        "moves": 3, "activeTimeMs": 42000, "data": { "mines": 10 }, "finishedAt": "2026-01-04T10:02:00.000Z"
+      }
+    ],
+    "achievements": [
+      { "id": "ac400000-0000-4000-8000-000000000001", "profileId": "0b9a6c1e-6f2d-4f43-9a51-7d0a7f1c0001", "gameId": "minesweeper", "achievementId": "first-win", "unlockedAt": "2026-01-04T10:02:00.000Z" }
+    ],
+    "settings": [
+      { "id": "5e770000-0000-4000-8000-000000000001", "scopeKey": "global", "kind": "global", "key": "language", "value": "en", "updatedAt": "2026-01-01T10:00:00.000Z" },
+      { "id": "5e770000-0000-4000-8000-000000000002", "scopeKey": "profile:0b9a6c1e-6f2d-4f43-9a51-7d0a7f1c0002", "kind": "profile", "profileId": "0b9a6c1e-6f2d-4f43-9a51-7d0a7f1c0002", "key": "theme", "value": "dark", "updatedAt": "2026-01-02T10:00:00.000Z" },
+      { "id": "5e770000-0000-4000-8000-000000000003", "scopeKey": "game:0b9a6c1e-6f2d-4f43-9a51-7d0a7f1c0001:solitaire", "kind": "game", "profileId": "0b9a6c1e-6f2d-4f43-9a51-7d0a7f1c0001", "gameId": "solitaire", "key": "draw", "value": 1, "updatedAt": "2026-01-03T10:00:00.000Z" }
+    ],
+    "outbox": [
+      {
+        "opId": "0b000000-0000-4000-8000-000000000001", "profileId": "0b9a6c1e-6f2d-4f43-9a51-7d0a7f1c0001", "entity": "result",
+        "entityId": "4e501700-0000-4000-8000-000000000001", "payloadVersion": 1, "payload": { "id": "4e501700-0000-4000-8000-000000000001" },
+        "createdAt": "2026-01-04T10:02:00.000Z", "attempts": 2, "nextAttemptAt": "2026-01-04T10:10:00.000Z"
+      }
+    ],
+    "syncMeta": [{ "key": "deviceId", "value": "de71ce00-0000-4000-8000-000000000001" }]
+  }
+}
