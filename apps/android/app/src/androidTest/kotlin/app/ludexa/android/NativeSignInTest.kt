@@ -92,15 +92,16 @@ class NativeSignInTest {
 
     /** Plays Tally to its end and checks nothing stood in front of it. */
     private fun ActivityScenario<MainActivity>.playAGame(label: String) {
-        open("/play/test-game")
-        awaitTrue(ShellContract.gameStarted("test-game"), timeoutMs = 10_000)
+        val game = GameDrivers.TALLY
+        open("/play/$game")
+        awaitTrue(ShellContract.gameStarted(game), timeoutMs = 10_000)
         if (js(ShellContract.GAME_OVER) == "true") {
             assertEquals("true", js(ShellContract.click("Play again")))
-            awaitTrue("!(${ShellContract.GAME_OVER}) && ${ShellContract.gameStarted("test-game")}", timeoutMs = 10_000)
+            awaitTrue("!(${ShellContract.GAME_OVER}) && ${ShellContract.gameStarted(game)}", timeoutMs = 10_000)
         }
-        GameDrivers.forGame("test-game")!!.playToTheEnd(this, "test-game")
+        GameDrivers.forGame(game)!!.playToTheEnd(this, game)
         assertEquals("no dialog in front of the game ($label)", "0", js("document.querySelectorAll('[role=dialog], [role=alertdialog]').length"))
-        assertEquals("\"/play/test-game\"", js("location.pathname"))
+        assertEquals("\"/play/$game\"", js("location.pathname"))
         Acceptance.screenshot("played-$label")
     }
 
