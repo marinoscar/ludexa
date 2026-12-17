@@ -1,0 +1,91 @@
+# Retro Adventure (PrinceJS integration): runtime decision record
+
+Status: accepted. Issue #76 (E02.1), epic #75. Spec: [docs/specs/princejs-integration.md](../specs/princejs-integration.md) (the spec). Design issue #71.
+
+This record fixes how the PrinceJS runtime runs inside Ludexa. Later E02 issues cite it, and each one updates the section it decides. A change to a decision is a change to this file in its own PR.
+
+## 1. Baseline reconciliation
+
+The spec was written against `epic/2-playable-ludexa` at `cf5689e`. E02 starts from `main` at `4e0f29f`, which is epic #2 merged (PR #31).
+
+| Spec assumption (§2.2) | Merged baseline | Resolution |
+|---|---|---|
+| `GameManifest`, pure `GameEngine`, `GameModule`, `GameViewProps`, `createGameController`, `SaveStorePort`, `activeMs`, statistics, results | Present, with the same names (`packages/game-sdk/README.md`). Also `abandonResult`, `showsResults`, `summarizeSave`, `loadSettingsView`, `statistics`, `resultsSummary`, `newGameSetup`. | Use them as they are. Spec §4.4 is illustrative; the adapter follows the real SDK. |
+| Static registry with lazy views | `packages/game-registry/src/games.ts`, validated by `defineRegistry`. Every module is in the bundle, the APK and the precache. | Register `@ludexa/game-retro-adventure` there (#82). |
+| Architecture test forbids network APIs in games | `test/architecture/check-imports.ts` rejects `fetch(`, `XMLHttpRequest`, `WebSocket`, `EventSource` and `sendBeacon` in `games/<id>/src`. | Ludexa's own game code stays clean. The pinned third-party engine stays out of `src` (§4), and a runtime test proves no request leaves the page (#81). |
+| IndexedDB persistence | `packages/local-storage`, behind `SaveStorePort` and `SettingsPort`. | Campaign saves go through the SDK controller. A personal pack's bytes have no SDK port today, so #96 adds the smallest generic seam (§7). |
+| Mandatory headful browser tests | `AGENTS.md`: Playwright `headless: false` under `xvfb-run -a`. | Applies to every E02 browser test. |
+| Bundled Android runtime | `docs/decisions/android-bundled-runtime.md`. `WebViewAssetLoader` serves the app origin with CSP `script-src 'self'` (no eval, no inline script), `media-src 'self' blob:` and `connect-src 'self'`. | The runtime must work under this CSP, which never changes for this game (§5). |
+| Page CSP on the web | `PAGE_CSP` meta (`font-src 'self'; img-src 'self' data: blob:`) on top of nginx's header. | Same rule. |
+| PWA precache | `apps/web/build-config/precache.ts` precaches every file in `dist/`. | Engine and fixture files emitted into `dist/` are precached with no extra configuration (#97 proves it). |
+
+There is no other drift. The spec's prerequisite (epic #2 merged) is met.
+
+## 2. Upstream pin
+
+| Item | Pin | Evidence |
+|---|---|---|
+| PrinceJS (game code, `src/**/*.js`, 33 files) | `oklemenz/PrinceJS@ea1a97a763ac78fee5b35129e2841ef31531328e` | The Unlicense (`LICENSE` at that commit). #80 records the file list and hashes in `vendor-manifest.json`. |
+| Phaser | npm `phaser@2.6.2`, exact version | MIT. `sha512-BqXkeptSDPYI7lr4XP3O8sA+FSbZpr3v8OoCZsE4C2y+PKf+f2fi6kExg8toDDcVUVjcXmMNYm08kUJpWrXpig==`. Upstream's `lib/phaser.js` and `lib/phaser.min.js` are byte-identical to the npm package's `build/phaser.js` and `build/phaser.min.js` (sha256 `fccdbcbc…8988` and `68f5e6a9…1b978`). So Ludexa takes Phaser from the npm lockfile instead of vendoring the upstream copy. |
+| Load order | `index.html` at the pin: Phaser, then `Boot`, `Preloader`, `Game`, `Utils`, `Title`, `EndTitle`, `Credits`, `Cutscene`, `Scene`, `Level`, `LevelBuilder`, `Actor`, `Fighter`, `Enemy`, `Kid`, `Mouse`, `Interface`, then `tiles/*` (Base first). | The vendoring script concatenates in exactly this order (#80). |
+
+The build never references a branch, a CDN or princejs.com. The upstream repository's `assets/`, `converter/` and `lib/` are **not** imported (§3).
+
+## 3. Content profile: personal local asset pack
+
+The owner chose spec §3 profile 2 (2026-12-17).
+
+- Every file under upstream `assets/` (atlases and their PNGs, animation tables `anims/*.json`, levels `maps/**`, cutscenes, the bitmap font, music, sound effects, title art, web icons) is **restricted**. None of it may be committed, uploaded, attached to CI artifacts, served by Ludexa's web server or synced. #77 lists the provenance per asset class and adds the CI gate.
+- The animation tables count as restricted content, not engine code. They encode the original game's movement data, and their provenance is not established.
+- Engineering and CI use an **original fixture pack** (#78). It has the same file layout, generated art, original small levels and an original, reduced animation table. It proves integration, lifecycle, input, saves and offline packaging. It does **not** prove fidelity to the original game. Fidelity (FID-01, FID-02) is checked only on the owner's own imported pack, locally (#98).
+- The owner imports a pack from a local file, offline (#96). The game shows *Ready offline* for a pack only after a complete validated import. The bundled fixture pack is labelled as a practice pack, never as the original campaign.
+- The display name is the neutral **Retro Adventure**, and the game id is `retro-adventure`. No original title, logo or mark appears in Ludexa's own UI. The id is permanent once saves exist.
+
+## 4. Runtime architecture
+
+- **No iframe and no remote page.** The runtime renders into a canvas inside the game's React view.
+- **Phaser is a library global, PrinceJS is not.** Phaser 2.6.2 and its PIXI are written to attach to `window`. Ludexa loads them once per page as one classic script and never mutates them, which is what a library global means here. The PrinceJS namespace is **not** global. The vendoring script wraps the 33 upstream files in one factory, `createPrinceJS(Phaser, host)`, that returns a fresh namespace per instance. A `host` object of Ludexa callbacks replaces `window`, `location`, `history`, `Date` and the document lookups.
+- **One same-origin classic script.** The factory and Phaser are emitted as one hashed `.js` file in `dist/assets/` (no eval, no inline script, so `script-src 'self'` holds). The adapter adds it with a `<script src>` element on first entry to the game, so the shell's start-up is unaffected. The file sits in the build output, so the precache and the APK carry it.
+- **The third-party code lives outside `src`.** It is in `games/retro-adventure/vendor/`, which holds the unchanged upstream sources, the ordered `patches/`, `vendor-manifest.json` and the generated bundle. Ludexa's game code in `src/` stays under the architecture test unchanged. Phaser's built-in loader still contains `XMLHttpRequest`, but Ludexa never calls it: the patched Preloader fills Phaser's cache directly from the pack (`cache.addTextureAtlas`, `addJSON`, `addBitmapFont`, `addSound`). A headful test with every non-local request intercepted proves that nothing is requested (#81).
+- **Removed from normal play** (patch series, #80):
+  - URL query read/write (`Utils.applyQuery`, `clearQuery`, `history.replaceState`);
+  - `window.onload`;
+  - document-wide canvas and fullscreen handling;
+  - the Plus/Minus level skip and the `R`, `A`, `L` restart, level-restart and next-level keys;
+  - the `X` double-use;
+  - wall-clock `Date` timing.
+
+  Level selection and restart move to Ludexa's confirmed menus.
+- **Spec §4.4 bridge**, with this module split:
+  - `src/runtime/adapter.ts`: the typed `AdventureRuntime` (`mount`, `start`, `setInput`, `setViewport`, `setAudio`, `pause`, `resume`, `snapshot`, `subscribe`, `destroy`);
+  - `src/runtime/runtime-events.ts`: events tagged with session and generation;
+  - `src/runtime/assets.ts`: the pack resolver;
+  - `src/runtime/clock.ts`: the active clock.
+
+## 5. Security posture
+
+- The CSP is never relaxed for this game, on the web or on Android. No `unsafe-eval` and no `unsafe-inline` script. #79 records every violation found and its fix.
+- No new Android permission and no new JavaScript interface.
+- A pack is data only. Its JSON is parsed, its images and audio are decoded with limits, and no script or HTML file is accepted (#96).
+
+## 6. Owner decisions carried by this epic
+
+| Topic | Decision |
+|---|---|
+| Resume granularity | Level-start is the minimum, and Continue says *Resume from start of level*. Room-safe or exact only if #92 proves it. |
+| Modes | `classic`: 60 minutes of active play, guard strength 100 %, no skips. `relaxed`: no countdown failure, adjustable guard strength. `practice`: unlocked levels, free restart, no completion credit. |
+| Opposite directions | Resolve to neutral. |
+| Time | One monotonic active clock. Background, pause, menus, loading and device clock changes consume no campaign time (#90). |
+
+## 7. Smallest generic SDK seam (proposed, decided in #84 and #96)
+
+The SDK stays pure and turn-based. The adventure's durable state is a pure reducer over runtime checkpoint events, so it fits `GameEngine` without a new seam (#84). The personal pack's bytes need device storage that a game may not touch directly. #96 adds one optional, generic port to the services a view gets: `content`, the game's own locally imported content packs. It lists, reads and removes packs, has a separate IndexedDB database, and is never synced or exported. It is optional, so Solitaire and the test game are unchanged.
+
+## 8. Open questions and the issue that closes each
+
+| Question | Closed by |
+|---|---|
+| Does Phaser 2.6.2 run under Ludexa's CSP on current Chromium and Android WebView, and with WebGL or Canvas? | #79 |
+| Do cutscenes count toward Classic time? Verified against upstream behaviour. | #90 |
+| Is room-safe or exact resume deterministic? | #92 |
+| Is the Gamepad API available in the Android System WebView, on a physical controller? | #89 (unverified until a device run) |
