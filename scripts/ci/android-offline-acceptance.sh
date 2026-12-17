@@ -63,13 +63,19 @@ network_off() {
 # mode transition: the setting reads 1 but a network stays up, and enabling it again is a
 # no-op. So every 10 s while a network is still active, airplane mode is switched off and on
 # again (a real transition) and Wi-Fi and data are switched off again (#62). The assertion
-# itself is unchanged.
+# itself is unchanged. The emulator's cellular modem can reconnect for a moment after the
+# radios first go down, so "offline" must hold for 5 checks in a row (5 s) before the assertion.
 wait_offline() {
+  local quiet=0
   for i in $(seq 1 60); do
     if [ "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = "1" ] &&
       ! adb shell dumpsys connectivity | grep -qE '^Active default network: [0-9]+'; then
-      break
+      quiet=$((quiet + 1))
+      [ "$quiet" -ge 5 ] && break
+      sleep 1
+      continue
     fi
+    quiet=0
     if [ $((i % 10)) -eq 0 ]; then
       echo "a network is still active after ${i} s: switching airplane mode off and on again"
       adb shell cmd connectivity airplane-mode disable
