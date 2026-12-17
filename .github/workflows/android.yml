@@ -169,7 +169,10 @@ jobs:
     name: Offline acceptance (OFF-01 to OFF-04, OFF-07) on an emulator
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # About 10 minutes without Solitaire; every game plays twice (OFF-02, then OFF-07 on the
+    # upgraded build), and a won Solitaire deal takes 1.5 to 2 minutes, a lost one less. Typical
+    # 15 to 20 minutes; the headroom covers the rare run where several deals in a row are lost.
+    timeout-minutes: 75
     env:
       OUT: ${{ github.workspace }}/android-evidence
     steps:

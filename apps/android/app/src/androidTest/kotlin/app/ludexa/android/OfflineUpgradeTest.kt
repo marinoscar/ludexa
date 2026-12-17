@@ -72,16 +72,16 @@ class OfflineUpgradeTest {
             marker.put("themeMode", jsString(scenario.js(THEME_MODE)))
             Acceptance.screenshot("off07-seed-settings")
 
-            // Statistics: a finished game.
-            val game = info.games.first()
+            // Statistics: a finished game of Tally, picked by its id (Solitaire's driver starts its own deals).
+            val game = GameDrivers.TALLY
+            assertTrue("the build registers Tally (${info.games})", game in info.games)
             scenario.open("/play/$game")
             scenario.awaitTrue(ShellContract.gameStarted(game), timeoutMs = 10_000)
             if (scenario.js(ShellContract.GAME_OVER) == "true") {
                 assertEquals("true", scenario.js(ShellContract.click("Play again")))
                 scenario.awaitTrue("!(${ShellContract.GAME_OVER}) && ${ShellContract.gameStarted(game)}", timeoutMs = 10_000)
             }
-            val driver = GameDrivers.forGame(game) ?: fail("no driver for game $game: add one to GameDrivers") as Nothing
-            driver.playToTheEnd(scenario, game)
+            GameDrivers.forGame(game)!!.playToTheEnd(scenario, game)
 
             // A save: a new game of the same kind, one move in, left through the shell's own link.
             assertEquals("true", scenario.js(ShellContract.click("Play again")))
@@ -164,10 +164,7 @@ class OfflineUpgradeTest {
             for (id in info.games) {
                 scenario.open("/play/$id")
                 scenario.awaitTrue(ShellContract.gameStarted(id), timeoutMs = 10_000)
-                if (scenario.js(ShellContract.GAME_OVER) == "true") {
-                    assertEquals("true", scenario.js(ShellContract.click("Play again")))
-                    scenario.awaitTrue("!(${ShellContract.GAME_OVER}) && ${ShellContract.gameStarted(id)}", timeoutMs = 10_000)
-                }
+                // The driver knows its game's end: Tally's is the shell's footer, Solitaire's its own results dialog.
                 val driver = GameDrivers.forGame(id) ?: fail("no driver for game $id: add one to GameDrivers") as Nothing
                 driver.playToTheEnd(scenario, id)
                 Acceptance.screenshot("off07-verify-$id-completed")
