@@ -33,6 +33,10 @@ export function chromeFor(size: Size): Chrome {
 export const STATUS_HEIGHT = 32;
 export const ACTION_HEIGHT = 56;
 export const RAIL_WIDTH = 76;
+const VISUALLY_HIDDEN = { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' } as const;
+
+/** The bars' content stays within this width on wide screens. */
+const BAR_MAX_WIDTH = 560;
 
 /** The table's own size inside a container of `size` with this chrome. */
 export function tableSize(size: Size, chrome: Chrome): Size {
@@ -317,6 +321,7 @@ export default function SolitaireView({ state: game, dispatch, services, activeM
 
   return (
     <div
+      ref={ref}
       data-solitaire
       data-chrome={chrome}
       style={{
@@ -333,21 +338,28 @@ export default function SolitaireView({ state: game, dispatch, services, activeM
       }}
     >
       {!rail && (
-        <div data-bar="status" style={{ height: STATUS_HEIGHT, flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'space-around', gap: 8, padding: '0 8px', background: bar }}>
-          {stats}
+        <div data-bar="status" style={{ height: STATUS_HEIGHT, flex: 'none', display: 'flex', justifyContent: 'center', padding: '0 8px', background: bar }}>
+          <div style={{ width: '100%', maxWidth: BAR_MAX_WIDTH, display: 'flex', alignItems: 'center', justifyContent: 'space-around', gap: 8 }}>{stats}</div>
         </div>
       )}
-      <div ref={ref} style={{ position: 'relative', flex: 1, minHeight: 0, minWidth: 0 }}>
+      <div style={{ position: 'relative', flex: 1, minHeight: 0, minWidth: 0 }}>
         {layout && (
           <div style={{ position: 'absolute', inset: 0 }}>
             <Board state={board} layout={layout} appearance={appearance} highlight={highlight} />
           </div>
         )}
-        <div role="status" aria-live="polite" style={{ position: 'absolute', left: 8, right: 8, bottom: 8, zIndex: 4 }}>
+        <div role="status" aria-live="polite" style={VISUALLY_HIDDEN}>
+          {message}
+        </div>
         {message !== '' && (
           <div
             data-bar="hint"
             style={{
+              position: 'absolute',
+              left: 8,
+              right: 8,
+              bottom: 8,
+              zIndex: 4,
               display: 'flex',
               alignItems: 'center',
               gap: 8,
@@ -358,12 +370,13 @@ export default function SolitaireView({ state: game, dispatch, services, activeM
               font: `500 14px/1.3 ${FONT_BODY}`,
             }}
           >
-            <span style={{ flex: 1 }}>{message}</span>
+            <span aria-hidden="true" style={{ flex: 1 }}>
+              {message}
+            </span>
             {!shown && canUndo(game) && <BarButton label="Undo" icon={ICONS.undo} onClick={() => dispatch({ type: 'undo' })} />}
             {shown && <BarButton label="Close" icon={ICONS.close} onClick={() => setHint(null)} />}
           </div>
         )}
-        </div>
         {menuOpen && <TableMenu appearance={appearance} onChange={changeAppearance} onClose={() => setMenuOpen(false)} />}
       </div>
       {rail ? (
@@ -375,8 +388,10 @@ export default function SolitaireView({ state: game, dispatch, services, activeM
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>{actions}</div>
         </div>
       ) : (
-        <div data-bar="actions" style={{ height: ACTION_HEIGHT, flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'space-around', background: bar, flexDirection: appearance.leftHanded ? 'row-reverse' : 'row' }}>
-          {actions}
+        <div data-bar="actions" style={{ height: ACTION_HEIGHT, flex: 'none', display: 'flex', justifyContent: 'center', background: bar }}>
+          <div style={{ width: '100%', maxWidth: BAR_MAX_WIDTH, display: 'flex', alignItems: 'center', justifyContent: 'space-around', flexDirection: appearance.leftHanded ? 'row-reverse' : 'row' }}>
+            {actions}
+          </div>
         </div>
       )}
     </div>

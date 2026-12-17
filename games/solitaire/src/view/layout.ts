@@ -85,6 +85,8 @@ export const MAX_CARD_WIDTH = 120;
 export const DESIGN_COLUMN = { faceDown: 6, faceUp: 13 } as const;
 /** Below this width a short screen may use floor strips to keep cards larger. */
 const COMFORT_WIDTH = 40;
+/** `side` must give a card this much wider to replace `top`. */
+const TOP_PREFERENCE = 1.25;
 
 /** The card ratio (A4): height = round(width x 1.4). */
 export function cardHeight(width: number): number {
@@ -212,8 +214,10 @@ function choose(size: Size): Choice {
     if (atFloor > atMin) options.push({ arrangement, width: atFloor, compressed: true });
     else if (atMin > 0) options.push({ arrangement, width: atMin, compressed: false });
   }
-  // Prefer the standard strips, then the larger card, then `top`.
-  options.sort((a, b) => Number(a.compressed) - Number(b.compressed) || b.width - a.width);
+  // Prefer the standard strips, then the larger card; `top` (the familiar layout) wins
+  // unless `side` gives a clearly larger card (a short, wide container).
+  const score = (o: Choice) => (o.arrangement === 'top' ? o.width * TOP_PREFERENCE : o.width);
+  options.sort((a, b) => Number(a.compressed) - Number(b.compressed) || score(b) - score(a));
   const standard = options.filter((o) => !o.compressed);
   const best = standard.length > 0 ? standard[0] : options[0];
   // A compressed layout is only worth it when it gives a clearly larger card.
