@@ -17,7 +17,7 @@ import { preparePack } from '../runtime/pack';
 
 type Phase = { kind: 'loading' } | { kind: 'playing' } | { kind: 'error'; message: string };
 
-export default function GameView({ state, dispatch, theme, onExit }: GameViewProps<CampaignState, CampaignAction>): ReactElement {
+export default function GameView({ state, dispatch, theme, manifest, onExit }: GameViewProps<CampaignState, CampaignAction>): ReactElement {
   const host = useRef<HTMLDivElement>(null);
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' });
   const entry = useRef({ level: state.level, health: state.health, maxHealth: state.maxHealth, mode: state.mode });
@@ -67,7 +67,7 @@ export default function GameView({ state, dispatch, theme, onExit }: GameViewPro
   const c = theme.colors;
   const button = { minHeight: 48, padding: '0 16px', background: c.primary, color: c.onPrimary, border: 0, borderRadius: 8 } as const;
   return (
-    <div data-game="retro-adventure" style={{ background: c.ground, color: c.text, minHeight: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, padding: 8 }}>
+    <div data-game="retro-adventure" role="region" aria-label={manifest.name} style={{ background: c.ground, color: c.text, minHeight: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, padding: 8 }}>
       <div
         ref={host}
         data-adventure-stage
