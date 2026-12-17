@@ -1,5 +1,6 @@
 import type { GameEngine } from './engine';
 import type { GameManifest } from './manifest';
+import type { GameResultRecord } from './ports';
 import type { GameServices } from './services';
 import type { GameTheme } from './theme';
 
@@ -22,6 +23,20 @@ export interface GameViewProps<State, Action> {
    * The view asks the player first when the game in progress would be lost.
    */
   readonly onNewGame?: () => void;
+  /**
+   * Restart this deal: a new session with the same seed (and, when given, the same
+   * options), as the results screen offers (#24). Optional: a host without one omits it.
+   * The view asks first when the game in progress would be lost.
+   */
+  readonly onRestart?: (request: { readonly seed: number; readonly options?: unknown }) => void;
+  /** Leave the game for the library (the results screen's "Back to library"). Optional. */
+  readonly onExit?: () => void;
+  /**
+   * The profile's results of this game recorded before this session, newest first, read
+   * from local storage only (the results screen's personal best and streak, #24).
+   * Optional: a host without results omits it and the view shows none of them.
+   */
+  readonly pastResults?: () => Promise<readonly GameResultRecord[]>;
 }
 
 /**
@@ -63,6 +78,17 @@ export interface GameModule<State = unknown, Action = unknown, Options = unknown
    * read (the shell then sets it aside; it never deletes it). Pure: no storage.
    */
   readonly summarizeSave?: (save: SaveSummaryInput) => SaveSummary | null;
+  /**
+   * The result of a played attempt the player ends without finishing it (new game,
+   * restart), or null when it does not count. The host passes it to the controller's
+   * `abandon({ result })`, which records it once (#24). Pure.
+   */
+  readonly abandonResult?: (state: State) => Result | null;
+  /**
+   * The view shows its own results screen when the game is finished (#24), so the host
+   * shows no "Game over" bar of its own.
+   */
+  readonly showsResults?: boolean;
   /**
    * The view, loaded lazily for startup time only: every module is in the
    * bundle, the APK and the precache, never fetched from anywhere.
