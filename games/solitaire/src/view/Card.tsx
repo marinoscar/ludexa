@@ -8,7 +8,7 @@
  *   colour, with the Card face outline so it stands out on every table (section 9).
  * - Suits differ in shape as well as colour (A1); the four-colour deck is A3.
  */
-import type { CSSProperties, ReactElement } from 'react';
+import type { CSSProperties, ReactElement, Ref } from 'react';
 import type { Card, Rank, Suit } from '../engine/types';
 import { FELT, suitColor, type CardBackStyle } from './appearance';
 import type { CardMetrics } from './layout';
@@ -57,6 +57,10 @@ export interface CardViewProps {
   /** Which top corner holds the index: `right` for a card covered from the left (a left-handed waste fan). */
   readonly indexCorner?: 'left' | 'right';
   readonly style?: CSSProperties;
+  /** The card's index in its pile (bottom first), as `data-index`, for input (#23). */
+  readonly index?: number;
+  /** The card's element, for motion (#23). */
+  readonly elementRef?: Ref<HTMLDivElement>;
 }
 
 /** The outline every card draws (section 9: 1.5 px; a soft shadow lifts it off the felt). */
@@ -73,10 +77,10 @@ function shell(metrics: CardMetrics): CSSProperties {
 }
 
 /** One card, face up or face down. Absolutely positioned by its pile. */
-export function CardView({ card, metrics, back, fourColor, indexCorner = 'left', style }: CardViewProps): ReactElement {
+export function CardView({ card, metrics, back, fourColor, indexCorner = 'left', style, index, elementRef }: CardViewProps): ReactElement {
   const code = `${rankText(card.rank)}${card.suit}`;
   if (!card.faceUp) {
-    return <CardBack metrics={metrics} back={back} style={style} data-card="back" />;
+    return <CardBack metrics={metrics} back={back} style={style} data-card="back" data-index={index} elementRef={elementRef} />;
   }
   const ink = suitColor(card.suit, fourColor);
   const pad = Math.max(3, Math.round(metrics.width * 0.07));
@@ -85,7 +89,9 @@ export function CardView({ card, metrics, back, fourColor, indexCorner = 'left',
   const faceTop = metrics.indexHeight;
   return (
     <div
+      ref={elementRef}
       data-card={code}
+      data-index={index}
       style={{
         ...shell(metrics),
         background: FELT.cardFace,
@@ -142,13 +148,27 @@ export function CardView({ card, metrics, back, fourColor, indexCorner = 'left',
   );
 }
 
-export function CardBack({ metrics, back, style, ...rest }: { metrics: CardMetrics; back: CardBackStyle; style?: CSSProperties; 'data-card'?: string }): ReactElement {
+export function CardBack({
+  metrics,
+  back,
+  style,
+  elementRef,
+  ...rest
+}: {
+  metrics: CardMetrics;
+  back: CardBackStyle;
+  style?: CSSProperties;
+  'data-card'?: string;
+  'data-index'?: number;
+  elementRef?: Ref<HTMLDivElement>;
+}): ReactElement {
   const inset = Math.max(2, Math.round(metrics.width * 0.06));
   const line = Math.max(1, Math.round(metrics.width / 40));
   const step = Math.max(5, Math.round(metrics.width / 7));
   return (
     <div
       {...rest}
+      ref={elementRef}
       style={{
         ...shell(metrics),
         background: back.base,

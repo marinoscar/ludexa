@@ -16,6 +16,12 @@ export interface GameViewProps<State, Action> {
    * the view hides its timer. Never used by rules.
    */
   readonly activeMs?: () => number;
+  /**
+   * Start a new game, as the host's own New game control does (a keyboard shortcut in
+   * the view, #23). Optional: a host without one omits it and the view offers none.
+   * The view asks the player first when the game in progress would be lost.
+   */
+  readonly onNewGame?: () => void;
 }
 
 /**
