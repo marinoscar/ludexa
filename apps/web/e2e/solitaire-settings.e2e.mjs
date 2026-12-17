@@ -241,10 +241,11 @@ async function run(browser, base) {
   await page.goto(`${base}/profiles`);
   const firstName = (await page.locator('[aria-current="true"] h2').textContent())?.trim();
   await page.getByLabel('Name', { exact: true }).fill('Player B');
+  // Add creates Player B and makes it the active profile (one update; #56). Wait for
+  // that state, never for a Switch button: the active row has none.
   await page.getByRole('button', { name: 'Add' }).tap();
-  const switchB = page.getByRole('button', { name: 'Switch to Player B' });
-  if (await switchB.isVisible().catch(() => false)) await switchB.tap();
   await page.waitForFunction(() => document.querySelector('[aria-current="true"] h2')?.textContent?.trim() === 'Player B');
+  await page.getByRole('button', { name: `Switch to ${firstName}` }).waitFor();
   await page.goto(`${base}/play/solitaire`);
   await waitTable(page);
   const b = await tableFacts(page);

@@ -80,8 +80,20 @@ describe('profiles', () => {
     await user.click(await screen.findByRole('button', { name: 'Add' }));
     expect(await screen.findByText('Enter a name.')).toBeInTheDocument();
     await user.type(screen.getByLabelText('Name'), 'Player C');
+    // Add makes the new profile active in one update: its row never shows a Switch button
+    // in between (#56: a test that tapped that transient button waited for it forever).
+    let sawSwitch = false;
+    const watch = new MutationObserver(() => {
+      if (document.querySelector('[aria-label="Switch to Player C"]')) sawSwitch = true;
+    });
+    watch.observe(document.body, { childList: true, subtree: true, attributes: true });
     await user.click(screen.getByRole('button', { name: 'Add' }));
     expect(await screen.findByRole('heading', { name: 'Player C' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText('Name')).toHaveValue(''));
+    watch.disconnect();
+    expect(sawSwitch).toBe(false);
+    expect(screen.getByRole('heading', { name: 'Player C' }).closest('li')).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByRole('button', { name: 'Switch to Player 1' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Rename Player C' }));
     const field = screen.getByLabelText('New name for Player C');
     await user.clear(field);
