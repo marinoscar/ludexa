@@ -37,8 +37,8 @@ object Acceptance {
 
     /**
      * The shell this test run expects the packaged web build to mount (`build-info.json`
-     * `shell`). `starter` until the game-first shell (#6) merges; the merge flips this default
-     * to `ludexa` together with `WEB_SHELL` in apps/web/build-config/build-info.ts.
+     * `shell`): `ludexa`, the game-first shell (#6). It changes only together with `WEB_SHELL`
+     * in apps/web/build-config/build-info.ts.
      * CI may override it with `-e ludexa.expectShell <shell>`.
      */
     const val DEFAULT_EXPECT_SHELL = "ludexa"

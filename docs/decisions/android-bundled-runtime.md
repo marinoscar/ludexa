@@ -85,7 +85,7 @@ The merged manifest requests **`android.permission.INTERNET` only**, kept for op
 | Event | Behaviour |
 |---|---|
 | Rotation, fold, resize, keyboard, theme | `configChanges` (`orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard|navigation|density|uiMode`): the activity and WebView are not recreated; the page receives a resize and keeps its in-memory state |
-| Back | an `OnBackPressedCallback` enabled while the WebView can go back (updated in `doUpdateVisitedHistory`): Back walks the web app's history, then the system default leaves the app |
+| Back | an always-enabled `OnBackPressedCallback` that asks the WebView when Back is pressed: it walks the web app's history while `canGoBack()`, then hands Back to the system, which leaves the app. (#10 cached `canGoBack()` from `doUpdateVisitedHistory`; after the web app's `pushState` navigations that state was stale and Back closed the app from a game, found by the CI emulator in #11) |
 | Display insets | edge to edge (`enableEdgeToEdge`); system bars, display cutout and the keyboard pad the WebView's container, so the page never draws under them and needs no CSS insets |
 | Background | `onPause` pauses the WebView and its JavaScript timers (a game clock stops); `onResume` resumes |
 | Process death | `saveState`/`restoreState` restore the WebView's history (the current route); the web app reloads its state from IndexedDB, where every meaningful move is saved immediately (VISION §3.1). Data never depends on the process surviving |
@@ -109,5 +109,5 @@ Candidates for an upstream EAB "bundled runtime" variant of platform-core (a sep
 | Merged manifest: `cr.marin.ludexa`, `INTERNET` only | `aapt2 dump permissions` on both APKs | checked locally |
 | Missing or stale web build fails the build | `copyWebBuild` | checked locally (all three failure messages) |
 | The bundle runs under the CSP, SPA fallback renders, no off-origin request | headful Chromium against a server mimicking the responder | checked locally |
-| `OfflineLaunchTest`, `NavigationSecurityTest`, `LifecycleTest` (instrumented) | emulator with KVM in CI (#11) | written and compiled; **not run** (no KVM here) |
-| A test game plays, saves and resumes after force-stop | emulator, CI (#11) | **open**: needs the game-first shell (#6) and a game; the current web app is EAB's starter shell, which shows its sign-in page offline |
+| `OfflineLaunchTest`, `NavigationSecurityTest`, `LifecycleTest` (instrumented) | emulator with KVM in CI (#11, `.github/workflows/android.yml`) | run on every change; see [docs/testing/offline-acceptance.md](../testing/offline-acceptance.md) |
+| A test game plays, saves and resumes after force-stop and reboot | emulator, CI (#11): OFF-01 to OFF-04 | run on every change ([offline acceptance](../testing/offline-acceptance.md)) |

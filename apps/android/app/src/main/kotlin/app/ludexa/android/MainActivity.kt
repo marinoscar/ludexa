@@ -38,9 +38,22 @@ class MainActivity : ComponentActivity() {
     /** Set when the renderer died: the WebView is detached and must not be used again. */
     private var webViewDead = false
 
-    private val backCallback = object : OnBackPressedCallback(false) {
+    /**
+     * Back walks the web app's history, then leaves the app. Decided when Back is pressed, not
+     * from a state cached on history updates: the web app routes with `history.pushState`, and
+     * a cached `canGoBack()` went stale after such a navigation, so Back closed the app from a
+     * game (found by LifecycleTest.backWalksTheWebHistoryFirst on the CI emulator, #11).
+     */
+    private val backCallback = object : OnBackPressedCallback(true) {
         override fun handleOnBackPressed() {
-            if (webView.canGoBack()) webView.goBack() else isEnabled = false
+            if (!webViewDead && webView.canGoBack()) {
+                webView.goBack()
+                return
+            }
+            // Nothing left in the web history: the system's own Back (leave the app).
+            isEnabled = false
+            onBackPressedDispatcher.onBackPressed()
+            isEnabled = true
         }
     }
 
@@ -68,7 +81,7 @@ class MainActivity : ComponentActivity() {
             LudexaWebViewClient(
                 assetLoader = assetLoader,
                 openExternally = ::openInBrowser,
-                onHistoryChanged = { backCallback.isEnabled = it.canGoBack() },
+                onHistoryChanged = {}, // Back reads the history when pressed (backCallback)
                 onRendererGone = { onRendererGone(it) },
             ),
         )
@@ -77,7 +90,6 @@ class MainActivity : ComponentActivity() {
 
         val restored = savedInstanceState?.let { webView.restoreState(it) } != null
         if (!restored) webView.loadUrl(AppOrigin.START_URL)
-        backCallback.isEnabled = webView.canGoBack()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

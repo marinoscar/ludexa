@@ -40,9 +40,9 @@ export interface BuildInfo {
 export type WebShell = 'starter' | 'ludexa';
 
 /**
- * The shell this web app mounts. `starter` until the game-first shell (#6) replaces the
- * starter pages; the change that mounts it sets `ludexa` here and flips the Android test
- * default `ludexa.expectShell` (apps/android/app/build.gradle.kts) in the same commit.
+ * The shell this web app mounts: `ludexa`, the game-first shell (#6); `starter` was EAB's
+ * starter pages, before #6. It changes only together with the Android tests' expected shell,
+ * `Acceptance.DEFAULT_EXPECT_SHELL` (apps/android/app/src/androidTest/.../Acceptance.kt).
  */
 export const WEB_SHELL: WebShell = 'ludexa';
 

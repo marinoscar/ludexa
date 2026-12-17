@@ -35,7 +35,7 @@ The tests run with `adb shell am instrument -w -r`, not Gradle's `connectedDebug
 
 | OFF id | Test | Where | What it proves |
 |---|---|---|---|
-| OFF-01 library opens with no setup, sign-in or timeout | `OfflineAcceptanceTest.off01_libraryOpensOfflineWithNoSetup` | `apps/android/app/src/androidTest/.../OfflineAcceptanceTest.kt` | First launch offline: the document is the app-local origin, `#root` renders within 5 s of navigation start (and the whole launch within 30 s), every request the page made (navigation and resources) stayed on `https://appassets.androidplatform.net`. Game half: the library interactive at `/` within 5 s (`ludexa:library-interactive`), no password or email field, a card per registered game |
+| OFF-01 library opens with no setup, sign-in or timeout | `OfflineAcceptanceTest.off01_libraryOpensOfflineWithNoSetup` | `apps/android/app/src/androidTest/.../OfflineAcceptanceTest.kt` | First launch offline: the document is the app-local origin, `#root` renders within 10 s of navigation start (`FIRST_RENDER_LIMIT_MS`: the bound for a cold WebView on the software-GPU CI emulator, where the first runs measured about 4.1 s; the whole launch within 30 s), every request the page made (navigation and resources) stayed on `https://appassets.androidplatform.net`. Game half: the library interactive at `/` within the same bound (`ludexa:library-interactive`, about 4.9 s measured on the CI emulator), no password or email field, a card per registered game |
 | OFF-02 every registered game starts, plays and completes | `OfflineAcceptanceTest.off02_everyRegisteredGameStartsPlaysAndCompletes` | same | For every id in `build-info.json` `games`: `/play/<id>` is a real document load the APK answers, nothing leaves the origin. Game half: the game view renders in `main#game` and a per-game driver (`GameDrivers`) plays it to its end; a registered game without a driver fails |
 | OFF-03 save, force-stop, relaunch, exact resume | `OfflineResumeTest.off03_seed_saveBeforeForceStop` → `am force-stop` → `OfflineResumeTest.off03_verify_exactResumeAfterForceStop` | `.../OfflineResumeTest.kt` + the script | A save written to IndexedDB and local storage is read back exactly by a new process. Game half: one Tally move, leave to the library, then the game screen (`innerText` of `main#game`) is identical after the relaunch, and the `ludexa` database's profiles and sessions are unchanged |
 | OFF-04 reboot offline keeps profiles and saves | `OfflineResumeTest.off04_seed_profilesAndSavesBeforeReboot` → `adb reboot` → `OfflineResumeTest.off04_verify_profilesAndSavesAfterReboot` | same + the script | As OFF-03, across a device reboot with airplane mode still on |
@@ -47,20 +47,20 @@ The #10 runtime tests run in the same job, in the main run, offline: `OfflineLau
 
 Each OFF test has a **generic half** that runs on any web build and a **game half** that drives the game-first shell (#6). The packaged `build-info.json` says which shell the build mounts (`shell`: `starter` or `ludexa`, from `WEB_SHELL` in `apps/web/build-config/build-info.ts`), and each test first asserts it equals what the run expects (instrumentation argument `ludexa.expectShell`, default `Acceptance.DEFAULT_EXPECT_SHELL`).
 
-While the build mounts the EnterpriseAppBase starter (today), the game halves are **not applicable**: each test logs `OFF-0x game half: NOT APPLICABLE: starter shell (...)` after asserting the build says `starter`. That is a pass of the generic half, never a silent skip: if a build said `ludexa` but the run expected `starter` (or the other way round), the test fails.
+The build mounts the game-first shell (#6), so every game half runs. A build that mounted the EnterpriseAppBase starter (as before #6) would make the game halves **not applicable**: each test logs `OFF-0x game half: NOT APPLICABLE: starter shell (...)` after asserting the build says `starter`. That is a pass of the generic half, never a silent skip: if a build said `ludexa` but the run expected `starter` (or the other way round), the test fails.
 
-### What flips when the game-first shell (#6) merges
+### The shell markers (flipped when #6 merged)
 
-In the same commit that mounts the shell:
+Both say `ludexa` since the game-first shell merged into the epic branch; they change together or not at all:
 
-1. `WEB_SHELL` in `apps/web/build-config/build-info.ts` becomes `'ludexa'`.
-2. `Acceptance.DEFAULT_EXPECT_SHELL` in `apps/android/app/src/androidTest/kotlin/app/ludexa/android/Acceptance.kt` becomes `"ludexa"`.
+1. `WEB_SHELL` in `apps/web/build-config/build-info.ts` is `'ludexa'`.
+2. `Acceptance.DEFAULT_EXPECT_SHELL` in `apps/android/app/src/androidTest/kotlin/app/ludexa/android/Acceptance.kt` is `"ludexa"`.
 
-From then on every game half runs and must pass. The game halves drive the shell through what it already renders (`ShellContract` in `Acceptance.kt`; the same selectors as `apps/web/e2e/shell.e2e.mjs`), so a change to any of these is a change to the tests:
+Every game half runs and must pass. The game halves drive the shell through what it already renders (`ShellContract` in `Acceptance.kt`; the same selectors as `apps/web/e2e/shell.e2e.mjs`), so a change to any of these is a change to the tests:
 
 | What | The shell's DOM |
 |---|---|
-| The library is up | the `ludexa:library-interactive` performance mark (`LibraryPage`), at `/`, within 5 s of navigation start, with no password or email field |
+| The library is up | the `ludexa:library-interactive` performance mark (`LibraryPage`), at `/`, within `FIRST_RENDER_LIMIT_MS` of navigation start, with no password or email field |
 | A game card | `article[data-game-id="<id>"]` (`GameCard`), one per registered game |
 | A running game | `/play/<id>` renders the game's view in `main#game` (`PlayPage`); started means not the `Loading <name>` spinner and not "This game couldn't start"; it resumes the profile's active session for that game |
 | The end of a game | the footer `[role="region"][aria-label="Game over"]`, with `Play again` |
