@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { findProblems, generateDenylist, GAME_DIR, REQUIRED_NOTICES, sha256 } from './check-retro-rights.mjs';
+import { findProblems, generateDenylist, GAME_DIR, isEngineBundle, REQUIRED_NOTICES, sha256 } from './check-retro-rights.mjs';
 
 const NOTICES = REQUIRED_NOTICES.join('\n');
 
@@ -79,7 +79,19 @@ test('a vendored file missing from, or changed against, the manifest fails', () 
 });
 
 test('an engine bundle without its license headers fails', () => {
-  const root = tree({ 'dist/assets/retro-legacy-abc.js': 'minified without headers' });
-  const problems = run(root, [], { assets: [] }, { bundles: [join(root, 'dist/assets/retro-legacy-abc.js')] });
-  assert.equal(problems.length, 3);
+  const root = tree({ 'dist/assets/retro-legacy-abc.js': 'minified without headers', 'dist/assets/phaser.min-abc.js': 'no header' });
+  const problems = run(root, [], { assets: [] }, { bundles: [join(root, 'dist/assets/retro-legacy-abc.js'), join(root, 'dist/assets/phaser.min-abc.js')] });
+  assert.equal(problems.length, 4);
+  assert.ok(problems.some((p) => /retro-legacy-abc\.js: .*"The Unlicense"/.test(p)));
+  assert.ok(problems.some((p) => /phaser\.min-abc\.js: .*"Photon Storm Ltd\."/.test(p)));
+});
+
+test('engine bundles that keep their headers pass', () => {
+  const root = tree({
+    'dist/assets/retro-legacy-princejs-abc.js': '/*! PrinceJS ... released under The Unlicense */',
+    'dist/assets/phaser.min-abc.js': '/* Phaser v2.6.2 - http://phaser.io - @photonstorm - (c) 2016 Photon Storm Ltd. */',
+  });
+  const bundles = ['dist/assets/retro-legacy-princejs-abc.js', 'dist/assets/phaser.min-abc.js'].map((p) => join(root, p));
+  assert.deepEqual(run(root, [], { assets: [] }, { bundles }), []);
+  assert.equal(isEngineBundle('dist/assets/index-abc.js'), false);
 });
