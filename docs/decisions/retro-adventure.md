@@ -89,3 +89,22 @@ The SDK stays pure and turn-based. The adventure's durable state is a pure reduc
 | Do cutscenes count toward Classic time? Verified against upstream behaviour. | #90 |
 | Is room-safe or exact resume deterministic? | #92 |
 | Is the Gamepad API available in the Android System WebView, on a physical controller? | #89 (unverified until a device run) |
+
+## 9. Phaser 2.6.2 compatibility and security audit (#79)
+
+The spike ran the pinned upstream, unchanged, from a local static server that sends Android's bundled-runtime CSP verbatim (`WebAssetResponder.CONTENT_SECURITY_POLICY`). It used the owner-supplied original assets, kept locally and never committed. Browser: headful Chromium 158 (Playwright, `xvfb-run -a`, SwiftShader GL).
+
+| Check | Result | Decision |
+|---|---|---|
+| WebGL renderer (`Phaser.AUTO`) | `renderType` 2 (WebGL). Boot, Preloader, Title and Game reached; the first room renders and the HUD reads 60 minutes. | Keep `Phaser.AUTO`. |
+| Canvas renderer (`Phaser.CANVAS`) | `renderType` 1. Same states reached. | The tested fallback after a WebGL failure or context loss (#94). |
+| CSP `script-src 'self'` | One violation: the inline `oncontextmenu` attribute on upstream's `index.html` `<body>`. The engine itself needs no inline script, `eval` or `new Function` (none in `phaser.js`: `grep -c` = 0). | Not imported: Ludexa has no upstream HTML. The context menu is suppressed on the game surface by the view (#87). |
+| `connect-src 'self'`, `media-src 'self' blob:` | Upstream loads JSON and MP3 over XHR from the same origin. | Never used: the patched Preloader fills Phaser's cache from the pack (§4), so nothing is requested. |
+| Network | No request left the origin. | #81 makes this a test with interception. |
+| Known vulnerabilities | `npm audit` on `phaser@2.6.2` alone: **found 0 vulnerabilities** (2026-12-17). | Pin exactly. Renovate must not upgrade it without a new audit; Phaser 3 is not a drop-in replacement. |
+| Deprecated APIs | Vendor-prefixed fallbacks (`webkitAudioContext`, `mozRequestAnimationFrame`) are unused on current engines. Canvas2D warns `willReadFrequently` on `getImageData` (a performance hint only). | Accept. |
+| Global side effects | Phaser registers window `resize`, `blur`/`focus`, `visibilitychange`, keyboard listeners on `window` and a RAF loop, and installs `window.Phaser` and `window.PIXI`. | #80 scopes keyboard capture to the game surface and proves `game.destroy()` plus Ludexa's own teardown leave no listener, timer or canvas behind (20-cycle test). |
+| Web Audio | The context starts suspended until a user gesture; upstream resumes it on the first input. | Keep: the Play button is the gesture (#93/#94). |
+| Android System WebView | **Unverified here**: this container has no KVM, so no emulator runs locally. | The Android CI workflow's emulator run covers it once the engine is in the APK (#97). Until then the claim is not made. |
+
+No relaxation of CSP or of the Android navigation policy is needed.
