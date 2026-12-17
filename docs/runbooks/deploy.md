@@ -117,6 +117,8 @@ Run all of these after every install and update; keep the output with the deploy
 ludexa deploy status --root /opt/infra/apps/ludexa      # containers, probes, "healthy"
 ```
 
+**The deployed version**: signed in as the administrator, **Administration → About** (`/admin/settings/about`, `GET /api/admin/about`, permission `system_settings:read`) shows the deployed version, the commit and the last deploy with its history, from the record `ludexa deploy` writes (`<deploy root>/deploy-info/info.json`); it says the record is absent until the first `ludexa deploy install`. On any device, **Settings → About** shows the version and the build commit the web app was built from (`Ludexa 0.1.0 · build abc1234`), with no network call.
+
 **OFF-09 from a clean browser profile**, headful Chromium (under `xvfb-run` on a machine with no display; never headless), from any machine with the repository and Playwright:
 
 ```bash

@@ -11,6 +11,14 @@ import { ThemeModeSetting } from '../../theme';
 /** The app version (root package.json), injected by vite.config.ts. */
 export const APP_VERSION: string = __APP_VERSION__;
 
+/** The short commit this build came from (7 characters), or `null` when unknown; injected by vite.config.ts. */
+export const APP_COMMIT: string | null = __APP_COMMIT__;
+
+/** Settings → About's first line: `Ludexa 0.1.0 · build abc1234`, without the build part when the commit is unknown. */
+export function aboutLine(name: string, version: string, commit: string | null): string {
+  return commit ? `${name} ${version} · build ${commit}` : `${name} ${version}`;
+}
+
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }): ReactElement {
   return (
     <Paper variant="outlined" component="section" aria-labelledby={id} sx={{ p: 2 }}>
@@ -56,9 +64,7 @@ export function SettingsPage(): ReactElement {
         </List>
       </Section>
       <Section id="settings-about" title="About">
-        <Typography>
-          {APP_NAME} {APP_VERSION}
-        </Typography>
+        <Typography>{aboutLine(APP_NAME, APP_VERSION, APP_COMMIT)}</Typography>
         <Typography variant="body2" color="text.secondary">
           Every game plays on this device, with or without a connection. No ads, no tracking.
         </Typography>
