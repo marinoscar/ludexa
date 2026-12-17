@@ -48,6 +48,8 @@ export interface AdventureRuntime {
   setInput(reader: InputReader): void;
   setViewport(viewport: RuntimeViewport): void;
   setAudio(audio: RuntimeAudio): void;
+  /** Whether the original screen-region gestures drive the hero (#88's Classic gestures style). Off by default. */
+  setClassicGestures(on: boolean): void;
   pause(): void;
   resume(): void;
   snapshot(): RuntimeSnapshot | null;
@@ -75,6 +77,7 @@ export function createAdventureRuntime(options: AdventureRuntimeOptions): Advent
   let session: LegacySession | null = null;
   let input: InputReader = NO_INPUT;
   let pausedWanted = false;
+  let classicGestures = false;
   let viewport: RuntimeViewport | null = null;
   let audio: RuntimeAudio = { muted: false, volume: 1 };
   let pack: Promise<PreparedPack> | null = null;
@@ -162,7 +165,8 @@ export function createAdventureRuntime(options: AdventureRuntimeOptions): Advent
           config,
           timed: start.timed,
           elapsedMs: checkpoint.elapsedMs,
-          input: { held: (a) => input.held(a), consume: (a) => input.consume(a) },
+          input: { held: (a) => input.held(a), consume: (a) => input.consume(a), beginTick: () => input.beginTick?.() },
+          classicGestures: () => classicGestures,
           onEvent: (event) => forward(gen, start)(event),
         });
       } catch (error) {
@@ -183,6 +187,9 @@ export function createAdventureRuntime(options: AdventureRuntimeOptions): Advent
     },
     setViewport(next) {
       viewport = next;
+    },
+    setClassicGestures(on) {
+      classicGestures = on;
     },
     setAudio(next) {
       audio = { muted: next.muted, volume: Math.min(1, Math.max(0, next.volume)) };

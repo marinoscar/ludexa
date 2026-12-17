@@ -135,6 +135,22 @@ jobs:
           NODE_PATH: ${{ runner.temp }}/pw/node_modules
           SHOTS_DIR: ${{ runner.temp }}/shots/retro-practice
         run: xvfb-run -a -s "-screen 0 1920x1080x24" node games/retro-adventure/e2e/play.e2e.mjs
+      # IN-01 (#86): real key presses drive the hero through the keyboard source and the
+      # input core: run, jump, running jump, careful step with either Shift, taps, remap,
+      # pause, focus loss, and no reaction to a text field, Tab or a Ctrl shortcut.
+      - name: Retro Adventure keyboard e2e (headful, xvfb)
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+          SHOTS_DIR: ${{ runner.temp }}/shots/retro-practice
+        run: xvfb-run -a -s "-screen 0 1920x1080x24" node games/retro-adventure/e2e/keyboard.e2e.mjs
+      # IN-02 (#87): real multi-touch (CDP touch events, so real pointer events) on the
+      # on-screen controller: running jump, three fingers lifted in every order, a D-pad
+      # drag, cancel, pause; the controls never cover the picture in three layouts.
+      - name: Retro Adventure touch e2e (headful, xvfb)
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+          SHOTS_DIR: ${{ runner.temp }}/shots/retro-practice
+        run: xvfb-run -a -s "-screen 0 1920x1080x24" node games/retro-adventure/e2e/touch.e2e.mjs
       - name: Upload Retro Adventure practice pack evidence
         if: always()
         uses: actions/upload-artifact@v4

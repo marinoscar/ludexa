@@ -20,6 +20,7 @@ export const adventureModule: GameModule<CampaignState, CampaignAction, Campaign
   defaultOptions: (mode) => ({ mode: isAdventureMode(mode) ? mode : 'classic' }),
   availability: () => adventureAvailability(noPersonalPack),
   loadView: () => import('./view/GameView'),
+  loadSettingsView: () => import('./view/SettingsView'),
 };
 
 export default adventureModule;
