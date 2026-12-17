@@ -269,6 +269,35 @@ export interface ImportSummary {
   readonly skipped: number;
 }
 
+/** A profile or game setting as cloud sync pulls it; `deleted` is a tombstone. */
+export interface RemoteSetting {
+  readonly scope: Exclude<SettingScope, { readonly kind: 'global' }>;
+  readonly key: string;
+  readonly value: unknown;
+  readonly updatedAt: string;
+  readonly deleted: boolean;
+}
+
+/**
+ * Records pulled from the cloud (E01.13), applied by `applyRemote`. Profiles
+ * listed here are created when missing (never renamed or overwritten).
+ */
+export interface RemoteChanges {
+  readonly profiles?: ReadonlyArray<{ readonly id: string; readonly name: string }>;
+  readonly results?: readonly GameResult[];
+  readonly achievements?: readonly AchievementUnlock[];
+  readonly settings?: readonly RemoteSetting[];
+}
+
+export interface ApplyRemoteSummary {
+  readonly profiles: number;
+  readonly results: number;
+  readonly achievements: number;
+  readonly settings: number;
+  /** Records already present, older than the local copy, or for a profile this device does not have. */
+  readonly skipped: number;
+}
+
 /** The asynchronous repository every caller depends on. */
 export interface LocalStore {
   // Profiles
@@ -331,6 +360,17 @@ export interface LocalStore {
   snapshot(profileIds?: readonly string[]): Promise<StoreSnapshot>;
   /** Writes an already validated snapshot in one transaction. Use `importData` instead. */
   applySnapshot(data: StoreSnapshot, mode: ImportMode, options?: WriteOptions): Promise<ImportSummary>;
+
+  // Cloud sync (E01.13)
+  /**
+   * Applies records pulled from the cloud in one transaction, never adding an
+   * outbox entry. Results are inserted when their id and session are new;
+   * an achievement unlock is added, or moved to the earlier `unlockedAt`;
+   * a setting is written (or, for a tombstone, deleted) when it is at least
+   * as new as the local copy and no newer local deletion is still queued.
+   * Global settings are never touched. Idempotent.
+   */
+  applyRemote(changes: RemoteChanges): Promise<ApplyRemoteSummary>;
 
   close(): Promise<void>;
 }
