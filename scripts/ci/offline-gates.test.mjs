@@ -81,6 +81,15 @@ describe('check-off-gates', () => {
     assert.ok(problems.some((p) => /off02_.* failed/.test(p)));
   });
 
+  it('requires OFF-07, the signed upgrade (#12)', () => {
+    assert.ok(REQUIRED_GATES.includes('off07_seed_savesStatsAndSettingsBeforeUpgrade'));
+    assert.ok(REQUIRED_GATES.includes('off07_verify_savesStatsAndSettingsAfterUpgrade'));
+    const withoutUpgrade = testCases([xml(REQUIRED_GATES.filter((n) => !n.startsWith('off07')).map((n) => [n]))]);
+    const problems = checkGates(withoutUpgrade);
+    assert.equal(problems.length, 2);
+    assert.ok(problems.every((p) => /^off07_.*did not run/.test(p)));
+  });
+
   it('ignores a skipped test that is not an OFF gate', () => {
     const cases = testCases([xml([...REQUIRED_GATES.map((n) => [n]), ['someOtherTest', '<skipped/>']])]);
     assert.deepEqual(checkGates(cases), []);

@@ -119,7 +119,7 @@ class OfflineResumeTest {
 private const val TEST_DB = "ludexa-offline-acceptance"
 
 /** Writes [token] to IndexedDB (a test database on the app-local origin) and local storage. */
-private fun ActivityScenario<MainActivity>.writeGenericSave(offId: String, token: String) {
+internal fun ActivityScenario<MainActivity>.writeGenericSave(offId: String, token: String) {
     val written = awaitJs(
         "new Promise((resolve, reject) => { localStorage.setItem('$TEST_DB.$offId', '$token');" +
             " const req = indexedDB.open('$TEST_DB', 1);" +
@@ -133,7 +133,7 @@ private fun ActivityScenario<MainActivity>.writeGenericSave(offId: String, token
 }
 
 /** Reads the token back from a fresh process and checks it is exactly the seed's. */
-private fun ActivityScenario<MainActivity>.assertGenericSave(offId: String, token: String) {
+internal fun ActivityScenario<MainActivity>.assertGenericSave(offId: String, token: String) {
     val read = awaitJs(
         "new Promise((resolve, reject) => { const req = indexedDB.open('$TEST_DB', 1);" +
             " req.onupgradeneeded = () => req.result.createObjectStore('saves');" +

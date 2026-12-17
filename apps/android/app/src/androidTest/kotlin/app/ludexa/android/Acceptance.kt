@@ -84,6 +84,14 @@ object Acceptance {
         return NetworkState(airplane, active)
     }
 
+    /** The installed app's version and install times, from the package manager (OFF-07). */
+    data class InstalledPackage(val versionName: String, val versionCode: Long, val firstInstallTime: Long, val lastUpdateTime: Long)
+
+    fun installedPackage(): InstalledPackage {
+        val info = targetContext.packageManager.getPackageInfo(targetContext.packageName, 0)
+        return InstalledPackage(info.versionName ?: "", androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(info), info.firstInstallTime, info.lastUpdateTime)
+    }
+
     fun log(message: String) {
         Log.i(TAG, message)
         // Also in the instrumentation output, so the CI log and the JUnit report carry it.
