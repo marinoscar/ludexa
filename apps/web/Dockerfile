@@ -7,7 +7,12 @@ COPY package.json package-lock.json ./
 COPY apps/api/package.json ./apps/api/
 COPY apps/web/package.json ./apps/web/
 COPY apps/cli/package.json ./apps/cli/
-COPY packages/shared ./packages/shared/
+# Every workspace the web app bundles: the Ludexa packages and the games are
+# consumed as TypeScript source (no build step of their own), so their whole
+# folders are copied before `npm ci` links them.
+COPY tsconfig.base.json ./
+COPY packages ./packages/
+COPY games ./games/
 RUN npm ci --workspace=web --include-workspace-root
 
 FROM base AS development

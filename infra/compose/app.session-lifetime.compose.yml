@@ -1,0 +1,33 @@
+# =============================================================================
+# App compose overlay: Ludexa's 180-day sessions (APP-OWNED)
+# =============================================================================
+# Applied in every mode built on base.compose.yml (dev, devdb, prod, vps), after
+# every platform file (`composeFilesFor()`), so it wins.
+#
+# Ludexa keeps a player signed in for 180 days, renewed on use, on the web and
+# on Android (#13, #14; docs/accounts.md). That lifetime is a PRODUCT RULE set
+# in code, not read from the environment:
+#
+#   web refresh token   apps/api/src/session/session-lifetime.ts
+#                       SESSION_REFRESH_TTL_DAYS = 180 -> jwt.refreshTtlDays,
+#                       plus the refresh cookie's Max-Age (onSend hook)
+#   Android device PAT  apps/api/src/device-session/device-session-lifetime.ts
+#                       DEVICE_PAT_EXPIRY_DAYS = 180 -> deviceAuth.patExpiryDays
+#
+# apps/api/src/config/configuration.ts overrides both keys after spreading the
+# platform's identityConfiguration(env), so the values below change nothing the
+# API does. They are set anyway so that what the deployment's environment says
+# matches what it does: the generated .env.example (and so every deploy's .env)
+# carries the platform defaults JWT_REFRESH_TTL_DAYS=14 and
+# DEVICE_PAT_EXPIRY_DAYS=90, and an operator reading `docker compose config` or
+# the container's environment would otherwise see 14 and 90. Fixed values, not
+# ${...}: `environment` overrides `env_file`, so a stale .env cannot lower them.
+#
+# The proof is the API, not this file: GET /api/system-settings returns
+# security.refreshTtlDays = 180 (docs/runbooks/deploy.md, "Verify").
+# =============================================================================
+services:
+  api:
+    environment:
+      - JWT_REFRESH_TTL_DAYS=180
+      - DEVICE_PAT_EXPIRY_DAYS=180
