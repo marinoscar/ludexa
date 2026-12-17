@@ -28,6 +28,17 @@ apply(from = platformIdentityScript)
 @Suppress("UNCHECKED_CAST")
 val identity = project.extensions.extraProperties.get("platformIdentity") as Map<String, String>
 
+/**
+ * The one API origin optional backup may reach (#14, docs/accounts.md, "Android"):
+ * `-Pludexa.apiOrigin=https://...` or `LUDEXA_API_ORIGIN`. Empty (the default) builds an APK with
+ * no backup: Settings → Account says so and the app never makes a request. Anything but a bare
+ * `https://host[:port]` fails the build (the app checks it again at run time, `ApiOrigin`).
+ */
+val apiOrigin: String = (findProperty("ludexa.apiOrigin") as String? ?: System.getenv("LUDEXA_API_ORIGIN") ?: "").trim()
+if (apiOrigin.isNotEmpty() && !Regex("^https://[a-z0-9.-]+(:[0-9]{1,5})?$").matches(apiOrigin)) {
+    throw GradleException("ludexa.apiOrigin must be https://host[:port] with nothing after it, not \"$apiOrigin\".")
+}
+
 /** Kotlin package of the sources; identity-neutral on purpose (never renamed with the product). */
 val codeNamespace = "app.ludexa.android"
 
@@ -46,6 +57,7 @@ android {
         resValue("color", "brand_primary", identity.getValue("themeColor"))
         resValue("color", "brand_background", identity.getValue("backgroundColor"))
         resValue("color", "ic_launcher_background", identity.getValue("themeColor"))
+        buildConfigField("String", "LUDEXA_API_ORIGIN", "\"$apiOrigin\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -70,6 +82,12 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
+    }
+
+    // The fake API (#14) serves both the JVM tests and the instrumented tests.
+    sourceSets {
+        getByName("test").java.srcDir("src/sharedTest/kotlin")
+        getByName("androidTest").java.srcDir("src/sharedTest/kotlin")
     }
 
     lint {
@@ -186,6 +204,7 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity)
     implementation(libs.androidx.webkit)
+    implementation(libs.androidx.security.crypto)
     implementation(libs.kotlinx.serialization.json)
 
     testImplementation(libs.junit)

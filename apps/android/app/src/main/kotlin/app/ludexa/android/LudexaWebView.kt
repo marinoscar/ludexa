@@ -1,9 +1,11 @@
 package app.ludexa.android
 
 import android.annotation.SuppressLint
+import android.net.Uri
 import android.util.Log
 import android.webkit.WebSettings
 import android.webkit.WebView
+import androidx.core.net.toUri
 import androidx.webkit.ServiceWorkerClientCompat
 import androidx.webkit.ServiceWorkerControllerCompat
 import androidx.webkit.WebMessageCompat
@@ -20,7 +22,7 @@ object LudexaWebView {
     private const val TAG = "Ludexa"
 
     @SuppressLint("SetJavaScriptEnabled")
-    fun configure(webView: WebView, client: LudexaWebViewClient) {
+    fun configure(webView: WebView, client: LudexaWebViewClient, openExternally: (Uri) -> Unit) {
         webView.settings.apply {
             javaScriptEnabled = true // the web app is JavaScript; it runs only from APK assets
             domStorageEnabled = true // local storage; IndexedDB is always on
@@ -46,18 +48,20 @@ object LudexaWebView {
         }
         webView.webViewClient = client
         webView.webChromeClient = LudexaChromeClient()
-        installBridge(webView)
+        installBridge(webView, openExternally)
     }
 
     /**
      * The `ludexaNative` channel, only for the app-local origin's main frame ([BridgePolicy]).
      * On a WebView too old for `addWebMessageListener` the channel is simply absent; the web
-     * app must not depend on it for play (IndexedDB is the store, VISION §2.4).
+     * app must not depend on it for play (IndexedDB is the store, VISION §2.4), and backup is
+     * then unavailable. Typed operations (sign-in, sync) run on [NativeBackup]'s background
+     * thread; their answers come back on the main thread. A message is never logged.
      */
     // Lint cannot see the feature check through the early return; the listener and its
     // reply proxy exist only when WEB_MESSAGE_LISTENER is supported.
     @SuppressLint("RequiresFeature")
-    private fun installBridge(webView: WebView) {
+    private fun installBridge(webView: WebView, openExternally: (Uri) -> Unit) {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             Log.i(TAG, "WebMessageListener unsupported; ${BridgePolicy.NAME} not installed.")
             return
@@ -66,6 +70,15 @@ object LudexaWebView {
             val text = if (message.type == WebMessageCompat.TYPE_STRING) message.data else null
             when (val outcome = BridgePolicy.handle(text, sourceOrigin.toString(), isMainFrame)) {
                 is BridgeOutcome.Reply -> replyProxy.postMessage(outcome.json)
+                is BridgeOutcome.Run ->
+                    NativeBackup.dispatcher(webView.context).dispatch(outcome, openBrowser = { url -> openExternally(url.toUri()) }) { json ->
+                        // The page may have gone (navigation, renderer death): the answer is then dropped.
+                        try {
+                            replyProxy.postMessage(json)
+                        } catch (_: Exception) {
+                            Log.i(TAG, "A ${BridgePolicy.NAME} answer was dropped: the page is gone.")
+                        }
+                    }
                 is BridgeOutcome.Reject -> {
                     Log.w(TAG, "Rejected a ${BridgePolicy.NAME} message (${outcome.reason}).")
                     outcome.reply?.let(replyProxy::postMessage)
