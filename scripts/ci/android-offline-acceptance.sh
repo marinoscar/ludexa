@@ -108,6 +108,44 @@ instrument() {
   node "$HERE/instrumentation-junit.mjs" "$OUT/raw/$name.txt" "$OUT/junit/$name.xml" "--expect=$expect" || fail "instrumentation run $name"
 }
 
+# system_killed <report name>: true only when the run's own logcat lines show that Android
+# killed the app for another process (a provider it is bound to, such as Google Play
+# services' fonts provider, died) and the app itself threw nothing. Issue #73.
+system_killed() {
+  local name=$1 lines
+  grep -q 'Process crashed' "$OUT/raw/$name.txt" || return 1
+  lines=$(adb logcat -d 2>/dev/null | sed -n "/ludexa-ci: begin $name\r\{0,1\}\$/,\$p")
+  echo "$lines" | grep -qE "Killing [0-9]+:$APP_ID/[^ ]+ .*depends on provider .* in dying proc " || return 1
+  if echo "$lines" | grep -A2 'FATAL EXCEPTION' | grep -q "Process: $APP_ID"; then return 1; fi
+  echo "$lines" | grep -E "Killing [0-9]+:$APP_ID/|ANR in " | head -n 5
+  return 0
+}
+
+# instrument_once_more <report name> <expected tests> <prepare command> <am instrument -e arguments...>
+# As instrument, but the run is repeated once, after <prepare command>, when system_killed
+# says Android killed the app for another process. An app crash still fails the job.
+instrument_once_more() {
+  local name=$1 expect=$2 prepare=$3
+  shift 3
+  local saved=$status
+  adb shell log -t ludexa-ci "begin $name" >/dev/null 2>&1 || true
+  status=0
+  instrument "$name" "$expect" "$@"
+  if [ "$status" -ne 0 ] && system_killed "$name"; then
+    log "$name: Android killed the app for a dying system process (not an app crash); running it once more (#73)"
+    mv "$OUT/raw/$name.txt" "$OUT/raw/$name.system-killed.txt"
+    rm -f "$OUT/junit/$name.xml"
+    $prepare
+    status=0
+    instrument "$name" "$expect" "$@"
+  fi
+  [ "$saved" -ne 0 ] && status=$saved
+  return 0
+}
+
+# A first launch again: the app's data cleared, the network still off.
+first_launch_again() { adb shell pm clear "$APP_ID" >/dev/null; }
+
 pull_evidence() {
   local label=$1
   adb logcat -d -v threadtime > "$OUT/logcat/logcat-$label.txt" 2>&1 || true
@@ -135,11 +173,11 @@ adb shell dumpsys package "$APP_ID" | grep -E 'firstInstallTime|versionName' | h
 adb logcat -c || true
 
 # OFF-01 first: the app's very first launch, offline.
-instrument off01-first-launch 1 -e class "$PKG.OfflineAcceptanceTest#off01_libraryOpensOfflineWithNoSetup"
+instrument_once_more off01-first-launch 1 first_launch_again -e class "$PKG.OfflineAcceptanceTest#off01_libraryOpensOfflineWithNoSetup"
 assert_offline "after OFF-01"
 
 # Everything else in one run, except the phased seed/verify tests and OFF-01 (already run).
-instrument main 2 -e notAnnotation "$PKG.Phased" -e notClass "$PKG.OfflineAcceptanceTest#off01_libraryOpensOfflineWithNoSetup"
+instrument_once_more main 2 true -e notAnnotation "$PKG.Phased" -e notClass "$PKG.OfflineAcceptanceTest#off01_libraryOpensOfflineWithNoSetup"
 assert_offline "after the main run"
 
 # OFF-03: save, force-stop, relaunch, exact resume.
