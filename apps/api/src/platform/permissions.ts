@@ -15,9 +15,10 @@
 import type { PlatformPermissionOptions } from '@marinoscar/platform-api/manifest';
 
 import { NOTES_PERMISSIONS } from '../notes/notes.permissions';
+import { SYNC_PERMISSIONS } from '../sync/sync.permissions';
 import { enabledPermissionSlices } from './slices/manifest';
 
 export const PERMISSION_OPTIONS = {
   slices: ['identity', 'settings', 'jobs', 'nodes', 'user-data', ...enabledPermissionSlices()],
-  app: { permissions: [NOTES_PERMISSIONS] },
+  app: { permissions: [NOTES_PERMISSIONS, SYNC_PERMISSIONS] },
 } satisfies PlatformPermissionOptions;

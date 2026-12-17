@@ -1,0 +1,101 @@
+// Backup sync (#15, VISION §7.3, docs/sync.md): the server's replica of a
+// player's results, achievement unlocks and profile/game settings, pushed from
+// each device's outbox and pulled incrementally by the others.
+//
+// Every row belongs to one user (cascade on delete) and is registered in the
+// user-owned data registry (src/sync/sync.ownership.ts). Every table is keyed
+// by the user first, so two accounts never collide, even on the same client
+// ids. `serverRevision` comes from the user's `SyncCursor`, incremented in the
+// same transaction as the write: it, never a device clock, orders the pull.
+// Statistics are not stored: clients rebuild them from results.
+
+/** One immutable game result, keyed by the client's result id within the user. */
+model SyncResult {
+  userId         String   @map("user_id") @db.Uuid
+  id             String   @db.Uuid
+  profileKey     String   @map("profile_key") @db.Uuid
+  gameId         String   @map("game_id") @db.VarChar(64)
+  payload        Json
+  payloadVersion Int      @map("payload_version")
+  serverRevision BigInt   @map("server_revision")
+  receivedAt     DateTime @default(now()) @map("received_at") @db.Timestamptz
+
+  user User @relation("SyncResultUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, id])
+  @@index([userId, serverRevision])
+  @@map("sync_results")
+}
+
+/** One achievement unlock per (profile, game, achievement); the earliest unlock wins. */
+model SyncAchievement {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  profileKey     String   @map("profile_key") @db.Uuid
+  gameId         String   @map("game_id") @db.VarChar(64)
+  achievementId  String   @map("achievement_id") @db.VarChar(128)
+  unlockedAt     DateTime @map("unlocked_at") @db.Timestamptz
+  payload        Json
+  payloadVersion Int      @map("payload_version")
+  serverRevision BigInt   @map("server_revision")
+  receivedAt     DateTime @default(now()) @map("received_at") @db.Timestamptz
+
+  user User @relation("SyncAchievementUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, profileKey, gameId, achievementId])
+  @@index([userId, serverRevision])
+  @@map("sync_achievements")
+}
+
+/** One profile or game setting (last writer by the client's `updatedAt`; `deleted` is a tombstone). */
+model SyncSetting {
+  id              String   @id @default(uuid()) @db.Uuid
+  userId          String   @map("user_id") @db.Uuid
+  profileKey      String   @map("profile_key") @db.Uuid
+  /// `profile` or `game:<gameId>`.
+  scopeKey        String   @map("scope_key") @db.VarChar(80)
+  key             String   @db.VarChar(128)
+  value           Json
+  deleted         Boolean  @default(false)
+  clientUpdatedAt DateTime @map("client_updated_at") @db.Timestamptz
+  payloadVersion  Int      @map("payload_version")
+  serverRevision  BigInt   @map("server_revision")
+  receivedAt      DateTime @default(now()) @map("received_at") @db.Timestamptz
+
+  user User @relation("SyncSettingUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, profileKey, scopeKey, key])
+  @@index([userId, serverRevision])
+  @@map("sync_settings")
+}
+
+/** The idempotency ledger: every operation id a user's devices pushed and the server applied. */
+model SyncOperation {
+  userId     String   @map("user_id") @db.Uuid
+  opId       String   @map("op_id") @db.Uuid
+  receivedAt DateTime @default(now()) @map("received_at") @db.Timestamptz
+
+  user User @relation("SyncOperationUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, opId])
+  @@map("sync_operations")
+}
+
+/** The user's revision counter: the last revision assigned to any of their sync records. */
+model SyncCursor {
+  userId    String   @id @map("user_id") @db.Uuid
+  revision  BigInt   @default(0)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  user User @relation("SyncCursorUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sync_cursors")
+}
+
+extend model User {
+  syncResults      SyncResult[]      @relation("SyncResultUser")
+  syncAchievements SyncAchievement[] @relation("SyncAchievementUser")
+  syncSettings     SyncSetting[]     @relation("SyncSettingUser")
+  syncOperations   SyncOperation[]   @relation("SyncOperationUser")
+  syncCursor       SyncCursor?       @relation("SyncCursorUser")
+}
