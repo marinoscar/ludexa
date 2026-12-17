@@ -20,9 +20,18 @@
 //     controls sheet (move "Move right" to L, stored for the profile), Play, the remapped key
 //     moves the hero, Esc pauses with focus on Resume, Enter resumes with focus back on the
 //     game screen, and the key hint names the player's keys.
+//  7. #87, on a phone (touch emulation, coarse pointer): the on-screen controller surrounds
+//     the picture without covering it, a tap on Pause opens the pause menu, Resume
+//     closes it, and a held D-pad finger moves the hero.
+//  8. IN-03, #88, on the phone: Large buttons, 40% opacity, the left-handed mirror and a
+//     drag in the Move touch controls editor all apply, never put a control over the
+//     picture, and survive a reload (stored on the device); Classic gestures turns the
+//     visible controls off and the picture itself on, and back; Reset restores the
+//     defaults; a keyboard key offers to hide the touch controls, and they come back.
+//  9. The Android acceptance driver's script plays the three practice levels to the end.
 // Screenshots go to SHOTS_DIR (default e2e/results/retro-adventure/).
 import { spawn } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -277,6 +286,190 @@ try {
   await page.waitForTimeout(1200);
   await page.keyboard.up('KeyL');
   check(!(await stage.locator('canvas').screenshot()).equals(resumed), 'after resume the keys drive the hero again');
+
+  // 7. A phone (#87): the touch controller, real touches.
+  {
+    const phone = await browser.newContext({ viewport: { width: 915, height: 412 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
+    await phone.route('**/*', (route) => {
+      const url = new URL(route.request().url());
+      if (url.origin !== origin || url.pathname.startsWith('/api')) {
+        offsite.push(route.request().url());
+        return route.abort();
+      }
+      return route.continue();
+    });
+    const mobile = await phone.newPage();
+    mobile.on('pageerror', (e) => errors.push(String(e)));
+    await mobile.goto(`${server.base}/play/retro-adventure`);
+    const pad = mobile.locator('[data-touch="dpad"]');
+    check(await pad.waitFor({ timeout: 60000 }).then(() => true, () => false), 'on a phone the on-screen controls show');
+    const canvas = mobile.locator('[data-adventure-stage] canvas');
+    check(await canvas.waitFor({ timeout: 60000 }).then(() => true, () => false), 'the game starts inside the controller');
+    await mobile.waitForTimeout(1500);
+    const pic = await canvas.boundingBox();
+    const boxes = await mobile.locator('[data-touch]').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()));
+    const covered = boxes.filter((b) => b.x < pic.x + pic.width && b.x + b.width > pic.x && b.y < pic.y + pic.height && b.y + b.height > pic.y);
+    check(covered.length === 0, `no control covers the picture (${covered.length} overlap)`);
+    const cdp = await phone.newCDPSession(mobile);
+    const touch = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+    const at = async (sel, dx = 0) => {
+      const b = await mobile.locator(sel).boundingBox();
+      return { x: b.x + b.width / 2 + dx, y: b.y + b.height / 2, id: 1, radiusX: 4, radiusY: 4, force: 1 };
+    };
+    const before = await canvas.screenshot();
+    const right = await at('[data-touch="dpad"]', 55);
+    await touch('touchStart', [right]);
+    await mobile.waitForTimeout(1500);
+    await touch('touchEnd', [right]);
+    await mobile.waitForTimeout(300);
+    check(!(await canvas.screenshot()).equals(before), 'a finger held on the D-pad moves the hero');
+    const pause = await at('[data-touch="pause"]');
+    await touch('touchStart', [pause]);
+    await touch('touchEnd', [pause]);
+    const menu = mobile.getByRole('dialog', { name: 'Paused' });
+    check(await menu.waitFor({ timeout: 10000 }).then(() => true, () => false), 'a tap on Pause opens the pause menu');
+    await mobile.screenshot({ path: join(SHOTS, 'touch-paused.png') });
+    await menu.getByRole('button', { name: 'Resume' }).tap();
+    check(await menu.waitFor({ state: 'detached', timeout: 10000 }).then(() => true, () => false), 'Resume (a tap) closes it');
+    await mobile.screenshot({ path: join(SHOTS, 'touch-playing.png') });
+
+    // 8. IN-03: customise, persist, gestures, reset, physical input.
+    const tapAt = async (point) => {
+      const p = { ...point, id: 2, radiusX: 4, radiusY: 4, force: 1 };
+      await touch('touchStart', [p]);
+      await touch('touchEnd', [p]);
+    };
+    const openControls = async () => {
+      await tapAt(await at('[data-touch="pause"]'));
+      await menu.waitFor({ timeout: 10000 });
+      await menu.getByRole('button', { name: 'Controls', exact: true }).tap();
+    };
+    const resume = async () => {
+      await menu.getByRole('button', { name: 'Resume' }).tap();
+      await menu.waitFor({ state: 'detached', timeout: 10000 });
+    };
+    const geometry = () =>
+      mobile.evaluate(() => {
+        const r = (el) => el && el.getBoundingClientRect().toJSON();
+        const canvas = r(document.querySelector('[data-adventure-stage] canvas'));
+        const controls = [...document.querySelectorAll('[data-touch]')].map((el) => ({ name: el.getAttribute('data-touch'), ...r(el), opacity: getComputedStyle(el.closest('[data-touch-group], [data-touch="dpad"], [data-touch="joystick"]') ?? el).opacity }));
+        return { canvas, controls };
+      });
+    const noOverlap = (g) => g.controls.filter((c) => c.x < g.canvas.x + g.canvas.width && c.x + c.width > g.canvas.x && c.y < g.canvas.y + g.canvas.height && c.y + c.height > g.canvas.y).map((c) => c.name);
+    const find = (g, name) => g.controls.find((c) => c.name === name);
+
+    await openControls();
+    await menu.getByRole('radio', { name: 'Large' }).tap();
+    await menu.getByLabel(/Opacity/).fill('40');
+    await menu.getByRole('checkbox', { name: /Left-handed/ }).tap();
+    await resume();
+    let g = await geometry();
+    check(find(g, 'jump').width >= 88, `Large makes Jump bigger (${Math.round(find(g, 'jump').width)} px)`);
+    check(Math.abs(Number(find(g, 'dpad').opacity) - 0.4) < 0.01, `opacity 40% applies (${find(g, 'dpad').opacity})`);
+    check(find(g, 'dpad').x > g.canvas.x + g.canvas.width && find(g, 'jump').x + find(g, 'jump').width < g.canvas.x, 'the mirror puts the D-pad right and Jump and Action left');
+    check(noOverlap(g).length === 0, `after resizing and mirroring no control covers the picture (${noOverlap(g).join(', ') || 'none'})`);
+
+    // Drag the D-pad in the editor.
+    await tapAt(await at('[data-touch="pause"]'));
+    await menu.waitFor({ timeout: 10000 });
+    await menu.getByRole('button', { name: 'Move touch controls' }).tap();
+    const editor = mobile.getByRole('region', { name: 'Move touch controls' });
+    check(await editor.waitFor({ timeout: 10000 }).then(() => true, () => false), 'Move touch controls opens the drag editor');
+    const before8 = find(await geometry(), 'dpad');
+    const from = { x: before8.x + before8.width / 2, y: before8.y + before8.height / 2, id: 3, radiusX: 4, radiusY: 4, force: 1 };
+    await touch('touchStart', [from]);
+    for (let i = 1; i <= 10; i += 1) {
+      await touch('touchMove', [{ ...from, y: from.y - 15 * i }]);
+      await mobile.waitForTimeout(40);
+    }
+    await mobile.waitForTimeout(300); // rest the finger, as a person does, so the lift is no fling
+    await touch('touchEnd', []); // the only finger lifts: CDP takes the points still down
+    await mobile.waitForTimeout(200);
+    const moved = find(await geometry(), 'dpad');
+    check(moved.y < before8.y - 20, `dragging moves the D-pad up (${Math.round(before8.y)} → ${Math.round(moved.y)})`);
+    await editor.getByRole('button', { name: 'Done' }).tap();
+    await resume();
+    g = await geometry();
+    const placed = find(g, 'dpad');
+    check(noOverlap(g).length === 0, 'after the drag no control covers the picture');
+    await mobile.screenshot({ path: join(SHOTS, 'touch-customised.png') });
+
+    // Reload: everything was stored on the device.
+    await mobile.reload();
+    await mobile.locator('[data-adventure-stage] canvas').waitFor({ timeout: 60000 });
+    await mobile.waitForTimeout(1500);
+    g = await geometry();
+    const kept = find(g, 'dpad');
+    check(Math.abs(kept.y - placed.y) < 2 && kept.x > g.canvas.x + g.canvas.width && Math.abs(Number(kept.opacity) - 0.4) < 0.01 && find(g, 'jump').width >= 88, `after a reload the size, opacity, mirror and dragged place are kept (D-pad y ${Math.round(kept.y)})`);
+
+    // Classic gestures: no visible controls; the picture itself moves the hero.
+    await openControls();
+    await menu.getByRole('radio', { name: 'Classic gestures' }).tap();
+    await resume();
+    g = await geometry();
+    check(!find(g, 'dpad') && !find(g, 'jump') && find(g, 'pause') && find(g, 'info'), 'Classic gestures: no D-pad or buttons, Time and Pause stay');
+    const leftThird = { x: g.canvas.x + g.canvas.width * 0.12, y: g.canvas.y + g.canvas.height * 0.5, id: 4, radiusX: 4, radiusY: 4, force: 1 };
+    const heroWhileHeld = async (point) => {
+      const seen = new Set();
+      await touch('touchStart', [point]);
+      for (let i = 0; i < 15; i += 1) {
+        seen.add(await mobile.locator('[data-adventure-stage]').getAttribute('data-hero-action'));
+        await mobile.waitForTimeout(100);
+      }
+      await touch('touchEnd', [point]);
+      await mobile.waitForTimeout(600);
+      return [...seen];
+    };
+    const moving = (actions) => actions.some((a) => /run|turn|step/.test(a ?? ''));
+    const held8 = await heroWhileHeld(leftThird);
+    check(moving(held8), `Classic gestures: holding the left third of the picture moves the hero (${held8.join(', ')})`);
+    // Back to buttons: touching the picture does nothing any more (one handler only).
+    await openControls();
+    await menu.getByRole('radio', { name: 'Buttons' }).tap();
+    await resume();
+    await mobile.waitForTimeout(1200);
+    const held9 = await heroWhileHeld(leftThird);
+    check(!moving(held9), `back on Buttons, touching the picture no longer moves the hero (${held9.join(', ')})`);
+
+    // Reset.
+    await openControls();
+    await menu.getByRole('button', { name: 'Reset touch controls' }).tap();
+    await resume();
+    g = await geometry();
+    check(find(g, 'dpad').x + find(g, 'dpad').width < g.canvas.x && Number(find(g, 'dpad').opacity) > 0.8 && find(g, 'jump').width < 88, 'Reset touch controls restores the defaults');
+
+    // A keyboard key: the offer to hide, then Show brings them back.
+    await mobile.keyboard.press('ArrowRight');
+    const offer = mobile.locator('[data-touch-offer]');
+    check(await offer.waitFor({ timeout: 5000 }).then(() => true, () => false), 'a keyboard key offers to hide the touch controls');
+    await offer.getByRole('button', { name: 'Hide touch controls' }).tap();
+    check((await mobile.locator('[data-touch="dpad"]').count()) === 0, 'Hide hides them (Time and Pause stay)');
+    await mobile.getByRole('button', { name: 'Show touch controls' }).tap();
+    check((await mobile.locator('[data-touch="dpad"]').count()) === 1, 'Show touch controls brings them back');
+    await phone.close();
+  }
+
+  // 9. The Practice pack plays to its end (#82, OFF-02): the Android acceptance driver's own
+  // script (apps/android/.../assets/retro-adventure-driver.js), run here in headful Chromium.
+  {
+    const driver = readFileSync(resolve(WEB, '..', 'android', 'app', 'src', 'androidTest', 'assets', 'retro-adventure-driver.js'), 'utf8');
+    const player = await browser.newContext({ viewport: { width: 915, height: 412 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
+    await player.route('**/*', (route) => {
+      const url = new URL(route.request().url());
+      if (url.origin !== origin || url.pathname.startsWith('/api')) {
+        offsite.push(route.request().url());
+        return route.abort();
+      }
+      return route.continue();
+    });
+    const game = await player.newPage();
+    game.on('pageerror', (e) => errors.push(String(e)));
+    await game.goto(`${server.base}/play/retro-adventure`);
+    const outcome = await game.evaluate(driver).catch((e) => `failed: ${String(e).slice(0, 300)}`);
+    check(outcome.endsWith('won'), `the Android driver plays the three practice levels to the end (${outcome})`);
+    await game.screenshot({ path: join(SHOTS, 'practice-finished.png') });
+    await player.close();
+  }
 
   check(errors.length === 0, `no page error (${errors.join(' | ') || 'none'})`);
   check(offsite.length === 0, `no request left the dev server (${offsite.join(', ') || 'none'})`);

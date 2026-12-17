@@ -3,6 +3,7 @@ package app.ludexa.android
 import android.os.SystemClock
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -126,6 +127,7 @@ fun interface GameDriver {
 object GameDrivers {
     const val TALLY = "test-game"
     const val SOLITAIRE = "solitaire"
+    const val RETRO_ADVENTURE = "retro-adventure"
 
     /**
      * Tally (games/test-game/src/view.tsx): press Take until the shell shows its "Game over"
@@ -283,9 +285,28 @@ object GameDrivers {
     /** A deal took at most 177 hinted moves in the simulation; a deal past this is stuck. */
     private const val MAX_TAPS_PER_DEAL = 400
 
+    /**
+     * Retro Adventure (games/retro-adventure, epic #75): plays the bundled Practice pack's three
+     * levels to "You finished the practice levels." through the game's own keyboard source (key
+     * events on the game screen), reading the hero's place from the stage's data attributes. The
+     * route is one script in the test APK's assets (`retro-adventure-driver.js`), the same file
+     * the library e2e runs in headful Chromium (apps/web/e2e/retro-adventure.e2e.mjs); a game
+     * finished by an earlier test starts over with the shell's New game, a saved one goes on
+     * from its level.
+     */
+    private val retroAdventure = GameDriver { scenario, _ ->
+        val script = InstrumentationRegistry.getInstrumentation().context.assets
+            .open("retro-adventure-driver.js").bufferedReader().use { it.readText() }
+        val outcome = scenario.awaitJs(script, timeoutMs = 300_000) as String
+        Acceptance.log("Retro Adventure: $outcome")
+        assertTrue("Retro Adventure's end: $outcome", outcome.endsWith("won"))
+        assertEquals("the end screen", "true", scenario.js("/You finished the practice levels/.test(document.querySelector('${ShellContract.GAME} [data-game=\"retro-adventure\"]')?.textContent ?? '')"))
+    }
+
     fun forGame(id: String): GameDriver? = when (id) {
         TALLY -> tally
         SOLITAIRE -> solitaire
+        RETRO_ADVENTURE -> retroAdventure
         else -> null
     }
 }

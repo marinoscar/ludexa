@@ -9,6 +9,7 @@ import type { GameTheme } from '@ludexa/game-sdk';
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactElement } from 'react';
 import type { KeyBindings } from '../input/bindings';
 import { ControlsEditor } from './ControlsEditor';
+import { TouchSettings, type TouchSettingsProps } from './TouchSettings';
 
 export interface PauseMenuProps {
   readonly theme: GameTheme;
@@ -16,11 +17,13 @@ export interface PauseMenuProps {
   readonly onBindingsChange: (bindings: KeyBindings) => void;
   readonly onResume: () => void;
   readonly onExit?: () => void;
+  /** On a touch device: the touch settings, and the way into the drag-to-place editor. */
+  readonly touch?: Omit<TouchSettingsProps, 'theme'> & { readonly onMoveControls?: () => void };
 }
 
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-export function PauseMenu({ theme, bindings, onBindingsChange, onResume, onExit }: PauseMenuProps): ReactElement {
+export function PauseMenu({ theme, bindings, onBindingsChange, onResume, onExit, touch }: PauseMenuProps): ReactElement {
   const resume = useRef<HTMLButtonElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const [controls, setControls] = useState(false);
@@ -73,6 +76,11 @@ export function PauseMenu({ theme, bindings, onBindingsChange, onResume, onExit 
           <button type="button" aria-expanded={controls} aria-controls="adventure-pause-controls" onClick={() => setControls((open) => !open)} style={button}>
             Controls
           </button>
+          {touch?.onMoveControls && (
+            <button type="button" onClick={touch.onMoveControls} style={button}>
+              Move touch controls
+            </button>
+          )}
           {onExit && (
             <button type="button" onClick={onExit} style={button}>
               Back to library
@@ -80,6 +88,7 @@ export function PauseMenu({ theme, bindings, onBindingsChange, onResume, onExit 
           )}
         </div>
         <div id="adventure-pause-controls" hidden={!controls}>
+          {controls && touch && <TouchSettings layout={touch.layout} onChange={touch.onChange} physical={touch.physical} onPhysicalChange={touch.onPhysicalChange} theme={theme} />}
           {controls && <ControlsEditor bindings={bindings} onChange={onBindingsChange} theme={theme} />}
         </div>
       </div>
