@@ -1,0 +1,1682 @@
+{
+  "description": "Restricted assets of oklemenz/PrinceJS@ea1a97a763ac78fee5b35129e2841ef31531328e (spec §3, #77). Names and hashes only; never the bytes. Regenerate with: node scripts/check-retro-rights.mjs --generate <upstream>/assets",
+  "upstream": "oklemenz/PrinceJS@ea1a97a763ac78fee5b35129e2841ef31531328e",
+  "assets": [
+    {
+      "path": "assets/anims/fighter.json",
+      "sha256": "571acdd75158732c3175d3608ab4ba78efdb463b2b11745e4a37d16c79f0c53e",
+      "jsonSha256": "e243f0315282ecc8c085238c52d6ee52cb02abf7390ae8c1ffc18d17d5b34274"
+    },
+    {
+      "path": "assets/anims/kid.json",
+      "sha256": "cdb5585e089628dc30fd361b7106a889afda59941f6b0bec64ebf8260f939cef",
+      "jsonSha256": "d8be2401b699d63361a778a3f7e7005fd1dd7c60f00b4ec83e79a7e95afbae73"
+    },
+    {
+      "path": "assets/anims/mouse.json",
+      "sha256": "e1e840fb8d78e3843880b037e086a0da655a020952faa787abbdc80722c51a87",
+      "jsonSha256": "7ee85846427733695b3faa1399b43d3d0db35cfda3f2f32554746fd8d54c5009"
+    },
+    {
+      "path": "assets/anims/princess.json",
+      "sha256": "bb60aa23a46c10afdfd92761402f48c861143eb614880367501c36fc62c75836",
+      "jsonSha256": "e2e669d7b9cad5536534a82f08f9e3f9076d4402a6c4714be5191e99e30cd0a7"
+    },
+    {
+      "path": "assets/anims/shadow.json",
+      "sha256": "44f77e3ee68c5e0e74201506a47ba0ed59008fd7ba68c775633062dc5a6ba961",
+      "jsonSha256": "e0d5f4c668f1f8b1b748e7c8eca1b403863bc55e4708330bf1d7a27d0bd225a3"
+    },
+    {
+      "path": "assets/anims/sword.json",
+      "sha256": "f693e37831d125ebed78a7c025bc48c614b72d0d0a2a0d8c8efe6cafaa346ab6",
+      "jsonSha256": "14c721807f8052f0bde9aef9f0c3d3203d9de077ae5e8ee42c50bdbf8a28a8ac"
+    },
+    {
+      "path": "assets/anims/vizier.json",
+      "sha256": "9f0caefdf7742dc01edf592652bab2d2d9c0c9b0961dbd0048da38a320a66ca4",
+      "jsonSha256": "24fb6e627bcb1a8231f07db27147a830f4b2b2393b22b8ab70b14fc3b8a99304"
+    },
+    {
+      "path": "assets/cutscenes/scene1.json",
+      "sha256": "617e714224352112251194ed22f94306913fbe3e03a3c86047f60d5c40a6fc37",
+      "jsonSha256": "2e9983430b921f40080418964b679d4c84ced40371eb6ed23220ed80f62da57e"
+    },
+    {
+      "path": "assets/cutscenes/scene12.json",
+      "sha256": "9cdf2c95d24d093b7637f248aa08d015d6c350525f063412c52f90fe539af823",
+      "jsonSha256": "99948b511015efd019521afe18696ca2ee6ba93acf092fc19dbb98eeb0488881"
+    },
+    {
+      "path": "assets/cutscenes/scene15.json",
+      "sha256": "fc21a58e864d31b98eb0a5b5dd459cd94f065d5dbaf1c57e79676110a23503c3",
+      "jsonSha256": "ebee6c48baa36917951ccc887ed739d917eb5572872613245a9646c49639bf2d"
+    },
+    {
+      "path": "assets/cutscenes/scene16.json",
+      "sha256": "c8036dc1a391632df30e54577415dd56fc663e97ebbb27c01f4918247b726dab",
+      "jsonSha256": "07bcdc0b674c73e30477c0940f1763e9cf9058c0fd99225d2e9c88cdc02d6451"
+    },
+    {
+      "path": "assets/cutscenes/scene2.json",
+      "sha256": "9cdf2c95d24d093b7637f248aa08d015d6c350525f063412c52f90fe539af823",
+      "jsonSha256": "99948b511015efd019521afe18696ca2ee6ba93acf092fc19dbb98eeb0488881"
+    },
+    {
+      "path": "assets/cutscenes/scene4.json",
+      "sha256": "f312804a3a5096d3a48cdd08b17a3c2a933186942515effdc8b6ecf3d5629cd0",
+      "jsonSha256": "3d63aa6b01582cdfd77aef1f61c22e22119824816674bab83ac3a72003619d09"
+    },
+    {
+      "path": "assets/cutscenes/scene6.json",
+      "sha256": "9cdf2c95d24d093b7637f248aa08d015d6c350525f063412c52f90fe539af823",
+      "jsonSha256": "99948b511015efd019521afe18696ca2ee6ba93acf092fc19dbb98eeb0488881"
+    },
+    {
+      "path": "assets/cutscenes/scene8.json",
+      "sha256": "3280be0db216f7e53c32ec55b7c4efc0fd0f6a164121ee7c214314cc93a40c32",
+      "jsonSha256": "a532986c3ea304b6701926c212e208c6776e2b237bf69a28a65d6567db22a243"
+    },
+    {
+      "path": "assets/cutscenes/scene9.json",
+      "sha256": "fbf19f0cd88189424209d6ff48a71bd07aeb757c09823320b9b7cc1de5d163d2",
+      "jsonSha256": "19c69faa9d43aab73ac7992318a94303258b497895a518775565878868bb561f"
+    },
+    {
+      "path": "assets/font/prince.fnt",
+      "sha256": "0d963f0163338af58442640a6dd0441b16bf565d6ea4ab066e65fe58ba6fb9d2"
+    },
+    {
+      "path": "assets/font/prince_0.png",
+      "sha256": "e49f7f5aed74bf77d510535231fb357082faaa2cb8bbc47175488ef193000371"
+    },
+    {
+      "path": "assets/gfx/cover.png",
+      "sha256": "9febf9610c412b68ca572def18b9af442c2e91c8ca2bc3b69dfd11660ac4c584"
+    },
+    {
+      "path": "assets/gfx/cutscene.json",
+      "sha256": "e2777400f1fa812e7c57da2253bab7c6c1ba9fd9a938d7b7219031b4bdb03800",
+      "jsonSha256": "0a2202f7b9290d870fda41fa42546d0d89cc50b799a515b0feaa57dd7cd72d24"
+    },
+    {
+      "path": "assets/gfx/cutscene.png",
+      "sha256": "cd0c475e5b4d677f71941249a3bdf5b4d58a4e9cf240e0d093d918f5ea3cbfe5"
+    },
+    {
+      "path": "assets/gfx/dungeon.json",
+      "sha256": "cf897d446f7bf7e64d0f590edacc6f634d6bee4fba9f560ea967ec4df3f0fd37",
+      "jsonSha256": "2fe757480c7c1445bb6cb3dbdae6432d4a6710a1a8976514cfca40c724b68e39"
+    },
+    {
+      "path": "assets/gfx/dungeon.png",
+      "sha256": "3033bf99b2dcf438f382ebd27b631a5dea5c508316be238ad171c69a04b2b2e0"
+    },
+    {
+      "path": "assets/gfx/fatguard.json",
+      "sha256": "0c8ccbc7b9516fc8b19dd54c6428c42fc23d58d7ecbd68825b8fe114ab5742a9",
+      "jsonSha256": "bcea4337c2f6787f4515d9976506f652071a3f175e14ae7eac6010db2661d302"
+    },
+    {
+      "path": "assets/gfx/fatguard.png",
+      "sha256": "2828e627f268f1e5af05197dd52130c0aaaac6f9b21a1dcb4d35add31e4ba993"
+    },
+    {
+      "path": "assets/gfx/general.json",
+      "sha256": "6d224cedd78c41360da634b61e453f04e3548f21699c7981b2927b198849f514",
+      "jsonSha256": "c147271910a99c22ccd4cc9a89b072eb0c9cec20d52f6c51db9822c434f0428f"
+    },
+    {
+      "path": "assets/gfx/general.png",
+      "sha256": "a3a0e1a16edc48d7ba7d4463255b08f9baf57075b017d95cdb036672cb446004"
+    },
+    {
+      "path": "assets/gfx/guard-1.json",
+      "sha256": "5456edd5620f0902730fb9c86ebbcb3a4bcbe7e9324b37a81f1ee712a158f2a1",
+      "jsonSha256": "84d386dc2179614ced7641ea897e92f71a0845c1698d1cf5a064fbbaa07f92f2"
+    },
+    {
+      "path": "assets/gfx/guard-1.png",
+      "sha256": "c772ee86b9d0e400a6439613c2ae140de9f4a7e1932123870ec2f718f48a5da9"
+    },
+    {
+      "path": "assets/gfx/guard-2.json",
+      "sha256": "01d696f0064b6e469e1c7235188b972fb1dcb6c26f13c87dd48ecf329a262f65",
+      "jsonSha256": "c4d26b4e6a6e7a23970df8bdc9b56883a6bf93253c3ac9c4aaa12dde319431ac"
+    },
+    {
+      "path": "assets/gfx/guard-2.png",
+      "sha256": "f69d9e89ed6b8e0bfa951e393905e6a15356499cd1b1fea73ac71f6fdeb23698"
+    },
+    {
+      "path": "assets/gfx/guard-3.json",
+      "sha256": "d9d47c9a7f3e9ce0c699195a2bb01842d2fa06bcbf3644e7c6ef1ec30683d219",
+      "jsonSha256": "76ba8321aad19eaec021710ec70840aaec5ebefb9d1fa7ef16ef6f50ce5ce958"
+    },
+    {
+      "path": "assets/gfx/guard-3.png",
+      "sha256": "42bf838ced5735ee7a67262595d453d2fa386986c4e359f8b02ae13b2b58dcdd"
+    },
+    {
+      "path": "assets/gfx/guard-4.json",
+      "sha256": "f3dcf9733ea37c4cc08a4b4f06b7c03f66adcde70c17edf834257ae594aa3ce5",
+      "jsonSha256": "ea25788a7b2354d9d60d74eaeb70f18f2762bd7a14c7a1d5103f2d0e4f5a8a1f"
+    },
+    {
+      "path": "assets/gfx/guard-4.png",
+      "sha256": "619c848186d8ecdf564c1683849a4ff11fecc9da6b9392a3ba5aa64fb7c3327e"
+    },
+    {
+      "path": "assets/gfx/guard-5.json",
+      "sha256": "2575b0afcf67b9efe0152af875cd5cff697becdbe98531ff81771242debe7498",
+      "jsonSha256": "0e81cfa28e684db0160fc331bf28fcd555ee1982d15c6341e07d8fbb9ed37b33"
+    },
+    {
+      "path": "assets/gfx/guard-5.png",
+      "sha256": "bb0386e2fa17148237588d2e7cfa035b2a9b1be03c1e730a97a7ff27286e2389"
+    },
+    {
+      "path": "assets/gfx/guard-6.json",
+      "sha256": "e6385bea0c584e3cad88e9ff3e5bb1004797a9f8a6c462623a16cea0de92fec0",
+      "jsonSha256": "b4ec861ca7479bcef285399f4d782e546764ea4a03e611bae46087767f98b8b9"
+    },
+    {
+      "path": "assets/gfx/guard-6.png",
+      "sha256": "2d4ea271c90fb5cb62c0121d6cf835394968a57cfa001cfca24764776c0d0306"
+    },
+    {
+      "path": "assets/gfx/guard-7.json",
+      "sha256": "0d399711f7cf69392f85e822711582601b87faa83528af5484f3a3d7685fa70a",
+      "jsonSha256": "38c1bc23cd5b501ee7efdc5680c3e85bf06073ed0778143d7b2c620002fc5ccb"
+    },
+    {
+      "path": "assets/gfx/guard-7.png",
+      "sha256": "891fe64b0e41d01f285a1206df0d53803c1e63d399b2acc34b279f727b748096"
+    },
+    {
+      "path": "assets/gfx/guard-palettes.pal",
+      "sha256": "2148827dc2366dada7c3f8bbe5e00b9c269188f8930b7e5e1229037dae7f1783"
+    },
+    {
+      "path": "assets/gfx/guard.json",
+      "sha256": "b9df145f65cf753782e3062296f7f79f3be58089dd76a1e9afd20861c197045b",
+      "jsonSha256": "ce45f8b75293b1440ea6d1fc2052596589cddb155a5c1ea954cb08d1c78f7fd2"
+    },
+    {
+      "path": "assets/gfx/guard.png",
+      "sha256": "a35a644cc0b1c96af4cd38e9e889739f150cd8418bbb0a04602d69c53e5552f9"
+    },
+    {
+      "path": "assets/gfx/jaffar.json",
+      "sha256": "7ab5f95619aebb15d12c6d0ff51a8b4b7dd4506089c4f6a8f7ac7df27f72722b",
+      "jsonSha256": "49b6abc89f998245685d652b83a478c35a5d0190fb4956cc58c66e8b47569eab"
+    },
+    {
+      "path": "assets/gfx/jaffar.png",
+      "sha256": "b4b20bc818141cdffc4446a9b8304f4b74eca3aa03abdd056d183ec101291454"
+    },
+    {
+      "path": "assets/gfx/kid.json",
+      "sha256": "c40da93be47025024ee8101806e76848cc3f99c124f39f649e80f6baff213562",
+      "jsonSha256": "557a284ddc5d45bbb0e9fd381a3b5dd426b545cc3d4540bde6fc836750bbc516"
+    },
+    {
+      "path": "assets/gfx/kid.png",
+      "sha256": "0f1ec01aec9a5cd34f9f17022227e5261a5b74ddd88f910c58f66abcb8e713c4"
+    },
+    {
+      "path": "assets/gfx/mouse.json",
+      "sha256": "37dc19f98c8b1b425c9ff03b8633d069c1c023d7f0de0f2ba17a707f2af6c508",
+      "jsonSha256": "5874cf9dd88646c790f30123d24c16c85eac4484e998e17764bc71aacceefd8b"
+    },
+    {
+      "path": "assets/gfx/mouse.png",
+      "sha256": "c5c2aca30058f9ccb0cdc3dd58dc486e53b41cf00c62718102a063edde1eba25"
+    },
+    {
+      "path": "assets/gfx/palace.json",
+      "sha256": "574abe2d40cb2de1061c74cdb78b5a6714f4cd94916500628192951f0a9969c8",
+      "jsonSha256": "aa97e1a2cb671c976e34810ebe5f6528655a1b94150eca5876db20ce8a03fac7"
+    },
+    {
+      "path": "assets/gfx/palace.png",
+      "sha256": "0d567440ddad6c31704c93dab1d32b18d8f6d09387452caf9ea62e1e19d2a24c"
+    },
+    {
+      "path": "assets/gfx/princess.json",
+      "sha256": "782506a955d582778b8af52d4187a98fe17d01605819a855d49d9318ac3b1d3d",
+      "jsonSha256": "d00b2547d7d6004309c4c0ee38d8abf94cf40020d7fd2283452aece796e93781"
+    },
+    {
+      "path": "assets/gfx/princess.png",
+      "sha256": "f2816c02159e8d38b99d414ebbd92ddee49f7227b5e6e4e203fe1806fe8fb9c9"
+    },
+    {
+      "path": "assets/gfx/shadow.json",
+      "sha256": "fc77860b163c6b7d41391ab5b669e27ddf073bee1c3dd8157b09c4c2e533465e",
+      "jsonSha256": "b9d0c1be8f898e300ab016ce7d8f452e3e023e4ad62ed9ffe24e66153d30f681"
+    },
+    {
+      "path": "assets/gfx/shadow.png",
+      "sha256": "af034fc3193f4120d372692642188919f81af14a52e8982a6bfea2de623d9da0"
+    },
+    {
+      "path": "assets/gfx/skeleton.json",
+      "sha256": "99bcd4e92e44132959395c236af9453932fdd78e8e0494bd8d9c3eb496d829e3",
+      "jsonSha256": "5ecfb9f750f0b7f9e0a6fa63c133f7e6cdf6b242e029b751f23a709d3e457c56"
+    },
+    {
+      "path": "assets/gfx/skeleton.png",
+      "sha256": "16a804acdd840183e7ec1fbb71f69d62044159fd7479c01eb3421142a7da2763"
+    },
+    {
+      "path": "assets/gfx/sword.json",
+      "sha256": "6f7a0f7190ff0e69cc4df72e7189f38d555bd5f58bbc511f2953ce71b10e2249",
+      "jsonSha256": "49d30e7cac5ca06d4e3a59bcb78769cb54c4700bdee63d668d75a7a869a9e545"
+    },
+    {
+      "path": "assets/gfx/sword.png",
+      "sha256": "22fed6f7f2e30d4e22c3ae234502cf15d03db3745173ee46333620c5876ab4df"
+    },
+    {
+      "path": "assets/gfx/title.json",
+      "sha256": "48c83c10ad1502d2a13951af3cdbbf4446d8593ac66102c9d5f7fc0dfd08f739",
+      "jsonSha256": "c4b050b3a17b333dcf9eb7ff929b1552ba1ea2f761f65621c9f5df1bf4f7d2c7"
+    },
+    {
+      "path": "assets/gfx/title.png",
+      "sha256": "07ff1d9db388cfdda16883322763ec75ef683357d9d8c97b73a34bd45b2dee1d"
+    },
+    {
+      "path": "assets/gfx/vizier.json",
+      "sha256": "2066636bc8b667bd6931f01ac4e6e4f1974e9e336f56e5b2e834cb70216befc9",
+      "jsonSha256": "72f102d294c78cf876c3a39daf583b2bf236a77b859b9ed1baaf81dfe2b351c4"
+    },
+    {
+      "path": "assets/gfx/vizier.png",
+      "sha256": "790f8ee444ba771e2f23b16026a5fb1f7adcb790a8500b55ef815bee0065d67a"
+    },
+    {
+      "path": "assets/maps/custom/level100.json",
+      "sha256": "bf324458db532fd2f2b2389d72a92006b5250695966f13ce9ad69a0f25289f82",
+      "jsonSha256": "bd54ade723b1bb2a97fba7333fd5290c089490a1b13b65c912edab6a9a0b44c6"
+    },
+    {
+      "path": "assets/maps/custom/level101.json",
+      "sha256": "6d41bf0ea3cd7a56db2bc3dceaa5a39ba771df49f5345667885985d8cee9d69f",
+      "jsonSha256": "526451e294f48b98084715cb70dec2ff48cc57b33112340fec1838f6725b5d63"
+    },
+    {
+      "path": "assets/maps/custom/level102.json",
+      "sha256": "5df99eefe925d6d1104be53d9acacae8b7bb3b2613baf17ab8570cdada38e51a",
+      "jsonSha256": "171c29e0a8942235be813ad923d5f1bd452c63593cc02a1b84214b9d44c664b2"
+    },
+    {
+      "path": "assets/maps/custom/level103.json",
+      "sha256": "18bc3087ca85ef4b1001c1979da4695e5066487c89a733aa01acdf9dc57eb47c",
+      "jsonSha256": "de4adb05456ff06724af6b767cb437cc33961cf90a601b58d638b2475202d73f"
+    },
+    {
+      "path": "assets/maps/custom/level104.json",
+      "sha256": "83b03e36a5e602c5a07e7b5ebb17c4a3548f09e2a292e88d7eba130a45e6ecf0",
+      "jsonSha256": "007f7f0f4e366ec5a578de70c85f05fc4d5e8d918c8112802ea0260d56f63a38"
+    },
+    {
+      "path": "assets/maps/custom/level105.json",
+      "sha256": "f63f03f3699340e29aea4772839b55b8ab94e1aa735101f6bf4b52121fe21bc0",
+      "jsonSha256": "d90b37a35f3aa2a0688d1f9c9ca53d25ea4485a7ad24265730ec5968fb5ce0bb"
+    },
+    {
+      "path": "assets/maps/custom/level106.json",
+      "sha256": "2a5dfa1f5ac66bd59c5bc2b9705cf8dad9d0c1b6a1e655bbe962f30a3cae8302",
+      "jsonSha256": "3a1eeb7bc658dd7aea27d93d55594102b2ad648f83a356eafac6b0768fa4a50c"
+    },
+    {
+      "path": "assets/maps/custom/level107.json",
+      "sha256": "e12fa25f28fa3b806be68a3a2683a75d19338949acd455677696fbfa82dde28e",
+      "jsonSha256": "e9beaee8efb1814ce6b6740e18ec01ff4c23a4a16a46a717318470c5d6de145a"
+    },
+    {
+      "path": "assets/maps/custom/level108.json",
+      "sha256": "e44e2dbc5d0427e2a2e76a43054338f0f0df0ec3194119a61dc81d880ff3b11f",
+      "jsonSha256": "b90ec97832391a9f8becbca41c6f62d799653d6a9b29af81a0ad2fbae5f31593"
+    },
+    {
+      "path": "assets/maps/custom/level109.json",
+      "sha256": "2b6f22b9f29888d1356b4948ffe4d16f660e057bad7149b5af09b7ffd48fa77e",
+      "jsonSha256": "3063c94413bfa547a8e09abfc12a78e99fdf532f233eb97f6e9f6cc46713e438"
+    },
+    {
+      "path": "assets/maps/custom/level110.json",
+      "sha256": "090da6ef4ecf7032e53fa121f92b8d22c212feaafac181b4010c3a2b19e22b5a",
+      "jsonSha256": "8c877a5ca722bc5258cbb820e6013b6bb746aef9462fd712247258b868ce5316"
+    },
+    {
+      "path": "assets/maps/custom/level111.json",
+      "sha256": "7d5ac1414477a42c444a4975e9a6dab53a503d504be99482faa5244448be0b27",
+      "jsonSha256": "156e67223d0a63539f658e7656a22d26366f12522aa6348aea13301d959aa0be"
+    },
+    {
+      "path": "assets/maps/custom/level112.json",
+      "sha256": "6531600479776093ba279eacc2b4cbd64246c85ab807513dd8bca34d5d427ee6",
+      "jsonSha256": "19b66ca648298fc9fb4d4ced3c9cf0f5e407318c3d1051a6ce0f33425d91e869"
+    },
+    {
+      "path": "assets/maps/custom/level113.json",
+      "sha256": "8c4cf625f4976d8b784e5795e66de5fe0b5a33a09e2297c881017d539b9e3f1a",
+      "jsonSha256": "1275a3f48cc3a6033c1909be81dc64a350aa13a32dbf5bcc6296bc599c33413b"
+    },
+    {
+      "path": "assets/maps/custom/level114.json",
+      "sha256": "67a9bd76ca338bf6fc969b7c6facadf021ddb01e69de8a403216bf186c41d0b1",
+      "jsonSha256": "c34c99391ec7253bdf5c383e8d4313be4ffe0b42d2bfc2f095a706f4c34e22e1"
+    },
+    {
+      "path": "assets/maps/custom/level115.json",
+      "sha256": "9fa548c18cf66a4e5f323a5a7ff3f2eac2c91508684ceed13007d266fc845c90",
+      "jsonSha256": "4c7cf65a08ace7a722778d668080934bf291aad44234b765948eaf3c562a9aa0"
+    },
+    {
+      "path": "assets/maps/custom/level116.json",
+      "sha256": "e554699032c5d27386b87a37652442ba7d1458d21f3ce7bc0d4f1bdecbe7541e",
+      "jsonSha256": "cb8e8cd67cff1676d0702f6dae5d82a6e452f7319324cfaacaef28f26a01a609"
+    },
+    {
+      "path": "assets/maps/custom/level117.json",
+      "sha256": "abf689e5377e01315f2af1cd84a51911f1f7fbd6b0abc94f79cf8d559bf1ed55",
+      "jsonSha256": "3d29bd34fff09995506d4f1897926cf0f7541671ed340b1647463aadce58843f"
+    },
+    {
+      "path": "assets/maps/custom/level118.json",
+      "sha256": "3242d0c31e3229bfe79f62957368ec4c1370d0608e109ce85bcbdf22221ff33f",
+      "jsonSha256": "da66ea82eebda7cff85d36ec8a0bba43314b75950d952e5aea2f96d63d56742f"
+    },
+    {
+      "path": "assets/maps/custom/level119.json",
+      "sha256": "0b2247ed3852a6551fce4482bad7306cf0892ea156e09220db4f1c97f6a60889",
+      "jsonSha256": "3037e46db67b5437a58bac82942fa13bb2c8624629114b5496a2f19942d28631"
+    },
+    {
+      "path": "assets/maps/custom/level120.json",
+      "sha256": "e907bc03333a8b541a3a98abe8d893d1c6974fd902911d122fab30139c7823f6",
+      "jsonSha256": "eb23196e5afaaa84ad7bf9f21e791722442e679cbb58a3802d6871a2dc26f86d"
+    },
+    {
+      "path": "assets/maps/custom/level121.json",
+      "sha256": "8400861c82ef5b575e071199f59b3ef6b0a322b82a09ec020954c93ccab73d7b",
+      "jsonSha256": "68d5646ffd7f0f6e320baaa5695183fb097bc7f20d7dc986748319263996b7f1"
+    },
+    {
+      "path": "assets/maps/custom/level122.json",
+      "sha256": "585e6fa7af8ea722f2db5fb392f639733e35f2f77690bf119f135b7227024869",
+      "jsonSha256": "7fa69855004297d4d857c1afa3a9f0912af563ece13362e3e01fdb2650bc4c3c"
+    },
+    {
+      "path": "assets/maps/custom/level123.json",
+      "sha256": "eb17fe9fcd968cab720974b5344c09aaa1015394eadaed544dc10a4ab6ccd6d3",
+      "jsonSha256": "e6b346ac04198c6a4c8cb6d1ad901c95700c87a1e7b38410c7076e5e3ef2c1ab"
+    },
+    {
+      "path": "assets/maps/custom/level124.json",
+      "sha256": "a212f905d1b3b6e495e9668cd66c9dff23fd37306988c3ddea785b2f5d00ecf5",
+      "jsonSha256": "957cacc1f9dd74cbf00ced297a1e5d8db2808e414eed201c29c0b840f28bf690"
+    },
+    {
+      "path": "assets/maps/custom/level125.json",
+      "sha256": "6918854f9ab4474544c5d0203b2e9575276699ed67abb8e4f061cdc564114878",
+      "jsonSha256": "199e463b6011327ddad19a0fc966c51d9bfa99ffcf37ed5f3c5db2e002405a01"
+    },
+    {
+      "path": "assets/maps/custom/level126.json",
+      "sha256": "93d079035c714760f48730ebf918e0d5ee2edb8f4eed06cb1d584589d015a0b0",
+      "jsonSha256": "1c2891fcd8a4dadb2eb4ffaee4b8af38e68d0bb7fc55ac3ca023c53967978c46"
+    },
+    {
+      "path": "assets/maps/custom/level127.json",
+      "sha256": "6446672193982e5f88a49f503cf7f5b0ebfec88a60b18433f62099838575c93b",
+      "jsonSha256": "07a6b6ea8b25065fa27f25da56925ed30ee913bfe4798721c60fdb0ebb649409"
+    },
+    {
+      "path": "assets/maps/custom/level128.json",
+      "sha256": "97684b7a2c5ad2bcfe68098437be85759469db4f004339399429fa03d9dc8432",
+      "jsonSha256": "f2dbb157b8abe0401adcdf9f56488c0c2d009c0b16d33dd25f7030650e33c765"
+    },
+    {
+      "path": "assets/maps/custom/level129.json",
+      "sha256": "561e8c27970486ddef5aac0f25acd1205a39781a327921193b8d5ec98685b3e1",
+      "jsonSha256": "9d8523fcd30958ff9a0cd812e14fc931b26df5ac816d5d8dfa9fb522595ca4f8"
+    },
+    {
+      "path": "assets/maps/custom/level130.json",
+      "sha256": "6b84d973c73bef0e96f0de79a7607d3933b1bd23f17bf2321906e4c3efeccf11",
+      "jsonSha256": "323baea599d4032956a0cd1d314aa680d08ddb3681601fccf2489ff23485a70c"
+    },
+    {
+      "path": "assets/maps/custom/level131.json",
+      "sha256": "60cbccaa1dde7e0a42c684a17f3d9092c8c074a34feff7bf3d9193e51d5c5e87",
+      "jsonSha256": "57863e8c686a766aed69303441c70bb4b360dc6000853b5029112e96510bde67"
+    },
+    {
+      "path": "assets/maps/custom/level132.json",
+      "sha256": "195c7f5425ef78facb4d9f6d395a54fe4054dabbb962d89e5ec27156708e5dd6",
+      "jsonSha256": "ec6f98f59b17e19417dc0dba1879b2683676c088be8d5ab2beb0516bdba38279"
+    },
+    {
+      "path": "assets/maps/custom/level133.json",
+      "sha256": "41d7ae07842ac2ae0e52e4ca99d4bb23d6e9ab6e2b92c3e97d5de5f79c087481",
+      "jsonSha256": "0d129d511763aaec56d167ce50427d7c28cf75b21b37043f7a307a6576c98ae7"
+    },
+    {
+      "path": "assets/maps/custom/level134.json",
+      "sha256": "b6aeb3912a89c92b0a40fe51c13b352c518fed7644247c7de0d4b963642a3d7f",
+      "jsonSha256": "709e87d841d07be47a85572e765aa0379bc99c9c20bd7ad26e076ee2f426421f"
+    },
+    {
+      "path": "assets/maps/custom/level135.json",
+      "sha256": "b886807f3b1a724d8c2ff9d6bae5c971b3e7f429fca2945e04514fa138774d76",
+      "jsonSha256": "194ac36e964698044cbe9d90cbe1f2a9bd17b66927ea542d355e0639ae3a88ee"
+    },
+    {
+      "path": "assets/maps/custom/level136.json",
+      "sha256": "ee6e0f4df6423ac3af8dae9744dd66ca85dbd1424b35ae327109e62a03bd57bc",
+      "jsonSha256": "6e827374bf91d1823f97dc3b42e9179ed7445ec45a422786c6f0decac97a4acc"
+    },
+    {
+      "path": "assets/maps/custom/level137.json",
+      "sha256": "5e3806b6281082044ca05f3f8c7db91678b1668b7a2b199fafc866f747b75f35",
+      "jsonSha256": "995dd43f2103fdfc7378d63408804e738238a5fa7da7f8b252404d8782b6b3c0"
+    },
+    {
+      "path": "assets/maps/custom/level138.json",
+      "sha256": "a8c3656b6220c16a16ebb37887deb62e9d93b77dcf0da8c0e349d10a82c1c759",
+      "jsonSha256": "6076ccb3e838bfe93f6e4d3e8def37e4640dc4ee5e852acb42a9dc93b262bcab"
+    },
+    {
+      "path": "assets/maps/custom/level139.json",
+      "sha256": "26c0705eefda86044d328cf15327d14861c50b68206e817aaef1b8d6b38e1647",
+      "jsonSha256": "b1be564c200d60e1d04aacd4602565eeb0f44bf6bad2520f401e0673b8314801"
+    },
+    {
+      "path": "assets/maps/custom/level140.json",
+      "sha256": "8be76b5ff96a914628c6ae9b342044d957b10d1604559cc73370a9569ff4d289",
+      "jsonSha256": "425d6e70363349f30a83ce6759a89ffedbc0beb72cffa4b0095a0d3835f086b0"
+    },
+    {
+      "path": "assets/maps/custom/level141.json",
+      "sha256": "e5e9051cd2de4f51ae42a51f1d3b15fc005ce788ce081e1c29c5bced5254c03c",
+      "jsonSha256": "24fcc47adf67e8477b90dd068ba804be06fec1fe21530e89d39ca3b049655aa2"
+    },
+    {
+      "path": "assets/maps/custom/level142.json",
+      "sha256": "e1f3b90ce75264493726b0333f2df5bd15e6176ef845d98854e5b984b6571c44",
+      "jsonSha256": "06c3ef8477bd05646e70ae1d55793f11b7e40174b237bfc6c392cfa4e2cb444f"
+    },
+    {
+      "path": "assets/maps/custom/level143.json",
+      "sha256": "ea8315f8b1ed7fef3aff5c6c12400a64e0bda0d761d1d9ec2c0a3006d1cbbac1",
+      "jsonSha256": "8ad2f565df80303530d032a596bf463d30ddfa70242bbe854984f69e582dc943"
+    },
+    {
+      "path": "assets/maps/custom/level144.json",
+      "sha256": "974a5bff5160e0e13225dc0195443bc201439b1751ab0845d1eca6d58dd10056",
+      "jsonSha256": "b575a93c73e35ecd315f4f4fca98523b4467ab16f63bfcfb2a15ffa680cdfd08"
+    },
+    {
+      "path": "assets/maps/custom/level145.json",
+      "sha256": "a07b5f42339e291ed6ee6dc486dd917d312c9fa94d8119a9e398ccd52fe2f0b7",
+      "jsonSha256": "fa1fbec3fb5e4c0c11d495f02f7a0c74cbd89bb94ba8466488d209952b929e04"
+    },
+    {
+      "path": "assets/maps/custom/level146.json",
+      "sha256": "6df768e32fc2efbb9598dfe6e1bb01e769583c873b887cf522ff4848c8b5e15d",
+      "jsonSha256": "bbea34499e58020fba9e292afeb9d772d6dc6ee5b68b00705ba2f1bda5144b48"
+    },
+    {
+      "path": "assets/maps/custom/level147.json",
+      "sha256": "9c4a9437d21b53b5e568244f43160214edfaad67a0746c24fd1192f782e5d2c8",
+      "jsonSha256": "af0d554b9b8add0a1d69917cd576a2ad6d0ba2a5017f06c060d00e7f6594e207"
+    },
+    {
+      "path": "assets/maps/custom/level148.json",
+      "sha256": "6b4ab1d5e1706d00115a6d4a9b9d4c41cd986355db2abab8491f9e88832a9c7b",
+      "jsonSha256": "141f124461d1ed1ac93d2117cb9573793b52f2d0e08eb95fbe1e212fcba94bcd"
+    },
+    {
+      "path": "assets/maps/custom/level149.json",
+      "sha256": "c0704040f0997aa46e9e0e14028d93f8c18a516d09313503ad92d96d5eae29ea",
+      "jsonSha256": "01875f79c6cb8380c6418a67f103bcf5f22c788b1c716c7fb8c7d3ca7b3306e4"
+    },
+    {
+      "path": "assets/maps/custom/level150.json",
+      "sha256": "59b10721c08b0d6d7292bd34f3c2e7b991b608fb11e13c49977abe40dd535f3e",
+      "jsonSha256": "fe5f0e43eb03288f85940eb91e0ca96161eef666505ffa245552fe102c5e7677"
+    },
+    {
+      "path": "assets/maps/custom/level151.json",
+      "sha256": "80274ae14133949aa323ecfe5b648faf36211b500d35ebcd6ef9c30579d41dbf",
+      "jsonSha256": "389e438e98e58cf827e983d5a641180b63d8edfc767c2c6a042b4b9449ae95d5"
+    },
+    {
+      "path": "assets/maps/custom/level152.json",
+      "sha256": "00273844e1cb64e30ab3ee6fd17a62e7ec1e6ff8c390e0a5a7e29be966c4fcde",
+      "jsonSha256": "361d4a9e0d19ad7a4cb2b50e6ba28b5a86ee33d995ddd3171167957d8a06824f"
+    },
+    {
+      "path": "assets/maps/custom/level153.json",
+      "sha256": "08be9aef4c8c8f2866df51c4e94e1cebc82bec81d2d543e09c013736cf9abb27",
+      "jsonSha256": "28f54e62a2e454b30327e7bc1e3f1865bc9d55bbbfbc0658221b1176f6f27e49"
+    },
+    {
+      "path": "assets/maps/custom/level154.json",
+      "sha256": "995de500e086e7f54dc9ac83a506135809300897cfa67490cc19d166748016eb",
+      "jsonSha256": "8180bc6d3e8111cd4828691f382a225231e22b5aba4597698e1a5a86be56861d"
+    },
+    {
+      "path": "assets/maps/custom/level155.json",
+      "sha256": "8d2b5158400b0378048a0c7851a03ac8836f3fe903b9d47d85679d4d71122a48",
+      "jsonSha256": "46057a5378281cdec3783e90ae94251a8a20b9ddda037ea1af741309ac0b139e"
+    },
+    {
+      "path": "assets/maps/custom/level156.json",
+      "sha256": "3061d9c17eddaee44691de03702cb5bd0e6d7bb3a2c2ddf3f457cee3b8aa7dc5",
+      "jsonSha256": "99e3c750240e894af893981bb0dec8e5e284831681b4482d8a784ae0f6a2a74c"
+    },
+    {
+      "path": "assets/maps/custom/level157.json",
+      "sha256": "1be3370c31ecb6833a0c8d0d97df416a49e30174af360536ee9690e1e5b52994",
+      "jsonSha256": "0191d0998f5164095acfac201099a08dbd25af32271692384ffeccb6d52f2a75"
+    },
+    {
+      "path": "assets/maps/custom/level158.json",
+      "sha256": "1484a5a793e9adf766b87089c4719343bba790942ce81680cb39c3d55397bb68",
+      "jsonSha256": "6093d4988102949eef469d8c93796aa344d991be4ab68d7f83ed57b937b9ed15"
+    },
+    {
+      "path": "assets/maps/custom/level159.json",
+      "sha256": "43b5341135c4b39b9ea162c2e4b2efffaa98c36e0b34593861ac3f7ef22cd01d",
+      "jsonSha256": "6a46c0c34b236d3edbdb160b69d68bcb5b58039fbf38be4b05c6a43500b62c80"
+    },
+    {
+      "path": "assets/maps/custom/level160.json",
+      "sha256": "b17e2005b603558bb3af908bdf98d73996800fac2299a701baff23064ebd2f0e",
+      "jsonSha256": "93e0f2c5312ff95dd4d5ea4cc73fc1041d5b011b5b6c32b6299220b9e4fa127f"
+    },
+    {
+      "path": "assets/maps/custom/level161.json",
+      "sha256": "fb371dca338894d41c2d019ac30395ca01d7ff2ed90d29d1c068986ce5fc509a",
+      "jsonSha256": "77ce18a3ecc7259244a3de11c22dfd0fc72c901369c8e31fced8dd990a122215"
+    },
+    {
+      "path": "assets/maps/custom/level162.json",
+      "sha256": "30629ed3a611455c2209171cd8350f3682b723da3d250b19d24b0b9bdb04704b",
+      "jsonSha256": "2bfc3289adee34409533149d2b4f24a9a04a17b2bafeab0699e435d9d95a1847"
+    },
+    {
+      "path": "assets/maps/custom/level163.json",
+      "sha256": "e744cad8c342adf29421e10fb3db734205a433a94ec255bef96d173bd58ea485",
+      "jsonSha256": "8069234f726e3e6a6063ed72ada2361705f54952d102fd6bc6261872ceb0d466"
+    },
+    {
+      "path": "assets/maps/custom/level164.json",
+      "sha256": "c539a3dd11187dbd67b576cef7601177ec1e5a57ca1d8d6a5bbf9ab7ab0eed08",
+      "jsonSha256": "07a0295217f389da15d503b427dae5aa9e3831ffe5fdfe593ee6c067415b0f3a"
+    },
+    {
+      "path": "assets/maps/custom/level165.json",
+      "sha256": "bda8554bffe59a43a1a3191873680996241d77d82b5c00e0667f70acaca7d21f",
+      "jsonSha256": "47df6876b10f5edf8c98cd1b7621c8c7b397c140bfcaff1006457a6d13e374fb"
+    },
+    {
+      "path": "assets/maps/custom/level166.json",
+      "sha256": "058fbffc6a7c4bd0b997dfb9fd310eeae170feefcddff31dc6aa2cae3f93fb50",
+      "jsonSha256": "40e9de2703c8c73bba3b1459993200716786f83e6e645b9ba316344f7b6336f4"
+    },
+    {
+      "path": "assets/maps/custom/level167.json",
+      "sha256": "75d9cb1d168fda7330b35de02be6405ba72aa7d2718855e88e0d87b9c4dad97c",
+      "jsonSha256": "9cb4a984be0cf4342f6adde0243d13efb1ad1fc223c61515c2485376a9a44122"
+    },
+    {
+      "path": "assets/maps/custom/level168.json",
+      "sha256": "2641ee5afef616b0188bc22a48ad52a22efa12a176c3c2ab4d8ebe27fa34327c",
+      "jsonSha256": "3eec4fc26e2ebdbb413c3a2feb85f77e268e6f2805d0d908250471430216ebac"
+    },
+    {
+      "path": "assets/maps/custom/level169.json",
+      "sha256": "a8e3f8b05ce5f79d45ad0eefc790d3ae221e862e7000b8d0e807b452ac000bd8",
+      "jsonSha256": "9298a1543d724ea052eee6054bfd80eedee9ccd2683f08b04a9aa82c84154773"
+    },
+    {
+      "path": "assets/maps/custom/level170.json",
+      "sha256": "e2b7a73b48ba8ae6cbfabf612e702927e2e6d2d84f9f45cf65c9923ce3b41e9b",
+      "jsonSha256": "66ae848b64491fbf11b09cce00ac55e7d31fbf83927e3dc41708236cf10b8b9f"
+    },
+    {
+      "path": "assets/maps/custom/level171.json",
+      "sha256": "90f7522e2b34b7f471bea701b00a2a773e548b3341d66db27b483211017da6b4",
+      "jsonSha256": "2a0a15711e1407821e75786e3284bebedf9a70977f7507312ae9df98bc926e05"
+    },
+    {
+      "path": "assets/maps/custom/level172.json",
+      "sha256": "d472fc052e130defb516770dba01a435761586a2c0c57c1f1bc694066c2838ba",
+      "jsonSha256": "e27a0fdfb736244acf62a8fefb9a8da2d5cb15c75d0af7b66b3d74b67cd88886"
+    },
+    {
+      "path": "assets/maps/custom/level173.json",
+      "sha256": "e16f29910ccae0c9806c453db222a9e2edcbcaf523736ecc5921603d33224d22",
+      "jsonSha256": "4f2e4c05190ea1b813e905724da8c82439f78c6ea97e9af1eca38dda5ab97616"
+    },
+    {
+      "path": "assets/maps/custom/level174.json",
+      "sha256": "a74401811caff1aa751bf3b2a9c604f81251e609dccd1da1e68e2a7b66fc2b81",
+      "jsonSha256": "6012775e4db426759cc6ffcb6ddbe35147892b7b1b5ee2b60e86f5e510b5f3e3"
+    },
+    {
+      "path": "assets/maps/custom/level175.json",
+      "sha256": "703f658793608f4e0ad243e7f2c8122c623e205dfb6cb2afbf406882f2ec6508",
+      "jsonSha256": "51d1fe063fe978b7ba2b3fe4bd5cee8c39d7eaa4465f19189fb7f2fb6ad969aa"
+    },
+    {
+      "path": "assets/maps/custom/level176.json",
+      "sha256": "254034655c8b5e8550debb6ec0a22055978bcbe5290fead8fb2097c67615191d",
+      "jsonSha256": "f4a112d5831ffe563bd21741a812ae63b35e7600663402b7ed2b31d717ff8c76"
+    },
+    {
+      "path": "assets/maps/custom/level177.json",
+      "sha256": "75a0492db46d3ec4b98e198cadbbb91627ab6392d0616a429bdd83a841e13e41",
+      "jsonSha256": "2354deda5bfeb8e1b156dcede94ebe168a74d670001a0b0f085f5313da13665a"
+    },
+    {
+      "path": "assets/maps/custom/level178.json",
+      "sha256": "fcd626b3eedf262be357fc7e12c5d3cbe4ef5736aa7d59da0e215fb744a93b84",
+      "jsonSha256": "2950343fd564d531ffa05089f10033c5a0d38c6684990a13d9c3d98d00e67184"
+    },
+    {
+      "path": "assets/maps/custom/level179.json",
+      "sha256": "9f59f4a3ed89b147c3ec57268e5a9bd4e67d6307db52d5f3fb24000dc9a78ece",
+      "jsonSha256": "2cfbffb64739048f82b544ae93cbd97878d4ee1a64e79af04d499c0bbc159ba7"
+    },
+    {
+      "path": "assets/maps/custom/level180.json",
+      "sha256": "407326cf384347d3d4310ea30742714930ed7747fa3cecde3c49ec4d6d65706b",
+      "jsonSha256": "1ee5c742a9c98e1a5af5d7c6e13b6c2385b229a8a6c05476b831b6fb3c2558c5"
+    },
+    {
+      "path": "assets/maps/custom/level181.json",
+      "sha256": "04269f780e405440801d9f6e10e3261b1fa402f89a13042d41d7eb0861ef020d",
+      "jsonSha256": "5bdeeb079348fdadded8d86d9ff79d03c1ebd47923a3ab4bcc09fb54b8061171"
+    },
+    {
+      "path": "assets/maps/custom/level182.json",
+      "sha256": "6d7b12fb8b7cdc6d0238c086835d92c211675bc988c13cd31cfab048427b9b65",
+      "jsonSha256": "32cbba0b8e8ff1ec2d261f7c2b12ab43e3c375b2d1ce34ff7ae72e4cf3cfe250"
+    },
+    {
+      "path": "assets/maps/custom/level183.json",
+      "sha256": "2bcd4a75540634df954772f8a978c0d4b42853f374fccc33787efb9ff1218251",
+      "jsonSha256": "2a7be7840bef6c3fc99d5303f74cc2735cb79fbfbb4db5b4af1d29567ec00b44"
+    },
+    {
+      "path": "assets/maps/custom/level184.json",
+      "sha256": "27b44b06e9184318d73bd6e24f3312f080694953e8fc9285a9b02904b34bed7c",
+      "jsonSha256": "7a7f345520c6d6ed2ddbbcb37ade6db718a69b73901ad6313237fd7e5f943c72"
+    },
+    {
+      "path": "assets/maps/custom/level185.json",
+      "sha256": "6bd4d5cd7ac000bd5555f08c8c50164461adba714abc39565fd4956ed7a157a5",
+      "jsonSha256": "97d8c8a5f9fdc42425b162009ce8374a009f29f33054378f4859b2bac8e2d80f"
+    },
+    {
+      "path": "assets/maps/custom/level186.json",
+      "sha256": "d3dedcf2258074fbd68395f6462f3ed1b9c8d3c61d65015501151ba15d289ac5",
+      "jsonSha256": "361e96e64b5ae88a3d605d082e74c7b6559069c482b528c9fb38b77911ac38af"
+    },
+    {
+      "path": "assets/maps/custom/level187.json",
+      "sha256": "ad851c3156996f88bf12521824805c895e253b9dbcaf8911d3e93f5ec43c159b",
+      "jsonSha256": "50135032a6fec80e37060b6bfc8f2a85eb7011e044aee04baa28e9448e70ef41"
+    },
+    {
+      "path": "assets/maps/custom/level188.json",
+      "sha256": "32c08b75d4df996c163f38aa182ab292172de6f1ef3a301ce8dc0e6cc5dc83fc",
+      "jsonSha256": "ca9819e341f483dca3006d5787ccea4954804aada6a5cea1083b86d915ddfdea"
+    },
+    {
+      "path": "assets/maps/custom/level189.json",
+      "sha256": "a048203cdba03a03f160f32c6c9914f1842cbea69395aa91f6e299600b9d6ecb",
+      "jsonSha256": "f2aa937e04a206ee2850f1c747cd5f79512180ab2b6e2e0aff2e44f5e902b587"
+    },
+    {
+      "path": "assets/maps/custom/level190.json",
+      "sha256": "5fd13bdf2ababe01b56b4a22a283f4ac3c2aa6d1fcb0ef7dde757cf9091ae84c",
+      "jsonSha256": "55e913758af9aa658f88fb16099d69249a92f192afd997adab76913a2c59b057"
+    },
+    {
+      "path": "assets/maps/custom/level191.json",
+      "sha256": "ddca729c0b07401e1f04ba55638dc4fb4851685ea8b4f5d3f0599617bf42a1be",
+      "jsonSha256": "1b7749db75a6319a791e1d759abd45c4fe8b6f12e4c6697e15a704f3a06102e4"
+    },
+    {
+      "path": "assets/maps/custom/level192.json",
+      "sha256": "4b6c54dd2f0f9a93e782a0b479525f1a9ae46981d4f77928b399d1057de39a0a",
+      "jsonSha256": "bc85361b27f5368193da3ede5ba43c2b25bfefcf54709c6b1e55b64b3d4f4ab2"
+    },
+    {
+      "path": "assets/maps/custom/level193.json",
+      "sha256": "f1edd114b9feaaffbde676b3f6f22223aa174c5ec1b1b66c2c8709be0f801077",
+      "jsonSha256": "3a47c9e833819443946ee0b1a6e59ce6ee9c466dd23832dcc87ea3e7e6bb9eb4"
+    },
+    {
+      "path": "assets/maps/custom/level194.json",
+      "sha256": "785e757a4d8017e4441b90b5d2fadfe904461805b39aab446b2d0a12956c2723",
+      "jsonSha256": "899fc0e605017b14027418baa0111e9f1ab8d1a2c845f076ff01dd54236e0df8"
+    },
+    {
+      "path": "assets/maps/custom/level195.json",
+      "sha256": "cfa19d52e19b70aaef2795bc2361ae85162e788a984885a63a3c196ba0bb7f1a",
+      "jsonSha256": "d6d07ee8137308ebaeaef65147f0ba7af5bf9694d1f34d23a63cd6d7a3341210"
+    },
+    {
+      "path": "assets/maps/custom/level196.json",
+      "sha256": "c9a58a56d3a610ae55b5fc3475e6ce31c0de062de893151288255ea8d2b4d698",
+      "jsonSha256": "f3338e15abec0f5bcc18bebd01d6614b4c16d42e8901b60ba77828b459d24c43"
+    },
+    {
+      "path": "assets/maps/custom/level197.json",
+      "sha256": "a7b042694b2b964a783778fcb1740d66c36092da41e397ba0eba0ba2371d11cd",
+      "jsonSha256": "954d2136144489099037236bd08baed703df50fdfc3f41816aac02a4030c4b8a"
+    },
+    {
+      "path": "assets/maps/custom/level198.json",
+      "sha256": "710fa08b136db9c3cfe318612c15d538f223955e9bebb044f0e545e8efc621cc",
+      "jsonSha256": "325cab8a5b737969e7ef21f48a762a09102085de10ff5b9bc195973ff5fbd056"
+    },
+    {
+      "path": "assets/maps/custom/level199.json",
+      "sha256": "494756d334d890329ea3a36f486044ed47509e469cd1a4e544f98e83fe7506e6",
+      "jsonSha256": "aba846ddaa00484f512cc14ba0831b19be240853d23f84cdfd6262ec12336cef"
+    },
+    {
+      "path": "assets/maps/custom/level200.json",
+      "sha256": "3f71b0e29c6a8e4e5a8f0b041c51800fa637849c68ededc10f42612edc89c2e4",
+      "jsonSha256": "ac7d02ccc3603088e77007bf573093aea7c8b378597c86078154a217bd468d58"
+    },
+    {
+      "path": "assets/maps/custom/level201.json",
+      "sha256": "992f7df7cd2f03ba4ffc347524954ac3a853a6b98a9e523c5779e584c7cfff31",
+      "jsonSha256": "b8ad3261ecbc0395e5f08e7a7505aa740f36aa8e317b33af91d138baaaee22b4"
+    },
+    {
+      "path": "assets/maps/custom/level202.json",
+      "sha256": "0efe121f720b98b4c319ce9f267266aecef7503e5a93e09cce0b11bda9596610",
+      "jsonSha256": "a05bf733f3e4cda88f6a0d13e27f313fb29f3be5ea2e69e1fbaf4758f03dbf50"
+    },
+    {
+      "path": "assets/maps/custom/level203.json",
+      "sha256": "725704c3574fe9144a31bb0391c6e625c2e202571b41c82686258cbc189d0660",
+      "jsonSha256": "aa0bcad99a76df4437710c52de7c6003d816875dce7ef82148187d8f1226bcc3"
+    },
+    {
+      "path": "assets/maps/custom/level204.json",
+      "sha256": "250f507cd50fabaf2ad9ef3963d72ab1f05ea8ff587a6cf807099447ea768ac2",
+      "jsonSha256": "2e6926978e717ac8cb406387865a8f0ec61b2ad34c9cf04d0106be6f40d91b02"
+    },
+    {
+      "path": "assets/maps/custom/level205.json",
+      "sha256": "ab0b2a9aa1a9a22a08ffa1c50d7a4dc7aa93d6383e6dddd4ff0fcb0d82f36502",
+      "jsonSha256": "9ef48a53a76cc29ef1b96ed434af9f8a4946d6eb0093189cfdedc38293818509"
+    },
+    {
+      "path": "assets/maps/custom/level206.json",
+      "sha256": "f4f0957a457e872bbb8ac110293ca599aaf1ab97c5d1f391121a506e988273f5",
+      "jsonSha256": "fd65c5f1b5d22781d1323a497119bd06f210c539a912c5eeb518c7f88365f6cd"
+    },
+    {
+      "path": "assets/maps/custom/level207.json",
+      "sha256": "5d47d75b30aa654c00eb90594216d72d4a98a7643a00f7c90716e608aa5dcd43",
+      "jsonSha256": "64b117fc15dba6f3763fe85469963f41813102183349bf48fd8fb59f45e86fc0"
+    },
+    {
+      "path": "assets/maps/custom/level208.json",
+      "sha256": "992de728c6085824cbe66205f6c6a59ef518e55186d9dd3b0211efeff5973e2e",
+      "jsonSha256": "f1cbab1fa3ec04f3609ae15cba0a2fe5bb0ee431730a73ac825f1c4382a57dc3"
+    },
+    {
+      "path": "assets/maps/custom/level209.json",
+      "sha256": "c5c3edbce72ba4f09ee1f11c2ec272e4d149616dbb726a751b7a91aa9b6222eb",
+      "jsonSha256": "9acb98f7b0106447a5b5481812f00943596f104af9d378e66a2f3e61829120ed"
+    },
+    {
+      "path": "assets/maps/custom/level210.json",
+      "sha256": "f43dd7e1649d17c5ab2e42f56ab16970497adf999f0b99f9182c0765055e74f9",
+      "jsonSha256": "e9cf4121f0288db36568107288d2674b91e3b84ab657d1a7359f78f14d829d1b"
+    },
+    {
+      "path": "assets/maps/custom/level211.json",
+      "sha256": "7d23e6e5fbd98eb6f13fb2a80c2ed6487a83168a09cea8eb2a3d7e9d688a620e",
+      "jsonSha256": "707ce642adcab6eabccb366e430b2366d2973aeed9d85c5db26e27ae49e2fee5"
+    },
+    {
+      "path": "assets/maps/custom/level212.json",
+      "sha256": "b9dd99f9fa3030dddaf24d55ca368a7d215a22d22d9a43dd3ea93c6d8e08d45c",
+      "jsonSha256": "931f57aab82c29d834306bc45b56f03a70b59613668d10cc8556bbf54a52cdea"
+    },
+    {
+      "path": "assets/maps/custom/level213.json",
+      "sha256": "39b86f08631c370751ddac9378da755c11f4170df451c44d8e476b6aecfe96f5",
+      "jsonSha256": "356ded751d5a7e1cd568e682b46c2db485d771f6394d30c77556137ae283823b"
+    },
+    {
+      "path": "assets/maps/custom/level214.json",
+      "sha256": "cdbdf59d0587f2483dff6e50ab93a2aecaa4c1c2f5b0007c3a1d0f885ec7456d",
+      "jsonSha256": "5db6b8c1188eb96eff15407f6d3514d2ccf26bfe6710310bde4cd5d436300dc9"
+    },
+    {
+      "path": "assets/maps/custom/level215.json",
+      "sha256": "841d57f4a65616a6d53f2eb6e214eeed8599dab852a1a5e15447c1ff3bcb0154",
+      "jsonSha256": "876786b2318c3d8dbfe64e2c0106ac2f367a63dd772f3020e8dbd6275baf2885"
+    },
+    {
+      "path": "assets/maps/custom/level216.json",
+      "sha256": "7018ad20b8d0b3191b7f9c2f94bdb871b1250b1b0452e2783b7870065e6e21d0",
+      "jsonSha256": "1f9e8c565fefac316800881e8ff2337e7c7d8c53e79d8d982e044c1dfcf5624f"
+    },
+    {
+      "path": "assets/maps/custom/level217.json",
+      "sha256": "219a4b6701fd8969f0ef08cf73a0f220dd858fa556b8e528abd227caac38c66b",
+      "jsonSha256": "fd5fb4589daaf6bbb5e3279499e0a13e9a86eec360fa6aad3e31fe878d77920c"
+    },
+    {
+      "path": "assets/maps/custom/level218.json",
+      "sha256": "eb6e9552bb81cc9054c59e752cbc34001806f857d1f65e38707c4d7bb51f0aba",
+      "jsonSha256": "4a854c6516f5af0dd6630c88ccb72ecceb9cf51ff1a0f6a5f15c78edb4f30616"
+    },
+    {
+      "path": "assets/maps/custom/level219.json",
+      "sha256": "f9b8b921018952dc41a2785d454d117feb10f89998fb5fea57b5b3f413a52434",
+      "jsonSha256": "b31565984b118d26ab685f2b30a31844ec07534d526d1017c51bee80991ad0c7"
+    },
+    {
+      "path": "assets/maps/custom/level220.json",
+      "sha256": "bae10a9e6fa15584c19114ab81e6abb09a87bc642e7bf503763633789fac6399",
+      "jsonSha256": "bc389cb2368baf32ae083acad1d6dbafdbb216d7679ca7900bdec1a5bcccfe04"
+    },
+    {
+      "path": "assets/maps/custom/level221.json",
+      "sha256": "c1609f420ffbaab071b09f7c29179b52d7bf59cc5bf139e600844863b555dd30",
+      "jsonSha256": "63138162e17358ed729fde0abdb4a5b037e35b7a418cf33b44fe89e76a6d519d"
+    },
+    {
+      "path": "assets/maps/custom/level222.json",
+      "sha256": "2e5803ebda87d393b455095cdfd00b7cbb24e53c218d6e0ae90672ba49aceccd",
+      "jsonSha256": "f42e9027c0da02d6b211227fb72c0c432aead3f90c849ced71461cc607f41940"
+    },
+    {
+      "path": "assets/maps/custom/level223.json",
+      "sha256": "664d6f9838a974a00d0d71132f07d9043e829f031fee2f3ceaa51c828bc78488",
+      "jsonSha256": "c70cc6e617eb649769a476650e1da0a4ea5b0b70d63b9b7f940cd33a1248c6b1"
+    },
+    {
+      "path": "assets/maps/custom/level224.json",
+      "sha256": "c1d83d322bfc00ec26759526cfb8bdce32c4ab8d952d2909eac7448b0a92eb74",
+      "jsonSha256": "d492ad108256b95650b8e874621e312cb23064764ae83c0983af6cd871c1b236"
+    },
+    {
+      "path": "assets/maps/custom/level225.json",
+      "sha256": "bb3c4bb3e8d5637dcc92594253a8158b4697a916656c18e87c32f9d6f5f24b0b",
+      "jsonSha256": "5bb4db3d0582bcdaaf00a7353d57523b1a25f61c1e137568c30d75fe7b255689"
+    },
+    {
+      "path": "assets/maps/custom/level226.json",
+      "sha256": "f0f30b321368b353ebf794b38f893b7855633d4161c0b4d01f96567d06e3872a",
+      "jsonSha256": "d5caea8d28324b7366f7027f13bdd402b79f615b2eba894c4f8ec080ced9528c"
+    },
+    {
+      "path": "assets/maps/custom/level227.json",
+      "sha256": "efeb9f93a2a694d4e513dcd149a3ee59bb5120a407b31e7c124ebdd630b7f674",
+      "jsonSha256": "d0469548758db8a6ba4990cb3e1b37e28da27094b65a29a3030e81882871a0d5"
+    },
+    {
+      "path": "assets/maps/custom/level228.json",
+      "sha256": "9e7eb72ab65b0f057b155f5b84464090873025b40b753b8da07ec3d13f848999",
+      "jsonSha256": "d2a90418822a737cf2227d74ff530752ecf81be27c8fbd659db93ee38330c814"
+    },
+    {
+      "path": "assets/maps/custom/level229.json",
+      "sha256": "26ceb9f33584eeedb0a88b524ca2efe688bccdf830f7c526ab37740c19d5b297",
+      "jsonSha256": "b7eff5b7f30a8f67e4f82b141c95d3d1c688fdaf0bd9c222466f88a5ea53ca4f"
+    },
+    {
+      "path": "assets/maps/custom/level230.json",
+      "sha256": "21b359095dfba1ac5ddce46b671e95bc4ec5b9425bc0974b1ee7b29bc1c98905",
+      "jsonSha256": "8e6f88a9a3da0cf1fd58a341ef7185fb41c9103f1c694724b190e1f1ca77f6d5"
+    },
+    {
+      "path": "assets/maps/custom/level231.json",
+      "sha256": "08b036a16bad6d2967d8d8bbc4510ad27e1d8003aaed6c6f141921fafe12fabc",
+      "jsonSha256": "c24341b0311e15d6ccc7c0485a33c89e8c04cb9c05042538c46aeccb4d1bfc3c"
+    },
+    {
+      "path": "assets/maps/custom/level232.json",
+      "sha256": "74b6f216a3abe802178cf32424ef76609df19e0b8589e7727552d4ad095fbe27",
+      "jsonSha256": "9d1e8f4c3759c50ba12b3c5f7e30e45fbd67031c87aed72d14937ef9dbe4f4f5"
+    },
+    {
+      "path": "assets/maps/custom/level233.json",
+      "sha256": "891a66603fad38f6c6100851446c94d1e7153911d8cbe147210ee8d2b65f109f",
+      "jsonSha256": "c8dd0dd822a15b8efebb1d44844a9ea9872f2bc139bb31701fd217e9ddd2a2c8"
+    },
+    {
+      "path": "assets/maps/custom/level234.json",
+      "sha256": "0a58def4b49a31bdad35285a3cc99cffe1f909af4fbb7aa98c3de2b30bc13c87",
+      "jsonSha256": "51d8dcc21b0a266ffaabc9bec9b9e82af744ada473fb6491d36f7ca120fb074a"
+    },
+    {
+      "path": "assets/maps/custom/level235.json",
+      "sha256": "78902c7b984f21ed5c67f556b1d7251d4a595b463f5c106d8e410f55103b6b4e",
+      "jsonSha256": "d16b06027040d5ea45d095dddfd2308d5d6ff6a42980a4cddf26bd2807b87dfd"
+    },
+    {
+      "path": "assets/maps/custom/level236.json",
+      "sha256": "c24089c117b1410e1088593c502ded1ed93f8bbc33e7384f72ca7a829d8c8a82",
+      "jsonSha256": "db3433b0894baa33f07548a2bb86f72c62abab028e2196e35c532741f7c26acc"
+    },
+    {
+      "path": "assets/maps/custom/level237.json",
+      "sha256": "b00944548c02511f845bc3fcd67b8b2304ca5fccd4e807b4a84745c0a421a7bc",
+      "jsonSha256": "b6443be24cf6275656597d4eda1396f36114a1a802f79e18e4bb63c0b04d8fa0"
+    },
+    {
+      "path": "assets/maps/custom/level238.json",
+      "sha256": "167d6c9fb49fd146427a94f2c83cc1fa2fc69de10aa843d923eb7bd418bf7194",
+      "jsonSha256": "33870864607a9b0f90dfdb23f7c4a5f5c3ac1f3dca7237e3c9b8ae390d572113"
+    },
+    {
+      "path": "assets/maps/custom/level239.json",
+      "sha256": "5f58c6d768facc014ebe93702b79a33739682dcad4561117622850743e971f03",
+      "jsonSha256": "6b4159deed0b9f37114384c5f4ba4d0e4e82c664fa31d9785b2c5eda5414999a"
+    },
+    {
+      "path": "assets/maps/custom/level240.json",
+      "sha256": "31d2b2335bc15b9c4d8b94f7b5534f70a7663d4440412272599466ab45d77cce",
+      "jsonSha256": "8a51f9c25401f35ebec37026ef8a7ddc5a0a5997ae8d09dd07180226bab9df72"
+    },
+    {
+      "path": "assets/maps/custom/level241.json",
+      "sha256": "e7ba14398ea2fc3a2da9d9a54904ead231bb41ea0e090baa118d44ee30d9313b",
+      "jsonSha256": "28b897c934b64486f7e45a1f50ed5ede8da5cb0982428fc3a2bf3267bf3ae006"
+    },
+    {
+      "path": "assets/maps/custom/level242.json",
+      "sha256": "5534bc269974fb9b6772767bd97d88b948ddbfaa6a29120f28aa43b69858d86a",
+      "jsonSha256": "d44dda45dfb5b27d237e9ddc585fb4780bab8482864a38d97c3b577aa479bfcb"
+    },
+    {
+      "path": "assets/maps/custom/level243.json",
+      "sha256": "952a0c448449b7936aab3b7e1e366eb36d3de756ce6f43c464124cd0d4b68d9b",
+      "jsonSha256": "f992166861b7d50324da3fce0ef0c50249d560b179d5344ee19bcadcc98e719f"
+    },
+    {
+      "path": "assets/maps/custom/level244.json",
+      "sha256": "aee81846aa3be47543fac44dd075bc1ebbd715e1b13caa0b8d8dd11aa09ca01a",
+      "jsonSha256": "f0020c8a48e73f0577833dfaa8276700de6d88bec7ec0575525747fdbc197ace"
+    },
+    {
+      "path": "assets/maps/custom/level245.json",
+      "sha256": "621e39508b26c1bd65ab5fa7c999ef410109714dfac1003942dacdafb09f6af9",
+      "jsonSha256": "73a1a64f475062b65629c1173c874e7a7b78a7fc9382ec4d4357daf544b9b7b3"
+    },
+    {
+      "path": "assets/maps/custom/level246.json",
+      "sha256": "55f82deaa7f5252619a7b58514c1b142f52c537e98720257f4c90e571c29e530",
+      "jsonSha256": "bbbc89dc8a898a4901960304bcb8c4faa43249e3a91fe3e06f888accadd33247"
+    },
+    {
+      "path": "assets/maps/custom/level247.json",
+      "sha256": "dee4d77d5a4cc16979a19ae757e18f5c437e1efbcd4636c04519ecedb06182d4",
+      "jsonSha256": "240595da2e352d50ec29a3ca48638269ce3075a0624a65eb9378bae352f7988b"
+    },
+    {
+      "path": "assets/maps/custom/level248.json",
+      "sha256": "92954c2a0df4ed3cc30d2b01f625b455c5bcf255d9f20a524998dbf1bdcd3ea7",
+      "jsonSha256": "8bf454027050769eaa09644781fb5d2b3061eef1d0e1d1192b9b123a3657a9e6"
+    },
+    {
+      "path": "assets/maps/custom/level249.json",
+      "sha256": "ddb7a7efc9c66d87e8f03300341e443bd8e4f9207948b5441ca2f2b76499fb2e",
+      "jsonSha256": "47a97beff243e425cba3297a3401e3c3cde5b8907407ce16a7def80fd544a018"
+    },
+    {
+      "path": "assets/maps/custom/level250.json",
+      "sha256": "91f1297c30f4a9ba49234b9f932fbab32f9043811f033d9860ba2598e1e15770",
+      "jsonSha256": "98c2f8111338471562c46d5b8066f474c2efabca4cc16167c8899ac879df574b"
+    },
+    {
+      "path": "assets/maps/custom/level251.json",
+      "sha256": "37a91a2de12ddd0ddfd1aea979e497f22becd8852edb4209b4d3437ede6cce63",
+      "jsonSha256": "8df5b2c830ecb61aa3bb859c046d71a52f4ef7cddd5769e4d3e33b2eb4f172ee"
+    },
+    {
+      "path": "assets/maps/custom/level252.json",
+      "sha256": "e9910828c0c5ccfe6a6b26fdfc61227412ead14375bf468f5e673ae04a4ee994",
+      "jsonSha256": "35ec73dcfd467626bce50fe1ff4a75d9c8586adce3fd912f3f5026b26f9770e9"
+    },
+    {
+      "path": "assets/maps/custom/level253.json",
+      "sha256": "bd98cc21ea9f120531f33c1052a4f6ac9a8ecccf2af3bc1067c3572f8ba5df34",
+      "jsonSha256": "539373b418c5a951c832f5a2cb3ccf378547bc95d195d12271e7a2c1a97316c3"
+    },
+    {
+      "path": "assets/maps/custom/level254.json",
+      "sha256": "63d9928c57e751dd3540739cdae2b893ab456026080a70fb238bda02753476b5",
+      "jsonSha256": "2447ed26e36858ba3d689734d7dbde12f8d9ff9d5a27367d65f8211c4cf56307"
+    },
+    {
+      "path": "assets/maps/custom/level255.json",
+      "sha256": "7bb620df66f9a19043fa6a80f0dd6b61997d8d06815ab9dd96604d7a44bde04e",
+      "jsonSha256": "6cda4490d00ca4f8ab8ea13d921c74199a513ad74fe97f7c8def1343198ac643"
+    },
+    {
+      "path": "assets/maps/custom/level256.json",
+      "sha256": "e1a2629e49d677d986ddf3be753e26ded831fad738f0559d64f4b06a2ced7cfa",
+      "jsonSha256": "4feb13683820633c129df2e51cca80eb6eda8d96cdf0292df4ce6942772a649f"
+    },
+    {
+      "path": "assets/maps/custom/level257.json",
+      "sha256": "b9a48459ff28dfae66c0c8b93ec72b66441af14b28a2020925db071979174db3",
+      "jsonSha256": "fa80944eafd9d0895646273e58a5aea9eefbe9cb56cab351bddcca6286753493"
+    },
+    {
+      "path": "assets/maps/custom/level258.json",
+      "sha256": "67dc16125780f9876bff79233d83e26e3a111278ca6be23bb28784f601a426c8",
+      "jsonSha256": "4ba907e9d5b12349fd73292a3cabbe53c38c2beb14780f494df38153c9f47243"
+    },
+    {
+      "path": "assets/maps/custom/level259.json",
+      "sha256": "137c463872c5686b7446ac9574790c974179f571805c0587ba297eec8b790d65",
+      "jsonSha256": "8332eeab7cd81d3ed3570d62c7eec73f63b72e66f3e178e87202d761739a5316"
+    },
+    {
+      "path": "assets/maps/custom/level260.json",
+      "sha256": "3972207b5a9b3e13d6eddf1700f88386f88671f2296f1cf308c6f158a8a07536",
+      "jsonSha256": "bf52a6890d5e8e453c7834f6ef1105e59405335c3d5386d3da49d654bd753764"
+    },
+    {
+      "path": "assets/maps/custom/level261.json",
+      "sha256": "2b853fc154bdce75ef67cf1545cabf22694c71da1326f904763de9fab0e56bae",
+      "jsonSha256": "70252523238ae2d6e70f48991dbbf711d1b2911317fa61295214f7a045839639"
+    },
+    {
+      "path": "assets/maps/custom/level262.json",
+      "sha256": "4e98352bb647c7b7b9820cd1699973477c755765cbc7bca7c6862c98333e8923",
+      "jsonSha256": "f741a787e4344f2ab73e307ec5798ec3068923c5a610b4423e04f6f1801165d8"
+    },
+    {
+      "path": "assets/maps/custom/level263.json",
+      "sha256": "e3352ba380cf222c18b06e2c4a092d60433cc5eff6d5b0e1d02b5637766a0cf9",
+      "jsonSha256": "9bee0338fa77664695b75d260696af9302eb92a83de1bdac952e2cb139fc181d"
+    },
+    {
+      "path": "assets/maps/custom/level264.json",
+      "sha256": "f11bb09c88db927361af8d77d2f1ced856155d6ff5db0bc4f1df1adf6634e577",
+      "jsonSha256": "beaac99a26ef9fe2fe1ee9fc518f396681b82905ba9b98709af88ee57c837548"
+    },
+    {
+      "path": "assets/maps/custom/level265.json",
+      "sha256": "6b2dcd0026d6a96a260161f419cd159a752d3a9342cf3d2dfe1626629c3d4ce2",
+      "jsonSha256": "eeda10962373db810f269ded096dd201c96c7c92616b9a1f8d3e244a15413750"
+    },
+    {
+      "path": "assets/maps/custom/level266.json",
+      "sha256": "281102e9ad75b7b7d94b4e9c78883ac8a20f21c4c36598313ac237fb8eb488ae",
+      "jsonSha256": "9d0ae2fa3072db7800600041195c0b6560d2c27a31022680e93adacacc24abb2"
+    },
+    {
+      "path": "assets/maps/custom/level267.json",
+      "sha256": "5accaf5510440a2f6b063c1671cfa8fa23521273f88eef016cb6247a37160b8b",
+      "jsonSha256": "1a2b4e0998460413a2257228aa3af391661c71161434a37665370f2c76704f30"
+    },
+    {
+      "path": "assets/maps/custom/level268.json",
+      "sha256": "28015f375c38dfbe984c4a95015bea6be85ee8b30b67ba118a42278b0ec4daaf",
+      "jsonSha256": "96e2784917b1effba1a4913e786b4aa9dc6548cfe2e807842342cf0af93c732f"
+    },
+    {
+      "path": "assets/maps/custom/level269.json",
+      "sha256": "ab7bd99e94be04f7efc155ac40e7e21989f7550c373d59093b1d4971cf214d7a",
+      "jsonSha256": "f56e2bb52dda4b25b2d095c7640474fc6e97db477bf68f609c1d5df408fadced"
+    },
+    {
+      "path": "assets/maps/custom/level270.json",
+      "sha256": "2791ced0845e3e86ff395f994568d1351d82da5e87a280683602e5bdb0979170",
+      "jsonSha256": "ad5a62c21414032fed5da938bc25de850eb36d1e59e9dbeb7f18b94f9f56edc5"
+    },
+    {
+      "path": "assets/maps/custom/level271.json",
+      "sha256": "c345eee1c72198eefc71b222f9c36c5aabf85b75511101332b26bd99b9be7652",
+      "jsonSha256": "d86476a24f75f7706726e7f7f7884a2cc01fc306344974355e850ad2bfb8d7f8"
+    },
+    {
+      "path": "assets/maps/custom/level272.json",
+      "sha256": "a679a18ec71e7e5d064f5df473dd687d99361da844609a46a8b19b662f0c458e",
+      "jsonSha256": "930bf0586705ba1c627526752574736949ffb90b44da1bfee903a74283456103"
+    },
+    {
+      "path": "assets/maps/custom/level273.json",
+      "sha256": "f1ed7efa2017e6ac0190061205b84ae797e589fa9744f1075e3e1b3caeeb8a64",
+      "jsonSha256": "9874eea27b70f291a494cd3088f5afa562891c8c1ff252d197f16b9503b83009"
+    },
+    {
+      "path": "assets/maps/custom/level274.json",
+      "sha256": "dc354dbb172930e40163da6ee5ece46115ce878aeaa818eea67f6ccf230c7f45",
+      "jsonSha256": "1a09fd40ac1b31dee95f42ca7df256bd756b46d04cec08ae03c6d76ba02ff9b0"
+    },
+    {
+      "path": "assets/maps/custom/level275.json",
+      "sha256": "16c221bda080d135958121136fcfd4e0548ac9bd3b13efac5af3b1782baf35b4",
+      "jsonSha256": "90d35a2e9f03f30d6194293112979c23bd12e7816fb4411082d47cfe11561196"
+    },
+    {
+      "path": "assets/maps/custom/level276.json",
+      "sha256": "c7f3642a5c08d42db2441b389a9081ec65634970f54d80137d10af2c02a54f0a",
+      "jsonSha256": "16bfbe25c479e1df5f0e1abdfe0204829ba91431cef2c1838d3ea9690d9e243b"
+    },
+    {
+      "path": "assets/maps/custom/level277.json",
+      "sha256": "5b410c75da0938f05b503b2f43583413d6e717543ecb23ab5fb532043e6308f0",
+      "jsonSha256": "1c204d731998019aecbb3700c22590fc7209ce7ad56eda1ea682c18bbb67eef2"
+    },
+    {
+      "path": "assets/maps/custom/level278.json",
+      "sha256": "cb72e471e3191c9edb7b59897c032be20e81de5982169a4b9afe28965e0a7443",
+      "jsonSha256": "5d6edd7943f4a703af1deb2efb2ff2de4154588b540fbaabd165f8631e3f05ae"
+    },
+    {
+      "path": "assets/maps/custom/level279.json",
+      "sha256": "8cd2d9b3655522f1a1b2350d23c190111f39c8e936b0b3f9dc09342e87423c69",
+      "jsonSha256": "d2d99468404df57cf81d89f8c787699e8b2f640e991a18b6ffe4a975271f34ec"
+    },
+    {
+      "path": "assets/maps/custom/level280.json",
+      "sha256": "2964ea2cbee70080a555243b25832c9ec85f955e4d732ebf9ebb707eeefddc34",
+      "jsonSha256": "a80515372e697e56157e9a0101e2abfa54f686a28470b78266484de861c02310"
+    },
+    {
+      "path": "assets/maps/custom/level281.json",
+      "sha256": "940edb46ba7e7dd23268a39a2932a0806cba9c845cd5c6e6735d2c020a72b44c",
+      "jsonSha256": "7a0931181613db106126f75bdc426ebe2f3749f630c9df2f28c27b23a58344e1"
+    },
+    {
+      "path": "assets/maps/custom/level282.json",
+      "sha256": "1069596a4fce8f93756bf32823044ffea0fef5fbb64ef9a1819c1fa106792beb",
+      "jsonSha256": "8a6760ef8e03339a1cb83aba07101dab2bc1e1045bfebd5c81976d515201ad7d"
+    },
+    {
+      "path": "assets/maps/custom/level283.json",
+      "sha256": "5c41ba057f4418965fb107c9717c1600e590d476e5a3bd86825974b67080b043",
+      "jsonSha256": "b76abc691731633015b57368ad6063d6930e43dbdc0b74dd34d25cc15126e9fe"
+    },
+    {
+      "path": "assets/maps/custom/level284.json",
+      "sha256": "6095426f2e535cfdc0d374cbcda87e68125c0386e9a08141089baa231822c92f",
+      "jsonSha256": "922f5612112f00ae40eb7f720250e0012de7633cc9a26be0cfee275493c9f92e"
+    },
+    {
+      "path": "assets/maps/custom/level285.json",
+      "sha256": "2ffd5f7fdd95bbe2d369ac1902a4d1f9956c9ce922eb83d52ba21d34a1a196e1",
+      "jsonSha256": "6b5397fa405d7b7fdc7b25f63be9c998c0135306609961b53df3ab06337b8037"
+    },
+    {
+      "path": "assets/maps/custom/level286.json",
+      "sha256": "f93ffbca8f89dd49e06c2e61884f618ded2b97ba05cd8158fbf7ad62b23efb15",
+      "jsonSha256": "e11f496c3b104d6bb7c9e07de25ab43fe142ea81150aa0e83cb42b60bbc438fe"
+    },
+    {
+      "path": "assets/maps/custom/level287.json",
+      "sha256": "d9249d82c1fd76ee74bf01d3970b4681ce16d3b51a25defc343c78c84b109820",
+      "jsonSha256": "4e7cbd6d7550343e1112f598cacedb8d0d875bb8f821a1626c710471c6b9e5bc"
+    },
+    {
+      "path": "assets/maps/custom/level288.json",
+      "sha256": "214cf2bfead516685232126c988204363f637279ff0ec4985ec9d1617c8b131b",
+      "jsonSha256": "ddcf6b2e0f3034279f7dbf908257bc80e4169ec3d6b7b6e887e8e3cb3190e2c3"
+    },
+    {
+      "path": "assets/maps/custom/level289.json",
+      "sha256": "f361f3b09d72925cdcdbcec06b2277664e9f41a28fb9e5f13c03fce2bb9e386b",
+      "jsonSha256": "5da6bb476b85ecbf823854de04b3f65801eb36d949ff5f4dc09f53a6eaa9d7f7"
+    },
+    {
+      "path": "assets/maps/custom/level290.json",
+      "sha256": "2242ec5b6af4627872fd32c715ca6bae4eacd535c685cdfd2af743072ae74e8c",
+      "jsonSha256": "042cf0d3d85d6e544b6d899b1a8eb3edcbc817cbb754235afa48152ae7809feb"
+    },
+    {
+      "path": "assets/maps/custom/level291.json",
+      "sha256": "c90a0aa41548b9cdb5c7db522847c00257d0df503bc8b230be4ba757631b7a21",
+      "jsonSha256": "e16803dfbf87dd6671079c0d44716d78ea744d6c22527d2f038ed7c5e32444a7"
+    },
+    {
+      "path": "assets/maps/custom/level292.json",
+      "sha256": "935b5cc120f86e7d72ff8bca0d3e5a1fa94ca3acafe3a641bd7dac3a1abb8c1d",
+      "jsonSha256": "1eda3655b60f1d3337653bc1e955e4914156ddfdb91f0a24b01476274affa236"
+    },
+    {
+      "path": "assets/maps/custom/level293.json",
+      "sha256": "f9e3274c9c6bad99c8f4b8333dae678a407bdc9f06eee033c4e218ba48da8dc0",
+      "jsonSha256": "6152df684163210c874e93450dc024368fa0400bd92cbf10958951b5736162c8"
+    },
+    {
+      "path": "assets/maps/custom/level294.json",
+      "sha256": "74fb6eb6dfb391eb74fbe64a235cc94c6de483ee14c024be45af786fe1b2089f",
+      "jsonSha256": "38f09471058461f658fba44f82025a5df32ab26c79566906b83b2d906cb6f286"
+    },
+    {
+      "path": "assets/maps/custom/level295.json",
+      "sha256": "03b14b7e650591a214f143918184e7b3361c85336f7a55d73de36889f55c7e74",
+      "jsonSha256": "ac9000c6c65008c01bfa96199f0458f03be2eb0c74a1cd8b9a118d38612d26eb"
+    },
+    {
+      "path": "assets/maps/custom/level296.json",
+      "sha256": "bc91b356a40c5aa65969df3d7b47f96f46f94eebd20fe2aebf26cff2288dca6e",
+      "jsonSha256": "6c4232350af305b336124f805586c07b030dc504b8420e02e2fc0ce4bf7d7d12"
+    },
+    {
+      "path": "assets/maps/custom/level297.json",
+      "sha256": "58e2a3feed6b93623703b3f4b7b4f88c63914aa9fc2818ada6bbafe58f9ff6ef",
+      "jsonSha256": "a5bc5d69a92e05056725506071fbd862208f487b39a6fa462f1a2119e80fe690"
+    },
+    {
+      "path": "assets/maps/custom/level298.json",
+      "sha256": "551cf093184c6ffd28bd1d7c6ce3331ad7a2d1e02dc4c1f988289222d06c922e",
+      "jsonSha256": "3f5740ed89447f877b30e29d7dda7be0d3d2600975f880854a6a93c9c68c373f"
+    },
+    {
+      "path": "assets/maps/custom/level299.json",
+      "sha256": "7cef4276da177fcc2640b06ec784547319ff37d80ef159f1fbe4294d739ca64e",
+      "jsonSha256": "87495d475e059721dbf883fd4e576bf3bfcd31d68700e4a65fd3e487be03ef0d"
+    },
+    {
+      "path": "assets/maps/custom/level300.json",
+      "sha256": "207cfe26091b7946a454ee9e2f4f6a0c4ba5ff05e4bc094bd9f477795e81c7fb",
+      "jsonSha256": "cc1a5b2707ed481bb6ee66891984cbfc70ff39406b04a8269117bc69b4e68d4f"
+    },
+    {
+      "path": "assets/maps/custom/level301.json",
+      "sha256": "45d9bf6b32a0a4bfe29a4f48b0a18ef20e3864823810f2c69eefc714e5622972",
+      "jsonSha256": "96877755ab44da973afadfc628059cf58d68592684a0f088aaf901b636e57dfd"
+    },
+    {
+      "path": "assets/maps/custom/level302.json",
+      "sha256": "3813828848d99ea0c222273f0afe389e4afae8397b787ae87c19036970bab5d7",
+      "jsonSha256": "a4efde3e7fee0ac74f43d5d7f3a9af89f8f38ffc2fedb086ea8271483c05fbce"
+    },
+    {
+      "path": "assets/maps/custom/level303.json",
+      "sha256": "9999b2838e13677ccfb9d2e05cd2d9cde54599260e6838b4109019e11d41e761",
+      "jsonSha256": "7d797c4bc4d26a3eee5201eb70a44f39b260acd1def17f77f53a6234b8ab674a"
+    },
+    {
+      "path": "assets/maps/custom/level304.json",
+      "sha256": "7de837af534a947b8fdce76d67d8d611b6febcf69d827e0f05eccd4f071b7439",
+      "jsonSha256": "bc6a51b48c2380ef6413b2f39fa0427349b25dce1db87e120c8a3692c70252ed"
+    },
+    {
+      "path": "assets/maps/custom/level305.json",
+      "sha256": "b5349293384892ee32bd183d2a2408f97ee7fa3809992b5812173a8f421e2caf",
+      "jsonSha256": "573bc43059c875c1d32af3540fd0db63975b0b99b7156ba980bf9df71161df67"
+    },
+    {
+      "path": "assets/maps/custom/level306.json",
+      "sha256": "1d7b42fd1af9993eed0261341a5db1b0a93fe4c4bed917cbc9919300279cf6c7",
+      "jsonSha256": "2c052f8ed132dde5aa7a50de7a22a7e172271cd80ced2118c7133fa1fd4e7e49"
+    },
+    {
+      "path": "assets/maps/custom/level307.json",
+      "sha256": "fe5e945617afd4d71e49b9681bdd30aa7b89d749bf60042d7366c060137f352e",
+      "jsonSha256": "67eef6e6f3e0ead4b30b7600d46a513be19d77a999951b13a02d80400e5ce6a0"
+    },
+    {
+      "path": "assets/maps/custom/level308.json",
+      "sha256": "d93940db3bcef014fdac41771cb4019c0261de09c6f1f1f04d7f5d1df0a99a9b",
+      "jsonSha256": "09ad3c47e30af7b81d78d2ea3e83ac6347ac3fa90d99442ff751cc02ea08a2b9"
+    },
+    {
+      "path": "assets/maps/custom/level309.json",
+      "sha256": "e8b27d5a93083fa1c2b6f033f1ba527f7151727f4f09bcdf34270cff96024f78",
+      "jsonSha256": "7f30c39f2a620104f8737c7cbfd59dab2e36ae4b73f778652b786c4f5d0c45c0"
+    },
+    {
+      "path": "assets/maps/custom/level310.json",
+      "sha256": "5e7d3a97d100e0497111214e385ba949552d9db8e6917cc06e7ccf59817f9e60",
+      "jsonSha256": "6370132845a660af6b462595ecf5b028e8b8ed3ca208aa5952ee31388c04a049"
+    },
+    {
+      "path": "assets/maps/custom/level99.json",
+      "sha256": "4ee28f58895533c979b02ed4ff2c6cb245cd781fa06c62c62e5d38f2d56b2a73",
+      "jsonSha256": "f5544e8875eec74341b3f7ca27ed5eb20eaca602a7f300092db492f5dd9305a8"
+    },
+    {
+      "path": "assets/maps/level1.json",
+      "sha256": "22c42a29c0cfce614b146d0980c3f570fb475d8dc016232cf9675fa80e782d21",
+      "jsonSha256": "da1b69b70bda4b4e175e452aaf5c97b7781b32541caa67b8c21481cc91782d1f"
+    },
+    {
+      "path": "assets/maps/level10.json",
+      "sha256": "53dbf1ea25069d53ac5b83a7d72faadca33bcc27322a854ba3d2b6750a4c5014",
+      "jsonSha256": "6057285b8a9826e7590cef148b82294dfcea9a7c0784da38a2f8a941bbf068ec"
+    },
+    {
+      "path": "assets/maps/level11.json",
+      "sha256": "a2499b691f2a193f32dfa6b0944b82f87cd24ca6a6959934ee44cdd01b1daf55",
+      "jsonSha256": "00af65ea42f822bae27e74e146319eca26d9c1fce0649c69bec68b0dee548710"
+    },
+    {
+      "path": "assets/maps/level12.json",
+      "sha256": "a9d7270a0232dfb983984ef41026e529a5bc11ca9fa0eddc45f45055734716fa",
+      "jsonSha256": "e37a12ca8900586f2e71339382f7bf043a9b2b6923d529b958245be4c876b051"
+    },
+    {
+      "path": "assets/maps/level13.json",
+      "sha256": "6fa00299235678897c68c9c97f16c05383f3f144c884b17159dfd9ec6545c072",
+      "jsonSha256": "59c92b0379beca08c91ab6e7384fa81c93eace941f1ae9e35bcd5565f13aaa8f"
+    },
+    {
+      "path": "assets/maps/level14.json",
+      "sha256": "a9893b9fd27ce3550e3cfe10c96de3c1e530d72691f07075105b7ee96eaf7afe",
+      "jsonSha256": "9fcf8a5fd668029bc9c1e5f9aa82b173d94745bb8367e0c820d987192f4bc932"
+    },
+    {
+      "path": "assets/maps/level2.json",
+      "sha256": "2aa570c3740b4febe5503a64b3a4593066d8ffefc4c7b73cfd0cbb4ccd460b72",
+      "jsonSha256": "e351e7996c81112c4f1b01fa81cc2d5be8a772f09f3dc1b5691b5e62893127dc"
+    },
+    {
+      "path": "assets/maps/level3.json",
+      "sha256": "a480738278b73f0931e0d751fd9e2cf53c09cca69b0e6c6c23d6f57c3bf34b74",
+      "jsonSha256": "fb97feb57079812cdd3990a4dcb73de1a1368b4a69232c323c31eac0dc45c5d9"
+    },
+    {
+      "path": "assets/maps/level4.json",
+      "sha256": "45d88133aa2888b260d484f801396c781712b3a6b2a1576fa4c5ac0e562781d9",
+      "jsonSha256": "95b7d47184d406f4dd4c9158f6dfe0ca22eb6293e0f50f4c609089aee942d049"
+    },
+    {
+      "path": "assets/maps/level5.json",
+      "sha256": "6227c6242f2742f99956feacdc2083aa1765f6287591bbb74a5a4bb10b6cf002",
+      "jsonSha256": "7b03866e08aa3b8470b7ed8cb29b2ede087d15cab8a0dd631645798bb6b22a2b"
+    },
+    {
+      "path": "assets/maps/level6.json",
+      "sha256": "d449136681d92725c1a98381db5ca7c85b14fb25698eba2a0a53d5929c3bb904",
+      "jsonSha256": "5d8d01cd39538f7145aeeb347846578906c2aef2a25a5cca78f05468568007e3"
+    },
+    {
+      "path": "assets/maps/level7.json",
+      "sha256": "2f32fffc43e5d61e280adff929da71dff5dd1e53e3ec8e9adbfc5ba1a8acba9c",
+      "jsonSha256": "89d2ef68e356cda602f7f3aea62fac7648e1890dc1108f5ce3ec9dcd1f757ddf"
+    },
+    {
+      "path": "assets/maps/level8.json",
+      "sha256": "5d6f09a4b0d06fa0d86cfe9109219fbbe1f90dc36e0d0751b49be1b9ce30ff52",
+      "jsonSha256": "cfd4bc4b1a26496ac0872bc18362525cc0d9ec3375f6175ef8a046ea8c1592a7"
+    },
+    {
+      "path": "assets/maps/level9.json",
+      "sha256": "196296ccdf4a9a84753cc449fa11edce0fd0bfa5e398e431dff60632ae7ed0b2",
+      "jsonSha256": "e2eb25d593f613ba7fdfecb572edc9b737950030668f3792af39d7b028eece23"
+    },
+    {
+      "path": "assets/music/01_Prologue_A.mp3",
+      "sha256": "0434feea73c80abc3d599ec768d8d68df42e9cda6a27353d08f0666babc97e57"
+    },
+    {
+      "path": "assets/music/02_Prologue_B.mp3",
+      "sha256": "51e129066d14f359b7c8d2adc44d439716cb47050ce9cce65598193c4bde412d"
+    },
+    {
+      "path": "assets/music/03_Princess.mp3",
+      "sha256": "9367aeaf0a360f8525ef805a6894024b1346236a43a8c36f063a8752f09f64a5"
+    },
+    {
+      "path": "assets/music/04_Jaffar.mp3",
+      "sha256": "e76c1f807ef60d1759c95fb0cbf5000f8ec5a1e3b1069b20678425bf9e93d852"
+    },
+    {
+      "path": "assets/music/05_Heartbeat.mp3",
+      "sha256": "5b779788ef933241775e4daa30a47f4f44cd44d8544eb153132a863db91f5c57"
+    },
+    {
+      "path": "assets/music/06_Danger.mp3",
+      "sha256": "dfa679430a72ac4ef0d1a4e60f34300576f87d4022379d260d5126528c67d384"
+    },
+    {
+      "path": "assets/music/07_Accident.mp3",
+      "sha256": "cf138b839fed5be4f6d6f046b3121b643f253da8a1edb336450127126c6d5838"
+    },
+    {
+      "path": "assets/music/08_Potion_1.mp3",
+      "sha256": "0f4ccae57c61077310037dfbf8b30c12f65b6c26e2b6b2548708fee45e430b2a"
+    },
+    {
+      "path": "assets/music/09_Victory.mp3",
+      "sha256": "e61d27ca2bdb710e577778e533d38f988a4124a8b2262eb8ea842964377515b3"
+    },
+    {
+      "path": "assets/music/10_Victory.mp3",
+      "sha256": "e61d27ca2bdb710e577778e533d38f988a4124a8b2262eb8ea842964377515b3"
+    },
+    {
+      "path": "assets/music/11_Prince.mp3",
+      "sha256": "da6068a50035d72326ec5d75a8b15639b5233f314851d20f0152e833c8b1d29a"
+    },
+    {
+      "path": "assets/music/12_Heartbeat_2.mp3",
+      "sha256": "417ee57db29fe60bcfb438c465c118c4c3540de9cafacf11a21edeaf25d25e0e"
+    },
+    {
+      "path": "assets/music/13_Heroic_Death.mp3",
+      "sha256": "2dd266a95df520fb48becf3db3b9eef545979046b770fafcce04960aaff7838f"
+    },
+    {
+      "path": "assets/music/14_Potion_2.mp3",
+      "sha256": "510663b3e5f58a1b1f95bcb9e853b455e8baf2d707fcd820319c66f0afb082f1"
+    },
+    {
+      "path": "assets/music/15_The_Shadow.mp3",
+      "sha256": "73cd9cb93ad6f811c2679d9fab623eebd230b270860ca13d66cb9d09d5780ce5"
+    },
+    {
+      "path": "assets/music/16_Float.mp3",
+      "sha256": "687e2c63ce806660852bbe483990e0351659b776bd190469f55cb8c66a887854"
+    },
+    {
+      "path": "assets/music/17_Timer.mp3",
+      "sha256": "3a8aa61894eae3561ecb953a7a10ff088a78758b179a163c1197ef0db236016c"
+    },
+    {
+      "path": "assets/music/18_Tragic_End.mp3",
+      "sha256": "404173e67e42e4d70af4678117b063d32de8ef9664a015b92bfb8c39d4a06b15"
+    },
+    {
+      "path": "assets/music/19_Jaffar_2.mp3",
+      "sha256": "77d14d24001eb3fc9d379a6b481e8a90033a64f4c9f5e2255e07215ea91295a9"
+    },
+    {
+      "path": "assets/music/20_Jaffar_Dead.mp3",
+      "sha256": "0bbc8c35eaa86ac35f7de916964cd13d815a33e3595fb57cc906501ed14a3792"
+    },
+    {
+      "path": "assets/music/21_Embrace.mp3",
+      "sha256": "9899c00a2c646fe9c7b16300848936013d4e68b4bda45add44eb180cf72f6590"
+    },
+    {
+      "path": "assets/music/22_Epilogue.mp3",
+      "sha256": "b72362d79c1018f2ee8f0ee7d62afcba5c64277249af6171a357750fb396664d"
+    },
+    {
+      "path": "assets/sfx/01_Free_fall_land.mp3",
+      "sha256": "0bb60cc09fe7d61cf7ad8f708f53bfc84ed04d89c810226cbb769600e32b07b3"
+    },
+    {
+      "path": "assets/sfx/02_Loose_floor_lands.mp3",
+      "sha256": "afb84e8709ab9a2f7cec2b81c5d56686396a6d3f09eb64c97a8be08c85c425ae"
+    },
+    {
+      "path": "assets/sfx/03_Loose_floor_shakes.mp3",
+      "sha256": "78f84863c53c6a39f9db54741f99437d7cb323c00bf379542391304186312105"
+    },
+    {
+      "path": "assets/sfx/04_Gate_coming_down_slow.mp3",
+      "sha256": "5f8ed87ffc50034a37dcb1b0b501e7ab872f895c247dbace01835b61c78639cb"
+    },
+    {
+      "path": "assets/sfx/05_Gate_rising.mp3",
+      "sha256": "570c15f8768875eccbad43ff71463683f6f310608d63f329ed18d0492a8e5815"
+    },
+    {
+      "path": "assets/sfx/06_Gate_reaches_bottom_clang.mp3",
+      "sha256": "2bd845c2f543929b1af879c65f2c9ba410ece2cd6af74f6bd32e8211fdeca0fc"
+    },
+    {
+      "path": "assets/sfx/07_Gate_stops_at_top.mp3",
+      "sha256": "8a45f657a0457ac7ab7d19bac96e996c6152ac541ef8079b3c182518195b71b9"
+    },
+    {
+      "path": "assets/sfx/08_Bump_into_wall_soft.mp3",
+      "sha256": "6840cf3ef750597fd126bf22d7409848e8ddcce287f35712d79d2f6b79e43587"
+    },
+    {
+      "path": "assets/sfx/09_Bump_into_wall_hard.mp3",
+      "sha256": "bdaabf773735f0e881ac0aa6d57b01b626cfb2068d3e00a994e0da599df2879e"
+    },
+    {
+      "path": "assets/sfx/10_Sword_clash.mp3",
+      "sha256": "11169a7c930f1d88c4b28b11288031de37bfc5b5d5e9da9dc5d3deb3a375e4ad"
+    },
+    {
+      "path": "assets/sfx/11_Stab_air.mp3",
+      "sha256": "702c5a854a0b40b3c3d43174051636a3c9474a2e4af91a06c4cb76d2053f3950"
+    },
+    {
+      "path": "assets/sfx/12_Stab_opponent.mp3",
+      "sha256": "2232da7418234ce10c3826d63a6f72c4848f632f2cdfbcfe8104a7d5f45a63b0"
+    },
+    {
+      "path": "assets/sfx/13_Stabbed_by_opponent.mp3",
+      "sha256": "e5168f932ae20900954383bf5c1ecc1f01c94321743afb40dca8edf5d5cc2d7d"
+    },
+    {
+      "path": "assets/sfx/14_Medium_landing_oof.mp3",
+      "sha256": "0a4839928a2a6b82d2b44cd39b0674a3218d8a9b40c624d03fa7c9b03a1668cd"
+    },
+    {
+      "path": "assets/sfx/15_Soft_landing.mp3",
+      "sha256": "ae25f9423ead6a40493c323ce595689647b469b7f5a053b842fd021eb18d1b54"
+    },
+    {
+      "path": "assets/sfx/16_Unsheathe_sword.mp3",
+      "sha256": "8d8cf28bfdf4260620eaf3a014fa0bcbd2a23645972d8b4ac9f9d8033f88076b"
+    },
+    {
+      "path": "assets/sfx/17_Loose_floor_shakes_3.mp3",
+      "sha256": "17b062cab8bb1f4b15a7c4d50492ba0e51a40fdc8f7418677deb8b2b7e7dd8ec"
+    },
+    {
+      "path": "assets/sfx/18_Loose_floor_shakes_2.mp3",
+      "sha256": "bebdadf928055428c1754ebb768eef8d42eedccaa33012d7b775c11dc4fefdf0"
+    },
+    {
+      "path": "assets/sfx/19_Floor_button.mp3",
+      "sha256": "78f84863c53c6a39f9db54741f99437d7cb323c00bf379542391304186312105"
+    },
+    {
+      "path": "assets/sfx/20_Footsteps.mp3",
+      "sha256": "37b98c6b186848dc244055b38c500bcb86a2c7a8763a9dab12b2d5612a9731bf"
+    },
+    {
+      "path": "assets/sfx/21_Bones_leap_to_life.mp3",
+      "sha256": "b62357427da849a885fe81074135e426df2e605ccd43d13e957780e199541b18"
+    },
+    {
+      "path": "assets/sfx/22_Mirror.mp3",
+      "sha256": "475f7769c62b86d7aafd3ccc61d7da9bef61ce1ef22203537e5a54281ba18700"
+    },
+    {
+      "path": "assets/sfx/23_Halved_by_chopper.mp3",
+      "sha256": "739827a9ee8cf2c4e29e57662083e8862f7c096fefec60295dbe3d50de55472f"
+    },
+    {
+      "path": "assets/sfx/24_Slicer_blades_clash.mp3",
+      "sha256": "9cdc6b45c6e766e3b6985eef99bc67a6e691cf7a240135222ac44157f403cefc"
+    },
+    {
+      "path": "assets/sfx/25_Hard_landing_splat.mp3",
+      "sha256": "1e51ae8538b4e2fa07393211f78ee4b0c032bec372d846df1c124b94b82b6543"
+    },
+    {
+      "path": "assets/sfx/26_Impaled_by_spikes.mp3",
+      "sha256": "c82f4c418c3fbc17ae1cae436b06e39a7490b3a608b8435d4f361a5aaa9ab415"
+    },
+    {
+      "path": "assets/sfx/27_Door_squeak.mp3",
+      "sha256": "db0251d5dbf666fc1f52b8fa5fa3594bb9d2873a22272a23b332e30a70dd4dbb"
+    },
+    {
+      "path": "assets/sfx/28_Falling_floor_lands.mp3",
+      "sha256": "c62a1791d70e04ab1380236ec0bc777dc4830dbb5d4575744cf26cccd3b16172"
+    },
+    {
+      "path": "assets/sfx/29_Entrance_door_closes.mp3",
+      "sha256": "aed504d609cdc6d813303b0cae7817608f59c5863922f46667b98dc2e1bae921"
+    },
+    {
+      "path": "assets/sfx/30_Exit_door_opening.mp3",
+      "sha256": "03d669e9541e2c3902644f547e1c9786ebe59ba2b893c6055d335e615991baf0"
+    },
+    {
+      "path": "assets/sfx/31_Drink_potion_glug_glug.mp3",
+      "sha256": "f93f3229521cf5dcf39a7a348d7ed91eee1da5eb2d9a2c1667ea1e44d1b9e03b"
+    },
+    {
+      "path": "assets/sfx/32_Beep.mp3",
+      "sha256": "87d585f039039b9866ff4b01eca56bab2b958b14df8882b5196c9e6a0fe54480"
+    },
+    {
+      "path": "assets/sfx/33_Spiked_by_spikes.mp3",
+      "sha256": "20ae1e40fbd4aaa06a981e7b027236a9a6b9a20c9e041ec8aabd55200c3886dd"
+    },
+    {
+      "path": "assets/web/favicon.png",
+      "sha256": "492ece9e57f79cd2dad503047b30b6e2ee6af6f3f6fa089f7a84fb00e06bb1b9"
+    },
+    {
+      "path": "assets/web/game.css",
+      "sha256": "0d19b0cc809e48fe4edd1fe8c5424000cea88ccafb2c062f9d39d86279ed9277"
+    },
+    {
+      "path": "assets/web/level100.gif",
+      "sha256": "83e3ade8b8edd8fb65d644c7ee045fce6500bf528a1e28dc757f789e560ffc3d"
+    },
+    {
+      "path": "assets/web/level99.gif",
+      "sha256": "d1c40716fac7d4499b97c9a779df2db5576a82ca0b251ec14858df96f077495e"
+    },
+    {
+      "path": "assets/web/mobile.svg",
+      "sha256": "5d70f6b297b8a664c8d3ddf3e1671faff866866f501165c7d952bfd45af1e7c4"
+    },
+    {
+      "path": "assets/web/touch-icon-152.png",
+      "sha256": "3865a0bfb0a429372212bf85dee798f15d45d1d8b2ef58609af55a19dad7ecbd"
+    },
+    {
+      "path": "assets/web/touch-icon-180.png",
+      "sha256": "9de5127acf9f476acc00d0eb45769426fbdec616c1a95805caedc329679f4e21"
+    },
+    {
+      "path": "assets/web/touch-icon-192.png",
+      "sha256": "4fa6286e8eb6a31b150e0aed039a3d1b47928c0741637b5bc5205d1b1d26f713"
+    }
+  ]
+}
