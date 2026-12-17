@@ -15,7 +15,9 @@
     "e2e:solitaire-board": "xvfb-run -a -s \"-screen 0 1920x1080x24\" node e2e/solitaire-board.e2e.mjs",
     "e2e:solitaire-play": "xvfb-run -a -s \"-screen 0 1920x1080x24\" node e2e/solitaire-play.e2e.mjs",
     "e2e:solitaire-settings": "xvfb-run -a -s \"-screen 0 1920x1080x24\" node e2e/solitaire-settings.e2e.mjs",
+    "e2e:solitaire-stats": "xvfb-run -a -s \"-screen 0 1920x1080x24\" node e2e/solitaire-stats.e2e.mjs",
     "e2e:backup": "xvfb-run -a -s \"-screen 0 1920x1080x24\" node e2e/backup.e2e.mjs",
+    "e2e:native-account": "xvfb-run -a -s \"-screen 0 1920x1080x24\" node e2e/native-account.e2e.mjs",
     "e2e:pwa": "xvfb-run -a -s \"-screen 0 1920x1080x24\" node e2e/pwa.e2e.mjs"
   },
   "dependencies": {

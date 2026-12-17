@@ -1,6 +1,6 @@
 # Ludexa for Android (bundled offline runtime)
 
-A thin Kotlin shell: one activity hosting a WebView that serves the web app's production build from the APK on `https://appassets.androidplatform.net`. No server, no sign-in and no network on launch. Design and security review: [docs/decisions/android-bundled-runtime.md](../../docs/decisions/android-bundled-runtime.md).
+A thin Kotlin shell: one activity hosting a WebView that serves the web app's production build from the APK on `https://appassets.androidplatform.net`. No server, no sign-in and no network on launch. Optional backup (#14) signs in through the system browser and keeps its token natively ([docs/accounts.md](../../docs/accounts.md), "Android"). Design and security review: [docs/decisions/android-bundled-runtime.md](../../docs/decisions/android-bundled-runtime.md).
 
 ## Requirements
 
@@ -21,6 +21,8 @@ cd apps/android
 ./gradlew assembleDebugAndroidTest  # instrumented tests; on a device or emulator run them with
                                     # scripts/ci/android-offline-acceptance.sh (docs/testing/offline-acceptance.md)
 ```
+
+**Backup's API origin.** `./gradlew assembleRelease -Pludexa.apiOrigin=https://api.example.test` (or `LUDEXA_API_ORIGIN`) names the one origin sign-in and sync may reach; it must be `https://host[:port]` and nothing else, or the build fails. Without it (the default) the APK has no backup: Settings → Account says so and the app never makes a request.
 
 The build fails when `apps/web/dist` is missing, has no `build-info.json`, or is older than a web source: rebuild the web app first.
 
@@ -57,6 +59,8 @@ $ANDROID_HOME/build-tools/35.0.0/aapt2 dump permissions app/build/outputs/apk/de
 | Path | What |
 |---|---|
 | `app/src/main/kotlin/app/ludexa/android/` | `MainActivity` (lifecycle), `LudexaWebView` (settings, bridge, service workers), `LudexaWebViewClient`, `AppOrigin`, `NavigationPolicy`, `BridgePolicy`, `WebAssetResponder`/`WebAssetPathHandler` |
-| `app/src/test/` | JVM tests of the policies and the asset responder |
-| `app/src/androidTest/` | The offline acceptance tests OFF-01 to OFF-04 and OFF-07 (`OfflineAcceptanceTest`, `OfflineResumeTest`, `OfflineUpgradeTest`, helpers in `Acceptance.kt`; `-Pludexa.testBuildType=release` builds them against the signed release) and the runtime tests `OfflineLaunchTest`, `NavigationSecurityTest`, `LifecycleTest`; run on an emulator by `.github/workflows/android.yml` ([docs/testing/offline-acceptance.md](../../docs/testing/offline-acceptance.md)) |
+| `app/src/main/kotlin/app/ludexa/android/` (#14) | `NativeSession` (device flow, renewal, sync calls), `EncryptedSessionStore`, `ApiOrigin`, `HttpTransport`, `BridgeDispatcher`, `NativeBackup` |
+| `app/src/test/` | JVM tests of the policies, the asset responder, the sign-in session (`NativeSessionTest`), the API origin and the dispatcher |
+| `app/src/sharedTest/` | `FakeApi`, the fake device flow and sync API both test source sets use |
+| `app/src/androidTest/` | The offline acceptance tests OFF-01 to OFF-04 and OFF-07 (`OfflineAcceptanceTest`, `OfflineResumeTest`, `OfflineUpgradeTest`, helpers in `Acceptance.kt`; `-Pludexa.testBuildType=release` builds them against the signed release) and the runtime tests `OfflineLaunchTest`, `NavigationSecurityTest`, `LifecycleTest`, `NativeSignInTest` (#14); run on an emulator by `.github/workflows/android.yml` ([docs/testing/offline-acceptance.md](../../docs/testing/offline-acceptance.md)) |
 | `app/build.gradle.kts` | identity, release signing, the `copyWebBuild` gate |

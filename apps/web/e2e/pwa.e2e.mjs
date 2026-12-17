@@ -34,6 +34,16 @@
 //     loads its chunks), and B applies on the next launch, offline too, with
 //     the progress kept. The old build's cache stays until B's is complete.
 // Screenshots and results.json go to SHOTS_DIR (default e2e/results/pwa/).
+//
+// Against a deployment (#16): BASE_URL=https://<address> runs steps 1-3 (first
+// load, OFF-09, installability) against that origin as it is served (its nginx,
+// its CSP, its sw.js and precache manifest), from a clean browser profile, and
+// skips 4-7, which need to break or swap the server. "Offline" is then the
+// browser context offline (the deployment stays up), and "nothing reached the
+// network" counts every request not answered by the service worker. dist/ is
+// not needed:
+//
+//   BASE_URL=https://<address> npm run e2e:pwa --workspace=web
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
@@ -45,6 +55,12 @@ const WEB = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(WEB, 'dist');
 const PORT = Number(process.env.PORT ?? 5320);
 const SHOTS = resolve(process.env.SHOTS_DIR ?? join(WEB, 'e2e', 'results'), 'pwa');
+/** A deployment to test instead of the local dist/ (no trailing slash), or undefined. */
+const BASE_URL = process.env.BASE_URL ? process.env.BASE_URL.replace(/\/+$/, '') : undefined;
+if (BASE_URL !== undefined && !/^https?:\/\/[^/]+$/.test(BASE_URL)) {
+  console.error(`BASE_URL must be an origin such as https://games.example.test (got ${BASE_URL})`);
+  process.exit(2);
+}
 mkdirSync(SHOTS, { recursive: true });
 
 const require = createRequire(import.meta.url);
@@ -55,7 +71,7 @@ try {
   console.error('Playwright is not on the require path. Set NODE_PATH to the node_modules that holds it.');
   process.exit(2);
 }
-if (!existsSync(join(DIST, 'sw.js'))) {
+if (BASE_URL === undefined && !existsSync(join(DIST, 'sw.js'))) {
   console.error(`${DIST}/sw.js is missing: run npm run build --workspace=web first`);
   process.exit(2);
 }
@@ -69,7 +85,10 @@ const check = (ok, message) => {
 
 /** The precache manifest the build prepended to sw.js (build-config/precache.ts). */
 function manifestOf(dir) {
-  const sw = readFileSync(join(dir, 'sw.js'), 'utf8');
+  return manifestFrom(readFileSync(join(dir, 'sw.js'), 'utf8'), dir);
+}
+
+function manifestFrom(sw, dir) {
   const prefix = 'self.__LUDEXA_PRECACHE__=';
   if (!sw.startsWith(prefix)) throw new Error(`${dir}/sw.js has no precache manifest`);
   return JSON.parse(sw.slice(prefix.length, sw.indexOf('\n')).replace(/;$/, ''));
@@ -169,6 +188,19 @@ async function newContext(browser, options = {}) {
   context.on('request', (request) => {
     if (new URL(request.url()).pathname.startsWith('/api')) apiRequests.push(`${request.method()} ${request.url()}`);
   });
+  if (deployment) {
+    // No server log to read: every request the service worker did not answer went to the network.
+    const record = (request, viaNetwork) => {
+      if (viaNetwork) deployment.state.log.push({ path: new URL(request.url()).pathname, down: deployment.state.down });
+    };
+    context.on('requestfinished', (request) =>
+      request.response().then(
+        (response) => record(request, !response?.fromServiceWorker()),
+        () => undefined, // the page or worker closed first: nothing to read
+      ),
+    );
+    context.on('requestfailed', (request) => record(request, true));
+  }
   context.on('page', (page) => page.on('pageerror', (error) => errors.push(String(error))));
   await context.route('**/api/**', (route) => route.abort());
   return { context, apiRequests, errors };
@@ -226,13 +258,32 @@ async function goOffline(server, context, offline) {
   server.setDown(offline);
 }
 
+/** A deployment stands in for the local server: it is never taken down, and its log is filled by newContext. */
+function deploymentServer(base) {
+  const state = { root: null, down: false, fail: new Set(), delay: new Map(), log: [] };
+  return {
+    base,
+    state,
+    setDown(down) {
+      state.down = down;
+    },
+    stop: async () => undefined,
+  };
+}
+
+async function fetchManifest(base) {
+  const res = await fetch(`${base}/sw.js`, { cache: 'no-store' });
+  if (!res.ok) throw new Error(`${base}/sw.js answered ${res.status}`);
+  return manifestFrom(await res.text(), base);
+}
+
 /** 1 + 2 + 3: first load, honest timing, installability, then a cold launch offline playing every game. */
 async function firstLoadAndOffline(browser, server, manifest) {
   const { context, apiRequests, errors } = await newContext(browser);
   await context.addInitScript(TIMELINE_SCRIPT);
   // One file of the build answers slowly, so there is a window in which the precache is incomplete.
   const slow = manifest.urls.find((url) => url.endsWith('icon-512.png')) ?? manifest.urls[0];
-  server.state.delay.set(slow, 2500);
+  if (!deployment) server.state.delay.set(slow, 2500);
   const page = await context.newPage();
   const started = Date.now();
   await page.goto(`${server.base}/`);
@@ -244,10 +295,15 @@ async function firstLoadAndOffline(browser, server, manifest) {
   const atReady = await cacheComplete(page, manifest);
   const timeline = await page.evaluate(() => window.__statusTimeline);
   const sawNotReadyFirst = timeline.length > 0 && timeline[0].status !== 'offline-ready';
-  check(before !== 'offline-ready', `first load: not "Offline ready" while ${slow} is still downloading (status ${before})`);
-  check(sawNotReadyFirst, `first load: the status said "${timeline[0]?.status}" before "Offline ready"`);
+  if (deployment) {
+    // The deployment's files cannot be slowed down from here, so the window before "Offline ready" may be too short to see.
+    console.log(`info first load: status ${before} at the library, then ${timeline.map((t) => t.status).join(' -> ')}`);
+  } else {
+    check(before !== 'offline-ready', `first load: not "Offline ready" while ${slow} is still downloading (status ${before})`);
+    check(sawNotReadyFirst, `first load: the status said "${timeline[0]?.status}" before "Offline ready"`);
+  }
   check(atReady.complete, `first load: "Offline ready" only with every one of ${manifest.urls.length} URLs cached (missing ${atReady.missing})`);
-  console.log(`timing: library ${libraryMs} ms, "Offline ready" ${readyMs} ms after navigation (one file delayed 2500 ms)`);
+  console.log(`timing: library ${libraryMs} ms, "Offline ready" ${readyMs} ms after navigation${deployment ? ` (${server.base})` : ' (one file delayed 2500 ms)'}`);
   await shot(page, 'first-load-offline-ready');
 
   const cdp = await context.newCDPSession(page);
@@ -257,6 +313,8 @@ async function firstLoadAndOffline(browser, server, manifest) {
   await page.close();
   await goOffline(server, context, true);
   const logFrom = server.state.log.length;
+  // The counter's own sanity: the online first load did reach the network.
+  if (deployment) console.log(`info ${logFrom} request(s) went to the network before going offline`);
   const cold = await context.newPage();
   await cold.goto(`${server.base}/`);
   const games = await gamesOnLibrary(cold);
@@ -474,20 +532,23 @@ async function update(browser, server, manifestA, dirB) {
   await context.close();
 }
 
-const server = await startServer();
-const manifest = manifestOf(DIST);
-const dirB = makeBuildB();
+const deployment = BASE_URL === undefined ? undefined : deploymentServer(BASE_URL);
+const server = deployment ?? (await startServer());
+const manifest = deployment ? await fetchManifest(BASE_URL) : manifestOf(DIST);
+const dirB = deployment ? undefined : makeBuildB();
+if (deployment) console.log(`against ${BASE_URL}: build ${manifest.version}, ${manifest.urls.length} precached URLs; steps 4-7 need a local server and are skipped`);
 // Headful, always (AGENTS.md: never a headless browser). Under CI or a container, run it in xvfb-run.
 const browser = await chromium.launch({ headless: false });
 try {
-  for (const step of [
-    () => firstLoadAndOffline(browser, server, manifest),
-    () => installability(server),
-    () => eviction(browser, server, manifest),
-    () => storageDenied(browser, server, manifest),
-    () => failedPrecache(browser, server, manifest),
-    () => update(browser, server, manifest, dirB),
-  ]) {
+  const steps = [() => firstLoadAndOffline(browser, server, manifest), () => installability(server)];
+  if (!deployment)
+    steps.push(
+      () => eviction(browser, server, manifest),
+      () => storageDenied(browser, server, manifest),
+      () => failedPrecache(browser, server, manifest),
+      () => update(browser, server, manifest, dirB),
+    );
+  for (const step of steps) {
     try {
       await step();
     } catch (error) {
@@ -501,8 +562,8 @@ try {
 } finally {
   await browser.close();
   await server.stop();
-  rmSync(dirB, { recursive: true, force: true });
-  writeFileSync(join(SHOTS, 'results.json'), `${JSON.stringify({ ...results, failures }, null, 2)}\n`);
+  if (dirB) rmSync(dirB, { recursive: true, force: true });
+  writeFileSync(join(SHOTS, 'results.json'), `${JSON.stringify({ ...(deployment ? { baseUrl: BASE_URL, buildVersion: manifest.version } : {}), ...results, failures }, null, 2)}\n`);
 }
 console.log(failures.length === 0 ? `\npwa e2e: all checks passed (evidence in ${SHOTS})` : `\npwa e2e: ${failures.length} failure(s)`);
 process.exit(failures.length === 0 ? 0 : 1);

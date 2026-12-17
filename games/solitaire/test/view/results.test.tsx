@@ -270,7 +270,28 @@ describe('the results screen', () => {
     expect(document.activeElement).toBe(within(dialog).getByRole('heading', { name: 'You won' }));
     expect(dialog?.textContent).toContain('Deal 0 · Draw 1 · Standard');
     expect(dialog.querySelector('[data-result="score"]')?.textContent).toContain('400');
-    expect(rows(dialog)).toMatchObject({ Time: '2:05', Moves: '40', 'Hints used': '1', 'Undos used': '0', 'Personal best': '500', 'Win streak': '2 games' });
+    // #27: 40 moves beat the earlier wins' 100; 2:05 is slower than their 1:00.
+    expect(rows(dialog)).toMatchObject({ Time: '2:05', Moves: '40 · new best (was 100)', 'Hints used': '1', 'Undos used': '0', 'Personal best': '500', 'Win streak': '2 games' });
+  });
+
+  it('flags a faster win (#27)', async () => {
+    const slow = { ...pastRecord({}, 1), activeMs: 200_000 };
+    const { dialog } = await results([slow]);
+    expect(rows(dialog).Time).toBe('2:05 · new best (was 3:20)');
+  });
+
+  it('counts best and streak only since a statistics reset, and lists the achievements this game earned (#27)', async () => {
+    const past = [pastRecord({ moveScore: 500 }, 1), pastRecord({ moveScore: 300, won: false, outcome: 'lost' }, 2), pastRecord({ moveScore: 350, moves: 30 }, 3)];
+    const { dialog } = await results(past, { 'stats.resetAt': 2 });
+    expect(rows(dialog)).toMatchObject({ 'Personal best': 'New best (was 350)', 'Win streak': '2 games', Moves: '40' }); // the 500 before the reset is not counted
+    // Every achievement this game could earn was earned by an earlier result (before the reset too).
+    expect(within(dialog).queryByRole('region', { name: 'Achievements earned' })).toBeNull();
+  });
+
+  it('a first win lists its achievements', async () => {
+    const { dialog } = await results([]);
+    const earned = within(dialog).getByRole('region', { name: 'Achievements earned' });
+    expect(within(earned).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['First win', 'No going back', 'Quick hands']);
   });
 
   it('flags a new personal best', async () => {

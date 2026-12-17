@@ -282,6 +282,11 @@ async function interactions(browser, base, size) {
     const before = await facts(page);
     await tapAt(page, size, await page.getByRole('button', { name: 'Undo' }).first().boundingBox().then((b) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 })));
     await waitMoves(page, before.moves - 1).catch(() => undefined);
+    // The live region is written after the board re-renders, so the move counter can change
+    // a frame before the announcement does: wait for the announcement itself.
+    await page
+      .waitForFunction(() => /^Undo: /.test((document.querySelector('[data-announce]')?.textContent ?? '').replace(/\u200b/g, '')), null, { timeout: 2000 })
+      .catch(() => undefined);
     const after = await facts(page);
     check(after.moves === before.moves - 1 && /^Undo: /.test(after.announced), `${label}: Undo takes the last move back ("${after.announced}")`);
     await page.focus('[data-pile][tabindex="0"]');
@@ -628,6 +633,7 @@ const runningMotion = (page) =>
   });
 
 async function press(page, size, locator) {
+  await locator.scrollIntoViewIfNeeded(); // the results dialog scrolls inside the table at 360 x 640
   const box = await locator.boundingBox();
   if (size.touch) await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
   else await locator.click();
@@ -674,7 +680,11 @@ async function finishAndResults(browser, base, size) {
   check(layout.buttons.length === 3 && layout.buttons.every((h) => h >= 48), `${label}: three actions, each at least 48 px tall (${layout.buttons.join(', ')})`);
   check(layout.smallest >= 13, `${label}: no text under 13 px (${layout.smallest})`);
   check(layout.focused === 'solitaire-results-title', `${label}: focus is on the results heading`);
-  check(layout.rows.Time === '1:23' && Number(layout.rows.Moves) === at.moves && 'Personal best' in layout.rows && layout.rows['Win streak'] === '3 games', `${label}: time, moves, best and streak (${JSON.stringify(layout.rows)})`);
+  // #27: the harness's earlier wins took 3:20 and 120 moves, so this win's time and moves are flagged as new bests.
+  check(
+    layout.rows.Time === '1:23 · new best (was 3:20)' && layout.rows.Moves === `${at.moves} · new best (was 120)` && 'Personal best' in layout.rows && layout.rows['Win streak'] === '3 games',
+    `${label}: time, moves, best and streak (${JSON.stringify(layout.rows)})`,
+  );
   await page.screenshot({ path: join(SHOTS, `${size.name}-results.png`), fullPage: false });
   results.sizes[size.name] = { ...(results.sizes[size.name] ?? {}), results: layout };
   await press(page, size, dialog.getByRole('button', { name: 'Restart this deal' }));

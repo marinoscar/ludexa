@@ -5,6 +5,7 @@ import { Outlet, type RouteObject } from 'react-router-dom';
 import { AccountGate } from './account/AccountGate';
 import { AchievementsPage } from './pages/consumer/AchievementsPage';
 import { GameDetailsPage } from './pages/consumer/GameDetailsPage';
+import { GameStatsPage } from './pages/consumer/GameStatsPage';
 import { LibraryPage } from './pages/consumer/LibraryPage';
 import { PlayPage } from './pages/consumer/PlayPage';
 import { ProfilesPage } from './pages/consumer/ProfilesPage';
@@ -45,6 +46,7 @@ export const APP_ROUTES: RouteObject[] = [
           { index: true, element: <LibraryPage /> },
           { path: 'games/:gameId', element: <GameDetailsPage /> },
           { path: 'stats', element: <StatsPage /> },
+          { path: 'stats/:gameId', element: <GameStatsPage /> },
           { path: 'achievements', element: <AchievementsPage /> },
           { path: 'profiles', element: <ProfilesPage /> },
           { path: 'settings', element: <SettingsPage /> },

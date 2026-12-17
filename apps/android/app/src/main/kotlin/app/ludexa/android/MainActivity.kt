@@ -71,6 +71,7 @@ class MainActivity : ComponentActivity() {
                 onHistoryChanged = { backCallback.isEnabled = it.canGoBack() },
                 onRendererGone = { onRendererGone(it) },
             ),
+            openExternally = ::openInBrowser,
         )
         container.addView(webView, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         onBackPressedDispatcher.addCallback(this, backCallback)
