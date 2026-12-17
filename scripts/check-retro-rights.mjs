@@ -45,8 +45,18 @@ export const REQUIRED_NOTICES = [
   'Copyright (c) 2016 Photon Storm Ltd.',
   'Personal local asset pack',
 ];
-/** Headers the engine bundle in a build must keep. */
-export const BUNDLE_LICENSE_MARKERS = ['Photon Storm Ltd.', 'MIT License', 'PrinceJS'];
+/**
+ * Headers the two engine files in a build must keep. Both are emitted unchanged
+ * (Vite `?url` assets), so their first comment survives; the full MIT text of
+ * Phaser is in THIRD_PARTY.md, which REQUIRED_NOTICES checks.
+ */
+export const BUNDLE_LICENSE_MARKERS = [
+  { name: /(^|\/)retro-legacy[^/]*\.js$/, markers: ['PrinceJS', 'The Unlicense'] },
+  { name: /(^|\/)phaser[^/]*\.js$/, markers: ['Phaser v2.6.2', 'Photon Storm Ltd.'] },
+];
+
+/** True for a build file that is one of the engine files. */
+export const isEngineBundle = (path) => BUNDLE_LICENSE_MARKERS.some((b) => b.name.test(path.split(sep).join('/')));
 
 export const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
@@ -127,7 +137,8 @@ export function findProblems({ root, files, denylist, vendorManifest, thirdParty
 
   for (const bundle of bundles) {
     const text = readFileSync(bundle, 'utf8');
-    for (const marker of BUNDLE_LICENSE_MARKERS) if (!text.includes(marker)) problems.push(`${rel(bundle)}: engine bundle lost its license header ("${marker}")`);
+    const kind = BUNDLE_LICENSE_MARKERS.find((b) => b.name.test(bundle.split(sep).join('/')));
+    for (const marker of kind ? kind.markers : []) if (!text.includes(marker)) problems.push(`${rel(bundle)}: engine bundle lost its license header ("${marker}")`);
   }
   return problems;
 }
@@ -173,7 +184,7 @@ function main(argv) {
     return 1;
   }
   const scanned = args.scan.flatMap((dir) => [...walk(join(args.root, dir))]);
-  const bundles = scanned.filter((path) => /retro-legacy[^/]*\.js$/.test(path));
+  const bundles = scanned.filter(isEngineBundle);
   const files = [...trackedFiles(args.root), ...scanned];
   const thirdPartyPath = join(args.root, THIRD_PARTY);
   const problems = findProblems({
