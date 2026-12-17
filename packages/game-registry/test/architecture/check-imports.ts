@@ -89,9 +89,24 @@ function checkCommon(root: string, file: string, text: string, spec: string, out
   void text;
 }
 
+/**
+ * The one scoped exception (#81): Retro Adventure's local asset reader may call
+ * `fetch(` to read files the build shipped next to the app. It refuses any URL
+ * that is not a same-origin path before a request exists (its own unit tests
+ * prove the refusals). Every other network API stays forbidden there too.
+ */
+export const LOCAL_ASSET_READERS: ReadonlySet<string> = new Set(['games/retro-adventure/src/runtime/local-asset.ts']);
+const FETCH_ONLY = /^fetch\s*\($/;
+
 function checkNetwork(root: string, file: string, text: string, out: Violation[]): void {
-  const match = NETWORK_CALL.exec(codeOnly(text));
-  if (match) out.push({ file: relPath(root, file), specifier: match[0].trim(), rule: 'no network call' });
+  const f = relPath(root, file);
+  const code = codeOnly(text);
+  const pattern = new RegExp(NETWORK_CALL.source, 'g');
+  for (const match of code.matchAll(pattern)) {
+    if (LOCAL_ASSET_READERS.has(f) && FETCH_ONLY.test(match[0].trim())) continue;
+    out.push({ file: f, specifier: match[0].trim(), rule: 'no network call' });
+    return;
+  }
 }
 
 /** Check the SDK and every game under `root`. Returns every violation found. */

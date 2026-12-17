@@ -33,7 +33,7 @@ const AUDIO_FALLBACKS = ['.mp3', '.ogg', '.wav'];
 export function resolveAudio(pack: PreparedPack, urls: unknown): string | null {
   const list = Array.isArray(urls) ? urls : [urls];
   for (const url of list) {
-    if (typeof url !== 'string') continue;
+    if (typeof url !== 'string' || /^[a-z][a-z0-9+.-]*:|^\/\//i.test(url) || url.split('/').includes('..')) continue;
     if (pack.has(url)) return url;
     const base = url.replace(/\.[a-z0-9]+$/i, '');
     for (const ext of AUDIO_FALLBACKS) if (pack.has(base + ext)) return base + ext;
@@ -44,6 +44,10 @@ export function resolveAudio(pack: PreparedPack, urls: unknown): string | null {
 export function bridgeLoader(game: BridgeGame, pack: PreparedPack, onMissing: (path: string) => void): void {
   const { load, cache } = game;
   const url = (path: string) => `pack:${path}`;
+  const report = (value: typeof load, path: unknown) => {
+    onMissing(String(path));
+    return value;
+  };
   const need = <T>(path: string, value: T | undefined): value is T => {
     if (value === undefined) {
       onMissing(path);
@@ -51,24 +55,30 @@ export function bridgeLoader(game: BridgeGame, pack: PreparedPack, onMissing: (p
     }
     return true;
   };
+  // A key is only ever a pack path: anything else (a URL, a climb) is reported, never resolved.
+  const isKey = (path: unknown): path is string => typeof path === 'string' && !/^[a-z][a-z0-9+.-]*:|^\/\//i.test(path) && !path.split('/').includes('..');
 
   load.atlasJSONHash = (key: string, textureURL: string, atlasURL: string) => {
+    if (!isKey(textureURL) || !isKey(atlasURL)) return report(load, textureURL);
     const image = pack.image(textureURL);
     const data = pack.json(atlasURL);
     if (need(textureURL, image) && need(atlasURL, data)) cache.addTextureAtlas(key, url(textureURL), image, data, TEXTURE_ATLAS_JSON_HASH);
     return load;
   };
   load.json = (key: string, path: string) => {
+    if (!isKey(path)) return report(load, path);
     const data = pack.json(path);
     if (need(path, data)) cache.addJSON(key, url(path), data);
     return load;
   };
   load.image = (key: string, path: string) => {
+    if (!isKey(path)) return report(load, path);
     const image = pack.image(path);
     if (need(path, image)) cache.addImage(key, url(path), image);
     return load;
   };
   load.bitmapFont = (key: string, textureURL: string, atlasURL: string) => {
+    if (!isKey(textureURL) || !isKey(atlasURL)) return report(load, textureURL);
     const image = pack.image(textureURL);
     const doc = pack.xml(atlasURL);
     if (need(textureURL, image) && need(atlasURL, doc)) cache.addBitmapFont(key, url(textureURL), image, doc, 'xml', 0, 0);

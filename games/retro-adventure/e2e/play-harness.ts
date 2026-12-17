@@ -4,17 +4,16 @@
  */
 import { mountLegacySession, type LegacySession } from '../src/runtime/legacy-runtime';
 import { preparePack, type PackSource } from '../src/runtime/pack';
+import { bundledPackSource } from '../src/runtime/assets';
+import { readLocalAsset } from '../src/runtime/local-asset';
+import { parsePackManifest } from '../src/content/manifest';
 import type { EdgeAction, HeldAction, LegacyEvent } from '../src/runtime/host';
 
-/** Reads the practice pack the test server serves under /pack/ (tests only). */
+/** The practice pack the test server serves under /pack/, through the allowlisted resolver (#81). */
 async function servedPack(): Promise<PackSource> {
-  const manifest = (await (await fetch('/pack/pack.json')).json()) as { contentPackId: string; contentVersion: string; files: { path: string }[] };
-  return {
-    id: manifest.contentPackId,
-    version: manifest.contentVersion,
-    list: () => manifest.files.map((f) => f.path),
-    read: async (path) => new Uint8Array(await (await fetch(`/pack/${path}`)).arrayBuffer()),
-  };
+  const manifest = parsePackManifest(JSON.parse(new TextDecoder().decode(await readLocalAsset('/pack/pack.json'))));
+  const urls = Object.fromEntries(manifest.files.map((f) => [f.path, `/pack/${f.path}`]));
+  return bundledPackSource(manifest, urls);
 }
 
 const held = new Set<HeldAction>();

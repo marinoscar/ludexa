@@ -101,3 +101,25 @@ describe('loader bridge', () => {
     expect(resolveAudio(p, [42])).toBeNull();
   });
 });
+
+describe('loader bridge keys', () => {
+  it('reports a remote or climbing URL instead of looking it up', () => {
+    const { g, cache, load } = game();
+    const p = pack({ 'assets/levels/level1.json': 'json' });
+    const has = vi.spyOn(p, 'json');
+    const missing = vi.fn();
+    bridgeLoader(g, p, missing);
+    (load.json as LoadFn)('a', 'https://cdn.example.test/level1.json');
+    (load.json as LoadFn)('b', '../assets/levels/level1.json');
+    (load.image as LoadFn)('c', '//cdn.example.test/a.png');
+    (load.audio as LoadFn)('d', ['https://cdn.example.test/a.mp3']);
+    expect(missing.mock.calls.map((c) => c[0])).toEqual([
+      'https://cdn.example.test/level1.json',
+      '../assets/levels/level1.json',
+      '//cdn.example.test/a.png',
+      'https://cdn.example.test/a.mp3',
+    ]);
+    expect(has).not.toHaveBeenCalled();
+    expect(cache.addJSON).not.toHaveBeenCalled();
+  });
+});

@@ -44,6 +44,15 @@ stooping, climbing out through an exit and dying are there; ledge grabs,
 climbing and sword fights are not. Fidelity is checked only against an
 owner's own import, locally (#98).
 
+## Where assets come from
+
+Every asset the engine asks for is a **key**: exactly a path the active pack's `pack.json` lists, case and all (`src/runtime/assets.ts`).
+
+- A key that looks like a URL (`https:`, `//host`, `data:`), climbs a folder (`..`, `/`, `\\`) or is not listed is refused and reported as `assetMissing`. There is no network fallback.
+- Each file is checked against the manifest's size and SHA-256 before the engine sees a byte.
+- `src/runtime/local-asset.ts` is the one file in the game allowed to call `fetch`, and only for a same-origin path (`redirect: 'error'`). The registry's architecture test fails on a fetch anywhere else in a game.
+- `e2e/play.e2e.mjs` intercepts and aborts every request that is not the test origin, and fails if any is attempted.
+
 ## Changing the engine
 
 Add a new patch file (`NNNN-<what>.mjs`) rather than editing the upstream. Each
