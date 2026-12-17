@@ -57,12 +57,13 @@ Every response carries `X-Content-Type-Options: nosniff` and `Referrer-Policy: n
 | `WebView.setWebContentsDebuggingEnabled` | `BuildConfig.DEBUG` | inspectable in debug builds only, never in release |
 | `onReceivedSslError` | `cancel()` | the app-local origin has no certificate; any TLS error is a remote page |
 | `addJavascriptInterface` | never used | a reflective bridge turns XSS into native calls (VISION §3.1); `NavigationSecurityTest.thereIsNoJavascriptInterface` checks the page sees only `ludexaNative` |
+| Sign-in (#14) | the system browser, never the WebView | the device flow's approval page opens with `ACTION_VIEW` + `CATEGORY_BROWSABLE`, only when it is on the build's API origin; the game WebView never shows a provider's page |
 | WebView metrics | opted out (`android.webkit.WebView.MetricsOptOut`) | no tracking of any kind |
 | `usesCleartextTraffic` | false, plus `network_security_config.xml`: no cleartext anywhere, system CAs only | |
 
 **Navigation** (`NavigationPolicy`, pure Kotlin, `NavigationPolicyTest`): the app-local origin loads in the WebView. A remote `https`/`http` page in the main frame is never loaded in the game context: it is handed to the system browser with an `ACTION_VIEW` + `CATEGORY_BROWSABLE` intent (external links, a later OAuth sign-in). A remote sub-frame is refused without opening anything. Every other scheme (`file:`, `content:`, `javascript:`, `intent:`, `data:`, `mailto:`, `tel:`, `about:`), the app host on another scheme or port, look-alike hosts and URLs with user info are refused or treated as remote.
 
-**Message channel** (`BridgePolicy`, `BridgePolicyTest`): `ludexaNative`, installed with `WebViewCompat.addWebMessageListener` whose allowed origin rules are exactly `https://appassets.androidplatform.net`. The policy checks the origin again, drops sub-frame and foreign-origin messages without an answer, refuses non-text, oversize (16 KiB), malformed JSON, unknown fields, bad ids and unknown types with an `{"type":"error","code":...}` reply. The only message today is `{"type":"ping","id"?}` → `{"type":"pong","id"?}`; #14 adds typed storage operations the same way. On a WebView too old for the feature the channel is absent; play never depends on it.
+**Message channel** (`BridgePolicy`, `BridgePolicyTest`): `ludexaNative`, installed with `WebViewCompat.addWebMessageListener` whose allowed origin rules are exactly `https://appassets.androidplatform.net`. The policy checks the origin again, drops sub-frame and foreign-origin messages without an answer, refuses non-text, oversize (16 KiB), malformed JSON, unknown fields, bad ids and unknown types with an `{"type":"error","code":...}` reply. Besides `{"type":"ping","id"?}` → `{"type":"pong","id"?}`, #14 added the optional sign-in's typed operations (`session.state`, `session.signIn`, `session.cancelSignIn`, `session.signOut`, `sync.push`, `sync.pull`), each with exactly its fields and a required `id`; the message limit is 512 KiB (a push batch of 50 records). They run on a background thread (`BridgeDispatcher`, `NativeBackup`); there is no general native call, no file access and no operation that returns the token ([accounts.md](../accounts.md), "Android"). On a WebView too old for the feature the channel is absent; play never depends on it, and backup is then unavailable.
 
 **Content Security Policy** (response header on `index.html`):
 
@@ -72,13 +73,13 @@ font-src 'self'; media-src 'self' blob:; connect-src 'self'; worker-src 'self'; 
 frame-src 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'
 ```
 
-`style-src 'unsafe-inline'` is required by MUI's emotion, which injects `<style>` elements; scripts stay `'self'` only, with no inline or eval. Optional sync (VISION §7) will add its one approved API origin to `connect-src` and to the request policy.
+`style-src 'unsafe-inline'` is required by MUI's emotion, which injects `<style>` elements; scripts stay `'self'` only, with no inline or eval. Optional sync (VISION §7, #14) does **not** widen it: the page never reaches the API. Sign-in and sync calls are made natively (`HttpURLConnection`) to the one API origin the build names (`-Pludexa.apiOrigin`, `ApiOrigin`, https only), the token never entering the WebView.
 
 ## 5. Permissions and data
 
 The merged manifest requests **`android.permission.INTERNET` only**, kept for optional backup sync; the launch path makes no network call. androidx.core's app-private `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` is removed in the manifest (the app registers no receiver). No SMS, contacts, location, microphone, camera or notifications. The only components besides `MainActivity` come from androidx (the profile installer's receiver, guarded by the system `DUMP` permission).
 
-**Backup: on.** The player's progress lives only on the phone, so `allowBackup="true"` with `data_extraction_rules.xml` (Android 12+) and `backup_rules.xml` (older) back up the app data, including the WebView's IndexedDB and local storage under `app_webview/`, to cloud backup and device transfer, excluding the WebView's caches (`Cache`, `Code Cache`, `GPUCache`, service-worker `CacheStorage`), which the APK rebuilds. `hasFragileUserData="true"` lets the player keep data on uninstall. Ludexa stores no secret on the device today; when sync adds a token it goes in an excluded file (as EAB's shell excludes shared preferences).
+**Backup: on.** The player's progress lives only on the phone, so `allowBackup="true"` with `data_extraction_rules.xml` (Android 12+) and `backup_rules.xml` (older) back up the app data, including the WebView's IndexedDB and local storage under `app_webview/`, to cloud backup and device transfer, excluding the WebView's caches (`Cache`, `Code Cache`, `GPUCache`, service-worker `CacheStorage`), which the APK rebuilds. `hasFragileUserData="true"` lets the player keep data on uninstall. The one secret, the optional sign-in's token (#14), lives in `EncryptedSharedPreferences` (`shared_prefs/ludexa_session.xml`, a Keystore key) and is excluded from both rule files: the key never leaves the phone, and a restored phone asks to sign in again while keeping every save.
 
 ## 6. Lifecycle
 
@@ -98,7 +99,7 @@ Reused by reference: `@marinoscar/platform-infra/android/platform-core/identity.
 
 Not reused: `:platform-core` itself. Including it would merge `ACCESS_NETWORK_STATE`, `POST_NOTIFICATIONS`, a Custom Tabs `<queries>` entry and androidbrowserhelper, OkHttp and coroutines into an app that uses none of them. Signing and APK publishing reuse EAB's environment variables and runbook in #12.
 
-Candidates for an upstream EAB "bundled runtime" variant of platform-core (a separate EAB PR once a second product needs it, VISION §2.2): `AppOrigin`, `WebAssetResponder` and `WebAssetPathHandler` (the SPA fallback, MIME table and `/api` 503), the `copyWebBuild` gate with the web build stamp, `NavigationPolicy`, the `BridgePolicy` envelope (origin rule, size limit, typed messages), the WebView security configuration and its tests. Each would ship with its own tests and keep the TWA variant unchanged.
+Candidates for an upstream EAB "bundled runtime" variant of platform-core (a separate EAB PR once a second product needs it, VISION §2.2): `AppOrigin`, `WebAssetResponder` and `WebAssetPathHandler` (the SPA fallback, MIME table and `/api` 503), the `copyWebBuild` gate with the web build stamp, `NavigationPolicy`, the `BridgePolicy` envelope (origin rule, size limit, typed messages), the WebView security configuration and its tests; and from #14, the native device sign-in (`NativeSession`, `EncryptedSessionStore`, `ApiOrigin`) with a renewal seam in the identity slice's device flow (today `apps/api/src/device-session/`). Each would ship with its own tests and keep the TWA variant unchanged.
 
 ## 8. What is verified where
 
@@ -109,5 +110,7 @@ Candidates for an upstream EAB "bundled runtime" variant of platform-core (a sep
 | Merged manifest: `cr.marin.ludexa`, `INTERNET` only | `aapt2 dump permissions` on both APKs | checked locally |
 | Missing or stale web build fails the build | `copyWebBuild` | checked locally (all three failure messages) |
 | The bundle runs under the CSP, SPA fallback renders, no off-origin request | headful Chromium against a server mimicking the responder | checked locally |
+| `NativeSessionTest`, `ApiOriginTest`, `BridgeDispatcherTest`, the new `BridgePolicyTest` cases (#14) | `./gradlew testDebugUnitTest` | pass locally |
+| `NativeSignInTest` (instrumented, #14): system browser, token only in the encrypted store, SEC-01, play after expiry, OFF-05, sign-out | emulator in CI | run on every change |
 | `OfflineLaunchTest`, `NavigationSecurityTest`, `LifecycleTest` (instrumented) | emulator with KVM in CI (#11, `.github/workflows/android.yml`) | run on every change; see [docs/testing/offline-acceptance.md](../testing/offline-acceptance.md) |
 | A test game plays, saves and resumes after force-stop and reboot | emulator, CI (#11): OFF-01 to OFF-04 | run on every change ([offline acceptance](../testing/offline-acceptance.md)) |

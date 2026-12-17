@@ -2,6 +2,8 @@ import { Box, CircularProgress } from '@mui/material';
 import { lazy, Suspense, type ReactElement } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 
+import { isNativeApp } from '../native/bridge';
+
 /**
  * The paths the account module owns: sign-in, the account page and its
  * settings, administration, device activation and the OAuth pages (and the
@@ -21,6 +23,12 @@ export function isAccountPath(pathname: string): boolean {
  */
 const AccountApp = lazy(() => import('./AccountApp'));
 
+/**
+ * In the Android app: only Settings → Account, with the native device sign-in
+ * (#14). It never loads the EAB module or its API client.
+ */
+const NativeAccountApp = lazy(() => import('./NativeAccountApp'));
+
 const spinner = (
   <Box sx={{ display: 'grid', placeItems: 'center', minHeight: '60vh' }}>
     <CircularProgress aria-label="Loading" />
@@ -33,7 +41,7 @@ export function AccountGate(): ReactElement {
   if (!isAccountPath(pathname)) return <Navigate to="/" replace />;
   return (
     <Suspense fallback={spinner}>
-      <AccountApp />
+      {isNativeApp() ? <NativeAccountApp /> : <AccountApp />}
     </Suspense>
   );
 }

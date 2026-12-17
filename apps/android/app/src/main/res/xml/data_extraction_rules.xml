@@ -1,18 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Android 12+: cloud backup and device transfer carry the player's local data (the WebView's
      IndexedDB and local storage on the app-local origin, under app_webview/), so saves survive
-     a new phone. The WebView's caches are left out: they are rebuilt from the APK. -->
+     a new phone. The WebView's caches are left out: they are rebuilt from the APK. The encrypted
+     sign-in (shared_prefs/ludexa_session.xml, #14) is left out too: its Keystore key never leaves
+     the phone, and a sign-in belongs to one device. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="root" path="app_webview/Default/Cache/" />
         <exclude domain="root" path="app_webview/Default/Code Cache/" />
         <exclude domain="root" path="app_webview/Default/GPUCache/" />
-        <exclude domain="root" path="app_webview/Default/Service Worker/CacheStorage/" />
+            <exclude domain="root" path="app_webview/Default/Service Worker/CacheStorage/" />
+        <exclude domain="sharedpref" path="ludexa_session.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="root" path="app_webview/Default/Cache/" />
         <exclude domain="root" path="app_webview/Default/Code Cache/" />
         <exclude domain="root" path="app_webview/Default/GPUCache/" />
-        <exclude domain="root" path="app_webview/Default/Service Worker/CacheStorage/" />
+            <exclude domain="root" path="app_webview/Default/Service Worker/CacheStorage/" />
+        <exclude domain="sharedpref" path="ludexa_session.xml" />
     </device-transfer>
 </data-extraction-rules>
