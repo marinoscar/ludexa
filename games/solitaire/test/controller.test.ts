@@ -3,7 +3,7 @@ import { FakeClock, InMemorySaveStore, sequentialIds } from '@ludexa/game-sdk/te
 import { describe, expect, it } from 'vitest';
 import {
   type SolitaireAction,
-  type SolitaireState,
+  type SolitaireGame,
   isWon,
   optionsForMode,
   serialize,
@@ -37,7 +37,7 @@ describe('Solitaire through the SDK session controller', () => {
     const first = controller(store, clock, ids);
     const started = await first.start({ seed: fixture.seed });
     expect(started).toEqual({ sessionId: 'session-1', resumed: false, discardedInvalidSave: false });
-    expect(first.getState()?.seed).toBe(fixture.seed); // the deal's seed is the session's seed
+    expect(first.getState()?.board.seed).toBe(fixture.seed); // the deal's seed is the session's seed
 
     const half = Math.floor(actions.length / 2);
     for (const action of actions.slice(0, half)) {
@@ -50,7 +50,7 @@ describe('Solitaire through the SDK session controller', () => {
     expect(await first.dispatch({ type: 'move', from: 'stock', to: 'T0' })).toEqual({ ok: false, error: 'bad-source' });
     expect(first.getState()).toBe(before);
     await first.flush();
-    const midState = first.getState() as SolitaireState;
+    const midState = first.getState() as SolitaireGame;
     const midActive = first.activeMs();
 
     // A new controller (an app restart) resumes the exact state, seed and active time.
@@ -58,7 +58,7 @@ describe('Solitaire through the SDK session controller', () => {
     const resumed = await second.start();
     expect(resumed).toEqual({ sessionId: 'session-1', resumed: true, discardedInvalidSave: false });
     expect(second.getState()).toEqual(midState);
-    expect(serialize(second.getState() as SolitaireState)).toEqual(serialize(midState));
+    expect(serialize(second.getState() as SolitaireGame)).toEqual(serialize(midState));
     expect(second.getSnapshot().seed).toBe(fixture.seed);
     expect(second.activeMs()).toBe(midActive);
 
@@ -66,7 +66,7 @@ describe('Solitaire through the SDK session controller', () => {
       const r = await second.dispatch(action);
       expect(r.ok).toBe(true);
     }
-    expect(isWon(second.getState() as SolitaireState)).toBe(true);
+    expect(isWon((second.getState() as SolitaireGame).board)).toBe(true);
     expect(second.getSnapshot().status).toBe('finished');
 
     // Recorded exactly once.
@@ -94,7 +94,7 @@ describe('Solitaire through the SDK session controller', () => {
     await first.flush();
     const saved = store.saves.get('session-1')!;
     const broken = JSON.parse(JSON.stringify(saved.state));
-    broken.tableau[6].pop(); // a lost card
+    broken.board.tableau[6].pop(); // a lost card
     store.saves.set('session-1', { ...saved, state: broken });
     expect(() => solitaireEngine.deserialize(broken, 1)).toThrow(InvalidStateError);
 
@@ -115,7 +115,7 @@ describe('Solitaire through the SDK session controller', () => {
     expect(r).toEqual({ sessionId: 'session-2', resumed: false, discardedInvalidSave: true });
     expect(events).toContain('save-discarded');
     expect(store.saves.get('session-1')?.status).toBe('abandoned');
-    expect(second.getState()?.seed).toBe(4);
+    expect(second.getState()?.board.seed).toBe(4);
   });
 
   it('reports each move record as an SDK game event', async () => {

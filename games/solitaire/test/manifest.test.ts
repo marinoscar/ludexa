@@ -9,7 +9,7 @@ describe('solitaireManifest', () => {
       name: 'Solitaire',
       offline: true,
       category: 'cards',
-      saveSchemaVersion: 1,
+      saveSchemaVersion: 2,
       minPlayers: 1,
     });
     expect(SOLITAIRE_SAVE_SCHEMA_VERSION).toBe(solitaireManifest.saveSchemaVersion);

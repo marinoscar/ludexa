@@ -1,5 +1,5 @@
 import type { GameManifest, GameTheme } from '@ludexa/game-sdk';
-import { SAVE_SCHEMA_VERSION } from './engine/save';
+import { SAVE_SCHEMA_VERSION } from './engine/game';
 import type { SolitaireOptions } from './engine/types';
 
 /**
@@ -43,7 +43,7 @@ export function optionsForMode(
 export const solitaireManifest: GameManifest = {
   id: 'solitaire',
   name: 'Solitaire',
-  version: '0.1.0',
+  version: '0.2.0',
   saveSchemaVersion: SAVE_SCHEMA_VERSION,
   category: 'cards',
   modes: SOLITAIRE_MODES,
