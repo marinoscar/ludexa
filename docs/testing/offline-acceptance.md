@@ -92,11 +92,11 @@ OUT=android-evidence bash scripts/ci/android-offline-acceptance.sh
 node scripts/ci/check-off-gates.mjs android-evidence/junit
 ```
 
-The red path is shown on CI with `LUDEXA_CI_BREAK_ASSET: '1'` in the workflow's `env`: the `build` job deletes a lazily loaded chunk from `apps/web/dist` before Gradle packages it, and OFF-08 fails on the dangling reference.
+The red path is shown on CI with `LUDEXA_CI_BREAK_ASSET: '1'` in the workflow's `env`: the `build` job deletes a game's view chunk (Tally's `view-*.js`, loaded lazily) from `apps/web/dist` before Gradle packages it, and OFF-08 fails on the dangling reference.
 
 ## Verification
 
 | Run | Result |
 |---|---|
-| Green | _filled in by the PR (#11)_ |
-| Red (a removed asset) | _filled in by the PR (#11)_ |
+| Green | [run 49952307482](https://github.com/marinoscar/ludexa/actions/runs/49952307482) (push) and [run 49952315120](https://github.com/marinoscar/ludexa/actions/runs/49952315120) (pull request), commit 9a27dbf: OFF-08 ok (164 web files, 1202 references), 17 instrumented tests passed in 6 runs, the six OFF gates passed, the device rebooted (boot id changed) and stayed offline throughout |
+| Red (a removed asset) | [run 49954982974](https://github.com/marinoscar/ludexa/actions/runs/49954982974): `build` failed at OFF-08, `assets/web/assets/index-BOhf1b_E.js references /assets/view-l8EZCUCG.js, which is not in the APK`; the emulator job did not run |
