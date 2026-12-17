@@ -1,0 +1,11 @@
+{
+  "productName": "Ludexa",
+  "tagline": "Offline-first games for everyone",
+  "repoSlug": "marinoscar/ludexa",
+  "themeColor": "#0e7c66",
+  "backgroundColor": "#f3f7f5",
+  "cliName": "ludexa",
+  "android": {
+    "applicationId": "cr.marin.ludexa"
+  }
+}

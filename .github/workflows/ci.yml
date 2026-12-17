@@ -1,0 +1,189 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'epic/**']
+  pull_request:
+    branches: [main, 'epic/**']
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    name: Typecheck, test, build, platform checks
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ludexa_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      # The API builds its connection from POSTGRES_*; it runs as the ordinary
+      # role created below, because row-level security is inert for a superuser.
+      POSTGRES_HOST: 127.0.0.1
+      POSTGRES_PORT: '5432'
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: ludexa_test
+      POSTGRES_SSL: 'false'
+      JWT_SECRET: ci-jwt-secret-not-a-real-secret-0000000000
+      COOKIE_SECRET: ci-cookie-secret-not-a-real-secret
+      GOOGLE_CLIENT_ID: ci-google-client-id
+      GOOGLE_CLIENT_SECRET: ci-google-client-secret
+      GOOGLE_CALLBACK_URL: http://127.0.0.1:3000/api/auth/google/callback
+      INITIAL_ADMIN_EMAIL: admin@example.test
+      OTEL_ENABLED: 'false'
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Create the ordinary application role
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 <<SQL
+          CREATE ROLE app LOGIN PASSWORD 'postgres' NOSUPERUSER NOBYPASSRLS CREATEDB CREATEROLE;
+          ALTER DATABASE "$POSTGRES_DB" OWNER TO app;
+          ALTER SCHEMA public OWNER TO app;
+          SQL
+
+      - run: npm ci
+
+      # CLAUDE.md imports AGENTS.md and copies none of it.
+      - run: npm run check:agents
+
+      # The platform's lock and drift checks: installed migrations, the
+      # composed schema and the infra fragments equal what the packages ship.
+      - run: npm run platform:check
+
+      - run: npm run prisma:generate --workspace=api
+      - run: npm run prisma:validate --workspace=api
+      - run: npm run typecheck
+      - run: npm run lint
+      # Unit tests, runPlatformConformance(), web and CLI suites.
+      - run: npm test
+      - run: npm run build
+      # The production web build loads nothing from the network (fonts, scripts, styles).
+      - run: npm run check:offline-assets --workspace=web
+
+      # The game-first shell in real, headful Chromium under a virtual display:
+      # the library, play, resume and every layout width, with every /api request
+      # refused and counted (must be zero). Playwright lives outside the
+      # workspace so the app's lockfile never pins a browser.
+      - name: Install Playwright and Chromium (headful)
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pw" --no-save --no-package-lock playwright@1.63.0
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps --no-shell chromium
+      - name: Shell e2e (headful, xvfb)
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+          SHOTS_DIR: ${{ runner.temp }}/shots
+        run: npm run e2e:shell --workspace=web
+      # The PWA's offline precache (#9): "Offline ready" only once every file is
+      # cached, a cold reload offline plays every game (OFF-09), eviction and
+      # denied storage (OFF-10), a failed precache and its recovery, an update
+      # across two builds while a game is open, and Chrome's installability check.
+      - name: PWA e2e (headful, xvfb)
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+          SHOTS_DIR: ${{ runner.temp }}/shots
+        run: npm run e2e:pwa --workspace=web
+      # Backup with a revoked session (#13): a fake API by request routing, no
+      # server and no OAuth provider; play never stops, nothing prompts.
+      - name: Backup e2e (headful, xvfb)
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+          SHOTS_DIR: ${{ runner.temp }}/shots/backup
+        run: npm run e2e:backup --workspace=web
+      - name: Native account e2e (headful, xvfb)
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+          SHOTS_DIR: ${{ runner.temp }}/shots/native-account
+        run: npm run e2e:native-account --workspace=web
+      - name: Upload shell e2e evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shell-e2e
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore
+      - name: Solitaire board e2e (headful, xvfb)
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+          SHOTS_DIR: ${{ runner.temp }}/shots-solitaire
+        run: npm run e2e:solitaire-board --workspace=web
+      - name: Upload Solitaire board e2e evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: solitaire-board-e2e
+          path: ${{ runner.temp }}/shots-solitaire
+          if-no-files-found: ignore
+      # Solitaire play (#23): tap-to-move, drag, double-tap, undo, hint, rapid taps,
+      # reduced motion and announcements on a phone and a desktop size, and a whole
+      # game won three times: by taps only, by drag only and by the keyboard only.
+      - name: Solitaire play e2e (headful, xvfb)
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+          SHOTS_DIR: ${{ runner.temp }}/shots-solitaire-play
+        run: npm run e2e:solitaire-play --workspace=web
+      - name: Upload Solitaire play e2e evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: solitaire-play-e2e
+          path: ${{ runner.temp }}/shots-solitaire-play
+          if-no-files-found: ignore
+      # Solitaire settings (#26) in the whole app on a 360 px touch phone: the sheet fits
+      # and works by keyboard only, the next game follows the saved draw mode and scoring,
+      # a relaunch keeps them, a mid-game draw change waits for the player, and each
+      # profile keeps its own settings; no request leaves the dev server.
+      - name: Solitaire settings e2e (headful, xvfb)
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+          SHOTS_DIR: ${{ runner.temp }}/shots-solitaire-settings
+        run: npm run e2e:solitaire-settings --workspace=web
+      - name: Upload Solitaire settings e2e evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: solitaire-settings-e2e
+          path: ${{ runner.temp }}/shots-solitaire-settings
+          if-no-files-found: ignore
+
+      # Solitaire statistics (#27), headful under xvfb on the dev server: the library
+      # card's best and streak, the bests and the achievement flagged on the results
+      # screen, the statistics page at 360 px by the keyboard (mode and profile filters),
+      # a reset that asks first and deletes nothing; no request leaves the dev server.
+      - name: Solitaire statistics e2e (headful, xvfb)
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+          SHOTS_DIR: ${{ runner.temp }}/shots-solitaire-stats
+        run: npm run e2e:solitaire-stats --workspace=web
+      - name: Upload Solitaire statistics e2e evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: solitaire-stats-e2e
+          path: ${{ runner.temp }}/shots-solitaire-stats
+          if-no-files-found: ignore
+
+      # The db tier: the whole app against the migrated, seeded database.
+      - run: npm run prisma:migrate --workspace=api
+      - run: npm run prisma:seed --workspace=api
+      - run: npm run test:db --workspace=api

@@ -1,0 +1,28 @@
+{
+  "name": "@ludexa/game-registry",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Build-time registry of every game module bundled into the web app and the APK (VISION \u00a75.3).",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./define": "./src/define.ts"
+  },
+  "scripts": {
+    "test:unit": "vitest run",
+    "check:types": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@ludexa/game-sdk": "*",
+    "@ludexa/game-solitaire": "*",
+    "@ludexa/game-test-game": "*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.12"
+  }
+}

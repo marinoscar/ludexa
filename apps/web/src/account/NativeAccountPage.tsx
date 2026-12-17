@@ -1,0 +1,281 @@
+import ArrowBackRounded from '@mui/icons-material/ArrowBackRounded';
+import { Alert, Box, Button, CircularProgress, Stack, Typography } from '@mui/material';
+import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
+import { Link as RouterLink } from 'react-router-dom';
+
+import { BrandLogo } from '../brand/BrandLogo';
+import type { NativeBridge } from '../native/bridge';
+import {
+  nativeCancelSignIn,
+  nativeSessionState,
+  nativeSignIn,
+  nativeSignOut,
+  type NativeAccount,
+  type NativeSessionState,
+} from '../native/session';
+import { readDeviceAccount, useBackupView, writeDeviceAccount, type DeviceAccount } from '../services/backup';
+import { useProfiles } from '../services/profiles';
+import { endDeviceBackup, startSyncRuntime } from '../sync/runtime';
+import { BackupStatus, Card, ProfileLinks } from './BackupCards';
+
+/** How often the page asks the native side whether the browser approval arrived (no network: the native side polls the API). */
+export const PENDING_POLL_MS = 2000;
+
+const deviceAccountOf = (account: NativeAccount): DeviceAccount => ({ accountId: account.accountId, displayName: account.displayName });
+
+function Unavailable(): ReactElement {
+  return (
+    <Card id="account-sign-in" title="Backup">
+      <Typography>Backup isn&apos;t available in this version of the app.</Typography>
+      <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+        Every game, profile and save works on this device as usual.
+      </Typography>
+    </Card>
+  );
+}
+
+function SignInOffer({ again, account, busy, failed, onSignIn, onStop }: {
+  again: boolean;
+  account: DeviceAccount | null;
+  busy: boolean;
+  failed: boolean;
+  onSignIn(): void;
+  onStop(): void;
+}): ReactElement {
+  return (
+    <Card id="account-sign-in" title={again ? 'Backup is paused' : 'Back up your progress'}>
+      <Stack spacing={2} sx={{ alignItems: 'flex-start' }}>
+        {again ? (
+          <Typography>Sign in again to resume backup{account?.displayName ? ` for ${account.displayName}` : ''}.</Typography>
+        ) : (
+          <Typography>Sign in to back up your progress (optional).</Typography>
+        )}
+        <Typography variant="body2" color="text.secondary">
+          {again
+            ? 'Your games, saves and progress on this device are not affected. Changes wait on this device and are backed up after you sign in.'
+            : 'Every game plays without an account. Signing in opens your browser; the game never shows a sign-in page. You stay signed in on this phone as long as you open Ludexa online at least once every 6 months.'}
+        </Typography>
+        {failed && (
+          <Alert severity="info" sx={{ width: '100%' }}>
+            The server could not be reached. Try again when you are online; games play as usual.
+          </Alert>
+        )}
+        <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1 }}>
+          <Button variant="contained" disableElevation disabled={busy} sx={{ minHeight: 48 }} onClick={onSignIn}>
+            {again ? 'Sign in again' : 'Sign in'}
+          </Button>
+          {again && (
+            <Button variant="text" sx={{ minHeight: 48 }} onClick={onStop}>
+              Stop backup on this device
+            </Button>
+          )}
+        </Stack>
+      </Stack>
+    </Card>
+  );
+}
+
+function Pending({ userCode, onReopen, onCancel }: { userCode: string; onReopen(): void; onCancel(): void }): ReactElement {
+  return (
+    <Card id="account-sign-in" title="Finish signing in in your browser">
+      <Stack spacing={2} sx={{ alignItems: 'flex-start' }}>
+        <Typography>Approve this phone in the browser that opened. Check that it shows this code:</Typography>
+        <Typography variant="h5" component="p" sx={{ fontFamily: 'monospace', letterSpacing: 2 }} aria-label="Sign-in code">
+          {userCode}
+        </Typography>
+        <Typography variant="body2" color="text.secondary" role="status">
+          Waiting for approval… You can keep playing; this page updates by itself.
+        </Typography>
+        <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1 }}>
+          <Button variant="outlined" sx={{ minHeight: 48 }} onClick={onReopen}>
+            Open the browser again
+          </Button>
+          <Button variant="text" sx={{ minHeight: 48 }} onClick={onCancel}>
+            Cancel
+          </Button>
+        </Stack>
+      </Stack>
+    </Card>
+  );
+}
+
+function SwitchAccount({ account, previous, onUse, onSignOut }: { account: NativeAccount; previous: DeviceAccount; onUse(): void; onSignOut(): void }): ReactElement {
+  return (
+    <Card id="account-switch" title="Switch account?">
+      <Stack spacing={2} sx={{ alignItems: 'flex-start' }}>
+        <Typography>
+          This device backs up with {previous.displayName ?? 'another account'}. You signed in as {account.displayName ?? 'another account'}.
+        </Typography>
+        <Typography variant="body2" color="text.secondary">
+          Profiles backed up with the other account stay with it: this account never receives their data. You choose which profiles to back up with this account.
+        </Typography>
+        <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1 }}>
+          <Button variant="contained" disableElevation sx={{ minHeight: 48 }} onClick={onUse}>
+            Use this account
+          </Button>
+          <Button variant="text" sx={{ minHeight: 48 }} onClick={onSignOut}>
+            Sign out
+          </Button>
+        </Stack>
+      </Stack>
+    </Card>
+  );
+}
+
+/**
+ * Settings → Account in the Android app (#14, docs/accounts.md, "Android"). The
+ * same choices as on the web, with the sign-in done natively: Sign in opens the
+ * system browser on the platform's device approval page (never the game
+ * WebView), the token stays in the native encrypted store, and this page only
+ * learns the state and the account's id and name. An expired or revoked session
+ * shows "Sign in again" here and nowhere else.
+ */
+export function NativeAccountPage({ bridge }: { bridge: NativeBridge }): ReactElement {
+  const { store } = useProfiles();
+  const { account: viewAccount, status } = useBackupView();
+  const [session, setSession] = useState<NativeSessionState | null>(null);
+  const [deviceAccount, setDeviceAccount] = useState<DeviceAccount | null | undefined>(undefined);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const live = useRef(true);
+
+  const refresh = useCallback(async () => {
+    try {
+      const next = await nativeSessionState(bridge);
+      if (live.current) setSession(next);
+    } catch {
+      if (live.current) setSession({ state: 'unavailable' });
+    }
+  }, [bridge]);
+
+  useEffect(() => {
+    live.current = true;
+    void refresh();
+    void readDeviceAccount(store).then((stored) => {
+      if (live.current) setDeviceAccount(stored);
+    });
+    return () => {
+      live.current = false;
+    };
+  }, [refresh, store]);
+  useEffect(() => {
+    if (viewAccount !== undefined) setDeviceAccount(viewAccount);
+  }, [viewAccount]);
+
+  // While the browser approval is pending, ask again now and then, and when the app comes back to the front.
+  const pending = session?.state === 'pending';
+  useEffect(() => {
+    if (!pending) return;
+    const timer = setInterval(() => void refresh(), PENDING_POLL_MS);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void refresh();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [pending, refresh]);
+
+  const adopt = useCallback(
+    async (next: DeviceAccount) => {
+      await writeDeviceAccount(store, next).catch(() => undefined);
+      setDeviceAccount(next);
+      const runtime = await startSyncRuntime({ store, account: next });
+      void runtime.syncNow({ ignoreBackoff: true });
+    },
+    [store],
+  );
+
+  // Signed in: a first sign-in adopts the account, signing in again resumes backup; another account waits for the player.
+  const signedInId = session?.state === 'signed-in' ? session.account.accountId : null;
+  const deviceKey = deviceAccount === undefined ? 'unread' : (deviceAccount?.accountId ?? 'none');
+  useEffect(() => {
+    if (session?.state !== 'signed-in' || deviceAccount === undefined) return;
+    if (deviceAccount === null) void adopt(deviceAccountOf(session.account));
+    else if (deviceAccount.accountId === session.account.accountId) {
+      void startSyncRuntime({ store, account: deviceAccount }).then((runtime) => runtime.syncNow({ ignoreBackoff: true }));
+    }
+    // Keyed on who is signed in, not on every state object.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [signedInId, deviceKey, store]);
+
+  const act = async (operation: () => Promise<NativeSessionState>) => {
+    setBusy(true);
+    setFailed(false);
+    try {
+      const next = await operation();
+      if (live.current) setSession(next);
+    } catch {
+      if (live.current) setFailed(true);
+    } finally {
+      if (live.current) setBusy(false);
+    }
+  };
+  const signIn = () => void act(() => nativeSignIn(bridge));
+  /** Sign out (unpair): the token is revoked and forgotten; every profile, game and result stays. */
+  const signOut = () =>
+    void act(async () => {
+      const next = await nativeSignOut(bridge);
+      await endDeviceBackup(store);
+      return next;
+    });
+
+  let body: ReactElement;
+  if (session === null || deviceAccount === undefined) body = <CircularProgress aria-label="Checking your sign-in" />;
+  else if (session.state === 'unavailable') body = <Unavailable />;
+  else if (session.state === 'pending')
+    body = <Pending userCode={session.userCode} onReopen={signIn} onCancel={() => void act(() => nativeCancelSignIn(bridge))} />;
+  else if (session.state === 'signed-out')
+    body = <SignInOffer again={deviceAccount !== null} account={deviceAccount} busy={busy} failed={failed} onSignIn={signIn} onStop={() => void endDeviceBackup(store)} />;
+  else if (session.state === 'expired')
+    body = (
+      <SignInOffer
+        again
+        account={deviceAccount ?? deviceAccountOf(session.account)}
+        busy={busy}
+        failed={failed}
+        onSignIn={signIn}
+        onStop={signOut}
+      />
+    );
+  else if (deviceAccount && deviceAccount.accountId !== session.account.accountId)
+    body = <SwitchAccount account={session.account} previous={deviceAccount} onUse={() => void adopt(deviceAccountOf(session.account))} onSignOut={signOut} />;
+  else
+    body = (
+      <>
+        <Card id="account-signed-in" title="Signed in">
+          <Stack spacing={2} sx={{ alignItems: 'flex-start' }}>
+            <Typography>Signed in as {session.account.displayName ?? 'your account'}.</Typography>
+            <Typography variant="body2" color="text.secondary">
+              Signing out stops backup on this phone. Everything on this device stays.
+            </Typography>
+            <Button variant="text" sx={{ minHeight: 48 }} disabled={busy} onClick={signOut}>
+              Sign out
+            </Button>
+          </Stack>
+        </Card>
+        <BackupStatus status={status} />
+        <ProfileLinks account={deviceAccount ?? deviceAccountOf(session.account)} />
+      </>
+    );
+
+  return (
+    <Box component="main" id="main" sx={{ minHeight: '100dvh', display: 'flex', justifyContent: 'center', p: { xs: 2, sm: 4 }, bgcolor: 'background.default' }}>
+      <Stack spacing={3} sx={{ width: '100%', maxWidth: 560 }}>
+        <Box>
+          <Button component={RouterLink} to="/settings" startIcon={<ArrowBackRounded aria-hidden />} sx={{ minHeight: 48 }}>
+            Settings
+          </Button>
+        </Box>
+        <BrandLogo variant="lockup" size={40} />
+        <Typography variant="h4" component="h1">
+          Account
+        </Typography>
+        {body}
+      </Stack>
+    </Box>
+  );
+}
+
+export default NativeAccountPage;

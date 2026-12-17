@@ -60,7 +60,7 @@ The Android app will load locally packaged web assets, not a remote website. The
 | Deployment and releases | EAB CLI, Docker, Nginx, GitHub Actions, signed APKs |
 | Testing | Vitest, Playwright, Android instrumentation and API integration tests |
 
-## Planned repository layout
+## Repository layout
 
 ```text
 ludexa/
@@ -78,8 +78,9 @@ ludexa/
 │   ├── game-registry/    # Build-time registration
 │   ├── game-ui/          # Reusable game components
 │   ├── local-storage/    # Persistence abstractions and migrations
-│   └── cloud-sync/       # Durable outbox and reconciliation
+│   └── cloud-sync/       # Backup sync client: outbox drain, retries, pull (docs/sync.md)
 ├── docs/brand/           # Mark, wordmark, color tokens and game themes
+├── docs/decisions/       # Design records (Solitaire rules and scoring)
 ├── infra/                # EAB deployment configuration
 ├── tests/                # Cross-platform and offline acceptance tests
 ├── .github/workflows/
@@ -95,11 +96,43 @@ See [EAB](https://github.com/marinoscar/EnterpriseAppBase) and [Hexactra](https:
 
 ## Getting started
 
-This repository is at the **planning stage**. No executable application, APK, backend, CI workflow or development commands have been implemented yet.
+Ludexa is an npm monorepo on the [EAB starter](docs/platform.md) and the published `@marinoscar/platform-*` packages. It needs **Node 24** (`.nvmrc`) and, for the optional API, PostgreSQL 16 (Docker or local; a deployment uses PostgreSQL 17, see [docs/runbooks/deploy.md](docs/runbooks/deploy.md#database-version)).
 
-The first implementation milestone is to scaffold EAB, prove a fresh APK works in airplane mode, and implement the shared game SDK and local persistence. Only then integrate Solitaire and Bingo and add optional cloud synchronization.
+```bash
+git clone https://github.com/marinoscar/ludexa.git
+cd ludexa
+npm ci
+npm run prisma:generate --workspace=api   # the API's Prisma client
+```
 
-Read [VISION.MD](VISION.MD) for the product requirements, UX direction, architecture, game contracts, acceptance tests and proposed implementation roadmap.
+Checks, exactly as CI runs them (`.github/workflows/ci.yml`):
+
+```bash
+npm run platform:check    # installed migrations, composed schema and infra fragments equal the packages'
+npm run typecheck
+npm run lint
+npm test                  # API (with the platform conformance suites), web and CLI
+npm run build
+```
+
+The API tests read the same environment CI sets (`JWT_SECRET`, `COOKIE_SECRET`, `POSTGRES_*`, `GOOGLE_*`, `INITIAL_ADMIN_EMAIL`); see the `env:` block of the CI workflow for safe test values. The database tier runs against a migrated, seeded PostgreSQL:
+
+```bash
+npm run prisma:migrate --workspace=api && npm run prisma:seed --workspace=api
+npm run test:db --workspace=api
+```
+
+Run the web app (Vite on http://localhost:5173, proxying `/api` to http://localhost:3000):
+
+```bash
+npm run dev --workspace=web
+```
+
+The full stack (API, web, nginx, PostgreSQL) runs with Docker Compose; the platform guide has the steps: [docs/platform.md, "Run it"](docs/platform.md#run-it). Deploying it to a server, updating, rolling back and restoring a backup: [docs/runbooks/deploy.md](docs/runbooks/deploy.md).
+
+Read [VISION.MD](VISION.MD) for the product requirements, UX direction, architecture, game contracts, acceptance tests and roadmap.
+
+Solitaire's rules, scoring, interaction, hints, statistics and accessibility decisions are in [docs/decisions/solitaire.md](docs/decisions/solitaire.md).
 
 ## Brand
 
@@ -114,6 +147,6 @@ Each game may have its own color scheme: Solitaire plays on green felt, Bingo in
 - Repository: `marinoscar/ludexa`
 - Proposed web deployment: `https://ludexa.marin.cr`
 - Proposed Android application ID: `cr.marin.ludexa`
-- Proposed CLI: `ludexa`
+- CLI: `ludexa` (install, update and deploy: [apps/cli/README.md](apps/cli/README.md); one line: `curl -fsSL https://raw.githubusercontent.com/marinoscar/ludexa/main/install.sh | bash`)
 
 The deployment address, Android package and CLI are planned identifiers, not live services. License and distribution policy are to be confirmed by the owner.

@@ -1,0 +1,24 @@
+{
+  "name": "@ludexa/cloud-sync",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Optional backup sync: outbox drain, retries, incremental pull and the sync client (VISION §7.3).",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing/index.ts"
+  },
+  "scripts": {
+    "test:unit": "vitest run",
+    "check:types": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@ludexa/local-storage": "*"
+  },
+  "devDependencies": {
+    "fake-indexeddb": "^6.2.9",
+    "vitest": "^4.1.12"
+  }
+}

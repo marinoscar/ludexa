@@ -1,0 +1,28 @@
+{
+  "name": "@ludexa/game-test-game",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Tally: a tiny deterministic test game that exercises the whole Game SDK (create, act, save, resume, finish).",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test:unit": "vitest run",
+    "check:types": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@ludexa/game-sdk": "*"
+  },
+  "peerDependencies": {
+    "react": "^19.2.7"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "react": "^19.3.1",
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.12"
+  }
+}

@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest';
+import type { AnyGameModule } from '../src';
+import { RegistryError, defineRegistry, getGame, listGames } from '../src';
+import { tallyModule } from '@ludexa/game-test-game';
+import { createGameSettings } from '@ludexa/game-sdk';
+import { InMemorySettings } from '@ludexa/game-sdk/testing';
+
+const withManifest = (patch: Record<string, unknown>): AnyGameModule => ({
+  ...tallyModule,
+  manifest: { ...tallyModule.manifest, ...patch } as AnyGameModule['manifest'],
+});
+
+describe('the build registry', () => {
+  it('registers Solitaire and the test game', () => {
+    expect(listGames().map((g) => g.manifest.id)).toEqual(['solitaire', 'test-game']);
+    expect(getGame('solitaire')?.manifest.name).toBe('Solitaire');
+    expect(getGame('test-game')?.manifest.name).toBe('Tally');
+    expect(getGame('nope')).toBeUndefined();
+  });
+
+  it('loads the Solitaire view from the bundle', async () => {
+    const view = await getGame('solitaire')!.loadView();
+    expect(typeof view.default).toBe('function');
+  });
+
+  it('gives Solitaire its new-game options and its save summary', () => {
+    const solitaire = getGame('solitaire')!;
+    const none = createGameSettings('solitaire', new InMemorySettings());
+    expect(solitaire.defaultOptions?.('draw-3', none)).toMatchObject({ drawMode: 3, scoring: 'standard' });
+    expect(solitaire.defaultOptions?.('draw-1', none)).toMatchObject({ drawMode: 1 });
+    expect(typeof solitaire.summarizeSave).toBe('function');
+  });
+
+  it('gives Solitaire a preferred mode and options from the player\'s settings, and its settings sheet (#26)', async () => {
+    const solitaire = getGame('solitaire')!;
+    const saved = createGameSettings('solitaire', new InMemorySettings({ 'game.solitaire.drawMode': 'draw-3', 'game.solitaire.scoring': 'vegas' }));
+    expect(solitaire.defaultMode?.(saved)).toBe('draw-3');
+    expect(solitaire.defaultOptions?.('draw-1', saved)).toMatchObject({ drawMode: 1, scoring: 'vegas' });
+    const sheet = await solitaire.loadSettingsView!();
+    expect(typeof sheet.default).toBe('function');
+  });
+});
+
+describe('defineRegistry', () => {
+  it('accepts valid modules in order', () => {
+    const other = withManifest({ id: 'other-game' });
+    const registry = defineRegistry([tallyModule, other]);
+    expect(registry.listGames().map((g) => g.manifest.id)).toEqual(['test-game', 'other-game']);
+  });
+
+  it('rejects a duplicate id', () => {
+    expect(() => defineRegistry([tallyModule, tallyModule])).toThrow(/registered twice/);
+  });
+
+  it.each([
+    [{ offline: false }, /offline/],
+    [{ id: 'Not Kebab' }, /manifest.id must be kebab-case/],
+    [{ version: '1.0' }, /semantic version/],
+    [{ saveSchemaVersion: 0 }, /saveSchemaVersion/],
+    [{ modes: [] }, /manifest.modes/],
+    [{ modes: [{ id: 'a', label: 'A' }, { id: 'a', label: 'B' }] }, /mode ids must be unique/],
+  ])('rejects an invalid manifest %o', (patch, message) => {
+    expect(() => defineRegistry([withManifest(patch)])).toThrow(RegistryError);
+    expect(() => defineRegistry([withManifest(patch)])).toThrow(message);
+  });
+
+  it('rejects a theme with a failing contrast pair', () => {
+    const theme = tallyModule.manifest.theme;
+    const lowContrast = withManifest({ theme: { ...theme, colors: { ...theme.colors, text: '#3F4675' } } });
+    expect(() => defineRegistry([lowContrast])).toThrow(/Contrast text\/ground/);
+  });
+
+  it('rejects an incomplete engine and a missing view', () => {
+    const broken = { ...tallyModule, engine: { ...tallyModule.engine, reduce: undefined }, loadView: undefined } as unknown as AnyGameModule;
+    expect(() => defineRegistry([broken])).toThrow(/engine.reduce is missing[\s\S]*loadView is missing/);
+  });
+});

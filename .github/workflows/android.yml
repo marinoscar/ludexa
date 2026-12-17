@@ -1,0 +1,241 @@
+name: Android
+
+# The Android build and the offline acceptance tests (#11; docs/testing/offline-acceptance.md),
+# with the signed-upgrade gate OFF-07 (#12; docs/runbooks/android-release.md). The release key
+# here is a THROWAWAY one generated for the run: never a real key, never committed, never uploaded.
+# Runs when anything that ends up in the APK changes: the web app, games, shared packages,
+# assets, the lockfile or the Android project.
+on:
+  push:
+    branches: [main, 'epic/**']
+    paths:
+      - 'apps/web/**'
+      - 'apps/android/**'
+      - 'games/**'
+      - 'packages/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'scripts/ci/**'
+      - '.github/workflows/android.yml'
+  pull_request:
+    branches: [main, 'epic/**']
+    paths:
+      - 'apps/web/**'
+      - 'apps/android/**'
+      - 'games/**'
+      - 'packages/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'scripts/ci/**'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Set to '1' only to demonstrate the red path: a lazily loaded chunk is deleted from the web
+  # build before Gradle packages it, and the APK asset check (OFF-08) must fail.
+  LUDEXA_CI_BREAK_ASSET: '0'
+
+jobs:
+  build:
+    name: Build, unit tests, lint, APK asset check (OFF-08), signed release pair
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          # The version check compares apps/android/version.properties with the base.
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-35 build-tools;35.0.0 platform-tools'
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - run: npm ci
+
+      - name: Test the CI scripts (asset check, instrumentation report, OFF gates)
+        run: node --test scripts/ci/*.test.mjs
+
+      - name: The Android versionCode only moves forward
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
+        run: node scripts/ci/check-android-version.mjs "$BASE"
+
+      - name: Build the web app
+        run: npm run build --workspace=web
+
+      - name: Remove a game's view chunk (red-path demonstration only)
+        if: env.LUDEXA_CI_BREAK_ASSET == '1'
+        run: |
+          # A game's view is its own lazily loaded chunk (loadView: () => import('./view')).
+          chunk=$(ls apps/web/dist/assets | grep -E '^view-.*\.js$' | head -n 1)
+          [ -n "$chunk" ] || chunk=$(ls apps/web/dist/assets | grep -E '\.js$' | grep -v '^index-' | head -n 1)
+          echo "Deleting apps/web/dist/assets/$chunk"
+          rm "apps/web/dist/assets/$chunk"
+
+      - name: Gradle (JVM tests, debug APK, test APK, lint)
+        working-directory: apps/android
+        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug assembleDebugAndroidTest lint
+
+      - name: OFF-08, the APK carries the complete web app and nothing remote
+        run: node scripts/ci/check-apk-assets.mjs apps/android/app/build/outputs/apk/debug/app-debug.apk apps/web/dist
+
+      # OFF-07's inputs: two release APKs signed with the same throwaway key, one versionCode
+      # apart (version.properties' code, then +1), the release test APK, and the newer APK
+      # re-signed with a second throwaway key (the refused-update path). The keystores live in
+      # $RUNNER_TEMP for this step only and are deleted at its end.
+      - name: Build the signed release pair (throwaway CI key)
+        working-directory: apps/android
+        run: |
+          set -euo pipefail
+          keys="$RUNNER_TEMP/ci-keys"; out="$RUNNER_TEMP/release"
+          mkdir -p "$keys" "$out"
+          trap 'rm -rf "$keys"' EXIT
+          PASS=$(openssl rand -hex 24); OTHER=$(openssl rand -hex 24)
+          echo "::add-mask::$PASS"; echo "::add-mask::$OTHER"
+          export PASS OTHER
+          keytool -genkeypair -keystore "$keys/release.jks" -storetype PKCS12 -alias ludexa-ci -keyalg RSA -keysize 2048 \
+            -validity 3 -dname "CN=Ludexa CI throwaway" -storepass:env PASS -keypass:env PASS
+          keytool -genkeypair -keystore "$keys/other.jks" -storetype PKCS12 -alias other -keyalg RSA -keysize 2048 \
+            -validity 3 -dname "CN=Ludexa CI other key" -storepass:env OTHER -keypass:env OTHER
+          export ANDROID_KEYSTORE_FILE="$keys/release.jks" ANDROID_KEYSTORE_PASSWORD="$PASS" ANDROID_KEY_ALIAS=ludexa-ci ANDROID_KEY_PASSWORD="$PASS"
+          code=$(sed -n 's/^versionCode=//p' version.properties); next=$((code + 1))
+          ./gradlew --no-daemon assembleRelease -Pludexa.testBuildType=release -Papp.versionCode="$code"
+          cp app/build/outputs/apk/release/app-release.apk "$out/previous.apk"
+          ./gradlew --no-daemon assembleRelease assembleReleaseAndroidTest -Pludexa.testBuildType=release -Papp.versionCode="$next"
+          cp app/build/outputs/apk/release/app-release.apk "$out/newer.apk"
+          cp app/build/outputs/apk/androidTest/release/app-release-androidTest.apk "$out/newer-androidTest.apk"
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          "$bt/apksigner" sign --ks "$keys/other.jks" --ks-pass env:OTHER --out "$out/newer-other-key.apk" "$out/newer.apk"
+          ls -la "$out"
+
+      - name: OFF-07 build check, the pair is an upgrade (same id and key, higher code, under 150 MiB)
+        run: node scripts/ci/check-upgrade-apks.mjs "$RUNNER_TEMP/release/previous.apk" "$RUNNER_TEMP/release/newer.apk" --report "$RUNNER_TEMP/release/apk-report.json"
+
+      - name: OFF-08 on the signed release APK
+        run: node scripts/ci/check-apk-assets.mjs "$RUNNER_TEMP/release/newer.apk" apps/web/dist
+
+      - name: Keep the signed release pair (throwaway key; no keystore)
+        uses: actions/upload-artifact@v6
+        with:
+          name: android-release-apks
+          path: |
+            ${{ runner.temp }}/release/previous.apk
+            ${{ runner.temp }}/release/newer.apk
+            ${{ runner.temp }}/release/newer-androidTest.apk
+            ${{ runner.temp }}/release/newer-other-key.apk
+            ${{ runner.temp }}/release/apk-report.json
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Keep the APKs
+        uses: actions/upload-artifact@v6
+        with:
+          name: android-apks
+          path: |
+            apps/android/app/build/outputs/apk/debug/app-debug.apk
+            apps/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Keep the unit test and lint reports
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: android-build-reports
+          path: |
+            apps/android/app/build/reports/
+            apps/android/app/build/test-results/
+            apps/web/dist/build-info.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  offline-acceptance:
+    name: Offline acceptance (OFF-01 to OFF-04, OFF-07) on an emulator
+    needs: build
+    runs-on: ubuntu-latest
+    # About 10 minutes without Solitaire; every game plays twice (OFF-02, then OFF-07 on the
+    # upgraded build), and a won Solitaire deal takes 1.5 to 2 minutes, a lost one less. Typical
+    # 15 to 20 minutes; the headroom covers the rare run where several deals in a row are lost.
+    timeout-minutes: 75
+    env:
+      OUT: ${{ github.workspace }}/android-evidence
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: android-apks
+          path: apks
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: android-release-apks
+          path: release-apks
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # The emulator gets a real (virtual) display and a window, like a phone screen; the
+      # WebView renders exactly as on a device (AGENTS.md: browsers are never headless).
+      - name: Start a virtual display
+        run: |
+          sudo apt-get update -qq
+          # Xvfb, and the libraries the emulator's windowed (Qt, X11, PulseAudio) build loads.
+          sudo apt-get install -y --no-install-recommends xvfb libpulse0 libxkbfile1 libxcb-cursor0 libxcb-xinerama0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xkb1 libxkbcommon-x11-0 libnss3 libgl1 >/dev/null
+          Xvfb :99 -screen 0 1280x1024x24 >/tmp/xvfb.log 2>&1 &
+          echo "DISPLAY=:99" >> "$GITHUB_ENV"
+
+      - name: Run the offline acceptance tests
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          APK: ${{ github.workspace }}/apks/debug/app-debug.apk
+          TEST_APK: ${{ github.workspace }}/apks/androidTest/debug/app-debug-androidTest.apk
+          RELEASE_PREVIOUS_APK: ${{ github.workspace }}/release-apks/previous.apk
+          RELEASE_APK: ${{ github.workspace }}/release-apks/newer.apk
+          RELEASE_TEST_APK: ${{ github.workspace }}/release-apks/newer-androidTest.apk
+          RELEASE_FOREIGN_APK: ${{ github.workspace }}/release-apks/newer-other-key.apk
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          force-avd-creation: true
+          emulator-options: -no-snapshot -no-boot-anim -noaudio -gpu swiftshader_indirect -camera-back none -camera-front none
+          disable-animations: true
+          script: bash scripts/ci/android-offline-acceptance.sh
+
+      - name: A skipped offline gate fails the job
+        if: always()
+        run: node scripts/ci/check-off-gates.mjs "$OUT/junit"
+
+      - name: Keep the test evidence (reports, screenshots, logcat)
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: offline-acceptance-evidence
+          path: android-evidence/
+          if-no-files-found: warn
+          retention-days: 30
