@@ -19,7 +19,10 @@ any restricted file.
 | `vendor/princejs/patches/` | The ordered patch series (host timers and DOM, clock and progress, input and events, entry state). |
 | `vendor/princejs/build.mjs` | Builds `generated/retro-legacy-princejs.js` (one classic script, a factory with no page globals), `generated/ludexa-changes.diff` and `vendor-manifest.json`. |
 | `src/runtime/` | The TypeScript side: script loading, the host the patched code calls, the pausable scheduler, pack preparation, the loader bridge and the session mount. |
+| `src/content/manifest.ts` | The pack manifest (`pack.json`, `ludexa-retro-pack/1`): one schema for the Practice pack and an owner's import; unlisted, resized or re-hashed files are refused. |
+| `scripts/generate-fixture-pack.mjs` | Generates `fixtures/pack-original/`, the original **Practice pack** (CC0): flat art, a 3×5 font, synthesised tones, reduced animation tables and three small levels, using only names from the engine code. |
 | `e2e/disposal.e2e.mjs` | INT-02: 20 mounts and destroys per renderer in headful Chromium under the Android CSP. |
+| `e2e/play.e2e.mjs` | The Practice pack plays: level 1 completes through its exit, spikes kill on level 2, the gate room renders. |
 
 ## Commands
 
@@ -27,8 +30,19 @@ any restricted file.
 node games/retro-adventure/vendor/princejs/build.mjs           # rebuild after changing a patch
 node games/retro-adventure/vendor/princejs/build.mjs --check   # fails if generated/ or the manifest is stale
 npm run test:unit --workspace=@ludexa/game-retro-adventure     # includes the --check above
+node games/retro-adventure/scripts/generate-fixture-pack.mjs   # regenerate the Practice pack (--check to verify)
 xvfb-run -a node games/retro-adventure/e2e/disposal.e2e.mjs    # NODE_PATH must hold Playwright
+xvfb-run -a node games/retro-adventure/e2e/play.e2e.mjs        # screenshots in e2e/results/
 ```
+
+## The Practice pack
+
+It is original and small on purpose: it proves the engine, the bridge and the
+saves work, and lets players learn the controls. It is not the classic game,
+and its animation tables are reduced: running, turning, stepping, jumping,
+stooping, climbing out through an exit and dying are there; ledge grabs,
+climbing and sword fights are not. Fidelity is checked only against an
+owner's own import, locally (#98).
 
 ## Changing the engine
 

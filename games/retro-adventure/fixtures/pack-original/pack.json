@@ -1,0 +1,570 @@
+{
+  "format": "ludexa-retro-pack/1",
+  "contentPackId": "ludexa-practice",
+  "contentVersion": "1.0.0",
+  "title": "Practice pack",
+  "kind": "practice",
+  "license": "CC0-1.0",
+  "notice": "Original content made by games/retro-adventure/scripts/generate-fixture-pack.mjs. Not the classic game: small levels for learning the controls and for tests.",
+  "levels": [
+    {
+      "number": 1,
+      "name": "Training room"
+    },
+    {
+      "number": 2,
+      "name": "Spike hall"
+    },
+    {
+      "number": 3,
+      "name": "Gate room"
+    }
+  ],
+  "files": [
+    {
+      "path": "assets/anims/fighter.json",
+      "bytes": 8067,
+      "sha256": "990c7aafba2103bf4abced6d66d9901b1ae7bf1ca884e5210c92ffa557f28ef3"
+    },
+    {
+      "path": "assets/anims/kid.json",
+      "bytes": 16938,
+      "sha256": "436f758df5d7206ef6f07108c9b698796eba00369edd27c2252a64a1a53b22e1"
+    },
+    {
+      "path": "assets/anims/mouse.json",
+      "bytes": 8067,
+      "sha256": "990c7aafba2103bf4abced6d66d9901b1ae7bf1ca884e5210c92ffa557f28ef3"
+    },
+    {
+      "path": "assets/anims/princess.json",
+      "bytes": 8067,
+      "sha256": "990c7aafba2103bf4abced6d66d9901b1ae7bf1ca884e5210c92ffa557f28ef3"
+    },
+    {
+      "path": "assets/anims/shadow.json",
+      "bytes": 8067,
+      "sha256": "990c7aafba2103bf4abced6d66d9901b1ae7bf1ca884e5210c92ffa557f28ef3"
+    },
+    {
+      "path": "assets/anims/sword.json",
+      "bytes": 1229,
+      "sha256": "2325d5d5e1ac80d7f01fd29326bc532b0c0ead74990071fea0894b257053e72a"
+    },
+    {
+      "path": "assets/anims/vizier.json",
+      "bytes": 8067,
+      "sha256": "990c7aafba2103bf4abced6d66d9901b1ae7bf1ca884e5210c92ffa557f28ef3"
+    },
+    {
+      "path": "assets/font/prince.fnt",
+      "bytes": 11012,
+      "sha256": "e42f86f9215f26d3cdcf97e66b427bd358e72f50972cde9e6ec7ffe0b2d0dbc1"
+    },
+    {
+      "path": "assets/font/prince_0.png",
+      "bytes": 579,
+      "sha256": "642df97b75c6aba36ba1cc785d576569ab6b9b54e7a683cbc351a4e67bd2a93a"
+    },
+    {
+      "path": "assets/gfx/cover.png",
+      "bytes": 591,
+      "sha256": "c81bef852c6d2665fd5fb3c1af4a8dc73ff315f76fdbb1113255c6ad70689b16"
+    },
+    {
+      "path": "assets/gfx/cutscene.json",
+      "bytes": 1218,
+      "sha256": "336dcc866d6518896471d74f6b08dfd9b942abf43f0c51b1b42ab877624e918a"
+    },
+    {
+      "path": "assets/gfx/cutscene.png",
+      "bytes": 1474,
+      "sha256": "d064b6b3ea037eea0749c926355054e501ff46c9e518562f95fe39fff761d134"
+    },
+    {
+      "path": "assets/gfx/dungeon.json",
+      "bytes": 295351,
+      "sha256": "0752e20d0b273b05febc2bd4b585f4e4bb82251b10e2075e29eac15a57c4bc9e"
+    },
+    {
+      "path": "assets/gfx/dungeon.png",
+      "bytes": 583,
+      "sha256": "4ee9bb47c7fbedb46324dc813caaaed86c333d44b448958481a640e4c7398443"
+    },
+    {
+      "path": "assets/gfx/fatguard.json",
+      "bytes": 9726,
+      "sha256": "d39446d7bcd10f14c642761bfbd25104aba299f335cd73a2b18e836dd8d40080"
+    },
+    {
+      "path": "assets/gfx/fatguard.png",
+      "bytes": 153,
+      "sha256": "87869f4ac20e6907e5b42055c05d7b54806ec25aa98c042e1aac32233912cd4b"
+    },
+    {
+      "path": "assets/gfx/general.json",
+      "bytes": 25827,
+      "sha256": "b91d8f627b3b755acd65dd5c96f702b43169fcba9e792a6652f900d86a68d7e4"
+    },
+    {
+      "path": "assets/gfx/general.png",
+      "bytes": 198,
+      "sha256": "71b7b9cbacc07cb3ad274153982e435fac1f52d9830ffabe916470fe25755d66"
+    },
+    {
+      "path": "assets/gfx/guard-1.json",
+      "bytes": 9666,
+      "sha256": "074e3470eec562a827864dc7cc87fed7113751c9ebd7b9557740fcb3f1c20ce1"
+    },
+    {
+      "path": "assets/gfx/guard-1.png",
+      "bytes": 153,
+      "sha256": "87869f4ac20e6907e5b42055c05d7b54806ec25aa98c042e1aac32233912cd4b"
+    },
+    {
+      "path": "assets/gfx/guard-2.json",
+      "bytes": 9666,
+      "sha256": "77291430a50d27e3e186fc2d01e0df18e9f057c900aa9107eef15d296a0407a9"
+    },
+    {
+      "path": "assets/gfx/guard-2.png",
+      "bytes": 153,
+      "sha256": "87869f4ac20e6907e5b42055c05d7b54806ec25aa98c042e1aac32233912cd4b"
+    },
+    {
+      "path": "assets/gfx/guard-3.json",
+      "bytes": 9666,
+      "sha256": "0e077618725d47a51d3061e216a593fe2a428587fbe442ff0b4c73af8e1a80bb"
+    },
+    {
+      "path": "assets/gfx/guard-3.png",
+      "bytes": 153,
+      "sha256": "87869f4ac20e6907e5b42055c05d7b54806ec25aa98c042e1aac32233912cd4b"
+    },
+    {
+      "path": "assets/gfx/guard-4.json",
+      "bytes": 9666,
+      "sha256": "c13d9e6608de805da3d9bc08c74c31a6f57589c34e1ecf0c5f700cc0425aa147"
+    },
+    {
+      "path": "assets/gfx/guard-4.png",
+      "bytes": 153,
+      "sha256": "87869f4ac20e6907e5b42055c05d7b54806ec25aa98c042e1aac32233912cd4b"
+    },
+    {
+      "path": "assets/gfx/guard-5.json",
+      "bytes": 9666,
+      "sha256": "a5d31b9cebcc58f2252697daa836845e5055576203cd50652070a36bfb4a63fb"
+    },
+    {
+      "path": "assets/gfx/guard-5.png",
+      "bytes": 153,
+      "sha256": "87869f4ac20e6907e5b42055c05d7b54806ec25aa98c042e1aac32233912cd4b"
+    },
+    {
+      "path": "assets/gfx/guard-6.json",
+      "bytes": 9666,
+      "sha256": "77211c4cbb8fb621dce05447e23ba9cd9715d12d552d55bf1e2d1f554d4cdb9d"
+    },
+    {
+      "path": "assets/gfx/guard-6.png",
+      "bytes": 153,
+      "sha256": "87869f4ac20e6907e5b42055c05d7b54806ec25aa98c042e1aac32233912cd4b"
+    },
+    {
+      "path": "assets/gfx/guard-7.json",
+      "bytes": 9666,
+      "sha256": "8f88f4a9ab91b03c59f1be8d564f7a60e26d0912f1228ec5d4c9aafcbbd05e92"
+    },
+    {
+      "path": "assets/gfx/guard-7.png",
+      "bytes": 153,
+      "sha256": "87869f4ac20e6907e5b42055c05d7b54806ec25aa98c042e1aac32233912cd4b"
+    },
+    {
+      "path": "assets/gfx/jaffar.json",
+      "bytes": 9606,
+      "sha256": "23c7d2a97a5d45abe5dac45696ce97f3d946832073d78239bf8feda45c21315f"
+    },
+    {
+      "path": "assets/gfx/jaffar.png",
+      "bytes": 153,
+      "sha256": "878d0cf12a67b257e8eac519f4ca4ac59032b6e5247419b1b2add30f9b2332de"
+    },
+    {
+      "path": "assets/gfx/kid.json",
+      "bytes": 75373,
+      "sha256": "2fb93a142db36eb737eb404b290f33f05c49449edea0027ecf318152de6f4a20"
+    },
+    {
+      "path": "assets/gfx/kid.png",
+      "bytes": 153,
+      "sha256": "818c6709e3010f2733d07de2e22c57cd16cb20aa64f1706792671b17b9d8dc90"
+    },
+    {
+      "path": "assets/gfx/mouse.json",
+      "bytes": 9546,
+      "sha256": "0c12e1738e7b89bfc19a276bd3ee09b75ac1b1ed609698b5b905992f707b7be4"
+    },
+    {
+      "path": "assets/gfx/mouse.png",
+      "bytes": 148,
+      "sha256": "46b54b079636fe7b2addc6633f2c97bf65c915b948b84051844248de96cade55"
+    },
+    {
+      "path": "assets/gfx/palace.json",
+      "bytes": 293863,
+      "sha256": "74a2fbfee37bdd59035cf5be208a5cdf8dda30883fc1e2a27f62c9d1f96acabc"
+    },
+    {
+      "path": "assets/gfx/palace.png",
+      "bytes": 583,
+      "sha256": "6c9e97bee1584ded4f488523055f0d9bee5150dd56329c423e865f753928ce90"
+    },
+    {
+      "path": "assets/gfx/princess.json",
+      "bytes": 9726,
+      "sha256": "bfa303bde36c8160db385a3c4f9bc2d8454afce408a48fffd05fe04f3b006373"
+    },
+    {
+      "path": "assets/gfx/princess.png",
+      "bytes": 152,
+      "sha256": "f728313acd9c4c4dedef47cfe5d1e849b705601e027e3118ec1b2ddcc52a1ac9"
+    },
+    {
+      "path": "assets/gfx/shadow.json",
+      "bytes": 9606,
+      "sha256": "fe58ea1fd08a3a9c13122195407b6c04a8c6241a51be17c8f55bde46bbf9b98a"
+    },
+    {
+      "path": "assets/gfx/shadow.png",
+      "bytes": 151,
+      "sha256": "2144e9212b6bd21b0c1a6e2e9a90da89d21a8c9e5e97dfae5737879e3298bf61"
+    },
+    {
+      "path": "assets/gfx/skeleton.json",
+      "bytes": 9726,
+      "sha256": "ca03d01d0264538335ed2b4c6cbc2862cbd3d51d3b347c6044ab1503186e27e5"
+    },
+    {
+      "path": "assets/gfx/skeleton.png",
+      "bytes": 148,
+      "sha256": "46b54b079636fe7b2addc6633f2c97bf65c915b948b84051844248de96cade55"
+    },
+    {
+      "path": "assets/gfx/sword.json",
+      "bytes": 7928,
+      "sha256": "b69fe2f7bd877bebde73a1efb1e597402f920be882e8a6c41e4d56b254564e04"
+    },
+    {
+      "path": "assets/gfx/sword.png",
+      "bytes": 78,
+      "sha256": "ea57f152eafea087aea47fcc3793855b0a3b3dba60aae71a90fb1d117e88a9d9"
+    },
+    {
+      "path": "assets/gfx/title.json",
+      "bytes": 1450,
+      "sha256": "731ad166b731a8aa5c3e1a1b16049be147c17ea4042c1127f4a2561e7c9d0f5d"
+    },
+    {
+      "path": "assets/gfx/title.png",
+      "bytes": 1474,
+      "sha256": "d064b6b3ea037eea0749c926355054e501ff46c9e518562f95fe39fff761d134"
+    },
+    {
+      "path": "assets/gfx/vizier.json",
+      "bytes": 9606,
+      "sha256": "0121df545ab69c33307a5f87de8283d41e8bab47ddced25e86cf31623be3886b"
+    },
+    {
+      "path": "assets/gfx/vizier.png",
+      "bytes": 153,
+      "sha256": "9a6a3b41648cea2008320db99a7e97ed045865e85236a32574b65e020bd35a60"
+    },
+    {
+      "path": "assets/maps/level1.json",
+      "bytes": 1887,
+      "sha256": "71cb84610f19a22898c252ed05d0b67d144df0f40f0899060ed198ff164afaee"
+    },
+    {
+      "path": "assets/maps/level2.json",
+      "bytes": 1883,
+      "sha256": "bd2c88c4c2e74bbe97bb6e4ef138935ff1c1802d8723ef41d982d7507182a0b9"
+    },
+    {
+      "path": "assets/maps/level3.json",
+      "bytes": 1082,
+      "sha256": "fd9c4c11ccf678ca7fe2beff3e2d3f0412ceb8a004200d40d0b211cbd12f6ce2"
+    },
+    {
+      "path": "assets/music/01_Prologue_A.wav",
+      "bytes": 1164,
+      "sha256": "03a0894bb015ddd7343dbfe660b61ea343ddb2cadb72f19bd63e978123277f66"
+    },
+    {
+      "path": "assets/music/02_Prologue_B.wav",
+      "bytes": 1164,
+      "sha256": "7792f0399c88e0635cdaed1405bb1b2e55120c289a9737d4ea0be274d4e51209"
+    },
+    {
+      "path": "assets/music/03_Princess.wav",
+      "bytes": 1164,
+      "sha256": "591794aa47060d627d28137c1973647eab63bdece1a778bf8a15b437d9130489"
+    },
+    {
+      "path": "assets/music/04_Jaffar.wav",
+      "bytes": 1164,
+      "sha256": "03a0894bb015ddd7343dbfe660b61ea343ddb2cadb72f19bd63e978123277f66"
+    },
+    {
+      "path": "assets/music/05_Heartbeat.wav",
+      "bytes": 1164,
+      "sha256": "7792f0399c88e0635cdaed1405bb1b2e55120c289a9737d4ea0be274d4e51209"
+    },
+    {
+      "path": "assets/music/06_Danger.wav",
+      "bytes": 1164,
+      "sha256": "b89365d90279d7c9bb975b998966a7f8d1bcada6058e54f70a853a236f1b3677"
+    },
+    {
+      "path": "assets/music/07_Accident.wav",
+      "bytes": 1164,
+      "sha256": "fa64cd08112d0390bb060670d4128532313a1caba3d5ae56555154375865d147"
+    },
+    {
+      "path": "assets/music/08_Potion_1.wav",
+      "bytes": 1164,
+      "sha256": "73ad98acb6b2c4008b00b760b09041feae81e0f5aa57272d1a80b26fded7d36b"
+    },
+    {
+      "path": "assets/music/09_Victory.wav",
+      "bytes": 1164,
+      "sha256": "064f883bcaf6efedb81ee23a5c7f7cf2b6cd08a1d4d700b976fec987f78413c0"
+    },
+    {
+      "path": "assets/music/11_Prince.wav",
+      "bytes": 1164,
+      "sha256": "729a1cca60e38f957ebb3bc409d58a80b653c09ae78f0fb10f8931bc81925341"
+    },
+    {
+      "path": "assets/music/12_Heartbeat_2.wav",
+      "bytes": 1164,
+      "sha256": "b89365d90279d7c9bb975b998966a7f8d1bcada6058e54f70a853a236f1b3677"
+    },
+    {
+      "path": "assets/music/13_Heroic_Death.wav",
+      "bytes": 1164,
+      "sha256": "591794aa47060d627d28137c1973647eab63bdece1a778bf8a15b437d9130489"
+    },
+    {
+      "path": "assets/music/14_Potion_2.wav",
+      "bytes": 1164,
+      "sha256": "e7951a6c57197802341711b0cf9a14a7599c0bad3d17b3199cf0a7670f848735"
+    },
+    {
+      "path": "assets/music/15_The_Shadow.wav",
+      "bytes": 1164,
+      "sha256": "e7951a6c57197802341711b0cf9a14a7599c0bad3d17b3199cf0a7670f848735"
+    },
+    {
+      "path": "assets/music/16_Float.wav",
+      "bytes": 1164,
+      "sha256": "dfcb43db1c9c85e3d1ce61dd51cce5e885be74fa7c12fe4d4767368a2b7c8248"
+    },
+    {
+      "path": "assets/music/17_Timer.wav",
+      "bytes": 1164,
+      "sha256": "fa64cd08112d0390bb060670d4128532313a1caba3d5ae56555154375865d147"
+    },
+    {
+      "path": "assets/music/18_Tragic_End.wav",
+      "bytes": 1164,
+      "sha256": "064f883bcaf6efedb81ee23a5c7f7cf2b6cd08a1d4d700b976fec987f78413c0"
+    },
+    {
+      "path": "assets/music/19_Jaffar_2.wav",
+      "bytes": 1164,
+      "sha256": "9b79e57df3c491a261968079688c099ef78166fc0f72facc5b68013b9e714786"
+    },
+    {
+      "path": "assets/music/20_Jaffar_Dead.wav",
+      "bytes": 1164,
+      "sha256": "7de5288e7312b6c6aa5ae5644eaaaae93f00b11ba0e0ff1843675395bdd74ad0"
+    },
+    {
+      "path": "assets/music/21_Embrace.wav",
+      "bytes": 1164,
+      "sha256": "73ad98acb6b2c4008b00b760b09041feae81e0f5aa57272d1a80b26fded7d36b"
+    },
+    {
+      "path": "assets/music/22_Epilogue.wav",
+      "bytes": 1164,
+      "sha256": "729a1cca60e38f957ebb3bc409d58a80b653c09ae78f0fb10f8931bc81925341"
+    },
+    {
+      "path": "assets/sfx/01_Free_fall_land.wav",
+      "bytes": 1164,
+      "sha256": "dfcb43db1c9c85e3d1ce61dd51cce5e885be74fa7c12fe4d4767368a2b7c8248"
+    },
+    {
+      "path": "assets/sfx/02_Loose_floor_lands.wav",
+      "bytes": 1164,
+      "sha256": "9b79e57df3c491a261968079688c099ef78166fc0f72facc5b68013b9e714786"
+    },
+    {
+      "path": "assets/sfx/03_Loose_floor_shakes.wav",
+      "bytes": 1164,
+      "sha256": "7de5288e7312b6c6aa5ae5644eaaaae93f00b11ba0e0ff1843675395bdd74ad0"
+    },
+    {
+      "path": "assets/sfx/04_Gate_coming_down_slow.wav",
+      "bytes": 1164,
+      "sha256": "591794aa47060d627d28137c1973647eab63bdece1a778bf8a15b437d9130489"
+    },
+    {
+      "path": "assets/sfx/05_Gate_rising.wav",
+      "bytes": 1164,
+      "sha256": "03a0894bb015ddd7343dbfe660b61ea343ddb2cadb72f19bd63e978123277f66"
+    },
+    {
+      "path": "assets/sfx/06_Gate_reaches_bottom_clang.wav",
+      "bytes": 1164,
+      "sha256": "7792f0399c88e0635cdaed1405bb1b2e55120c289a9737d4ea0be274d4e51209"
+    },
+    {
+      "path": "assets/sfx/07_Gate_stops_at_top.wav",
+      "bytes": 1164,
+      "sha256": "b89365d90279d7c9bb975b998966a7f8d1bcada6058e54f70a853a236f1b3677"
+    },
+    {
+      "path": "assets/sfx/08_Bump_into_wall_soft.wav",
+      "bytes": 1164,
+      "sha256": "fa64cd08112d0390bb060670d4128532313a1caba3d5ae56555154375865d147"
+    },
+    {
+      "path": "assets/sfx/09_Bump_into_wall_hard.wav",
+      "bytes": 1164,
+      "sha256": "73ad98acb6b2c4008b00b760b09041feae81e0f5aa57272d1a80b26fded7d36b"
+    },
+    {
+      "path": "assets/sfx/10_Sword_clash.wav",
+      "bytes": 1164,
+      "sha256": "064f883bcaf6efedb81ee23a5c7f7cf2b6cd08a1d4d700b976fec987f78413c0"
+    },
+    {
+      "path": "assets/sfx/11_Stab_air.wav",
+      "bytes": 1164,
+      "sha256": "729a1cca60e38f957ebb3bc409d58a80b653c09ae78f0fb10f8931bc81925341"
+    },
+    {
+      "path": "assets/sfx/12_Stab_opponent.wav",
+      "bytes": 1164,
+      "sha256": "e7951a6c57197802341711b0cf9a14a7599c0bad3d17b3199cf0a7670f848735"
+    },
+    {
+      "path": "assets/sfx/13_Stabbed_by_opponent.wav",
+      "bytes": 1164,
+      "sha256": "dfcb43db1c9c85e3d1ce61dd51cce5e885be74fa7c12fe4d4767368a2b7c8248"
+    },
+    {
+      "path": "assets/sfx/14_Medium_landing_oof.wav",
+      "bytes": 1164,
+      "sha256": "9b79e57df3c491a261968079688c099ef78166fc0f72facc5b68013b9e714786"
+    },
+    {
+      "path": "assets/sfx/15_Soft_landing.wav",
+      "bytes": 1164,
+      "sha256": "7de5288e7312b6c6aa5ae5644eaaaae93f00b11ba0e0ff1843675395bdd74ad0"
+    },
+    {
+      "path": "assets/sfx/16_Unsheathe_sword.wav",
+      "bytes": 1164,
+      "sha256": "591794aa47060d627d28137c1973647eab63bdece1a778bf8a15b437d9130489"
+    },
+    {
+      "path": "assets/sfx/17_Loose_floor_shakes_3.wav",
+      "bytes": 1164,
+      "sha256": "03a0894bb015ddd7343dbfe660b61ea343ddb2cadb72f19bd63e978123277f66"
+    },
+    {
+      "path": "assets/sfx/18_Loose_floor_shakes_2.wav",
+      "bytes": 1164,
+      "sha256": "7792f0399c88e0635cdaed1405bb1b2e55120c289a9737d4ea0be274d4e51209"
+    },
+    {
+      "path": "assets/sfx/19_Floor_button.wav",
+      "bytes": 1164,
+      "sha256": "b89365d90279d7c9bb975b998966a7f8d1bcada6058e54f70a853a236f1b3677"
+    },
+    {
+      "path": "assets/sfx/20_Footsteps.wav",
+      "bytes": 1164,
+      "sha256": "fa64cd08112d0390bb060670d4128532313a1caba3d5ae56555154375865d147"
+    },
+    {
+      "path": "assets/sfx/21_Bones_leap_to_life.wav",
+      "bytes": 1164,
+      "sha256": "73ad98acb6b2c4008b00b760b09041feae81e0f5aa57272d1a80b26fded7d36b"
+    },
+    {
+      "path": "assets/sfx/22_Mirror.wav",
+      "bytes": 1164,
+      "sha256": "064f883bcaf6efedb81ee23a5c7f7cf2b6cd08a1d4d700b976fec987f78413c0"
+    },
+    {
+      "path": "assets/sfx/23_Halved_by_chopper.wav",
+      "bytes": 1164,
+      "sha256": "729a1cca60e38f957ebb3bc409d58a80b653c09ae78f0fb10f8931bc81925341"
+    },
+    {
+      "path": "assets/sfx/24_Slicer_blades_clash.wav",
+      "bytes": 1164,
+      "sha256": "e7951a6c57197802341711b0cf9a14a7599c0bad3d17b3199cf0a7670f848735"
+    },
+    {
+      "path": "assets/sfx/25_Hard_landing_splat.wav",
+      "bytes": 1164,
+      "sha256": "dfcb43db1c9c85e3d1ce61dd51cce5e885be74fa7c12fe4d4767368a2b7c8248"
+    },
+    {
+      "path": "assets/sfx/26_Impaled_by_spikes.wav",
+      "bytes": 1164,
+      "sha256": "9b79e57df3c491a261968079688c099ef78166fc0f72facc5b68013b9e714786"
+    },
+    {
+      "path": "assets/sfx/27_Door_squeak.wav",
+      "bytes": 1164,
+      "sha256": "7de5288e7312b6c6aa5ae5644eaaaae93f00b11ba0e0ff1843675395bdd74ad0"
+    },
+    {
+      "path": "assets/sfx/28_Falling_floor_lands.wav",
+      "bytes": 1164,
+      "sha256": "591794aa47060d627d28137c1973647eab63bdece1a778bf8a15b437d9130489"
+    },
+    {
+      "path": "assets/sfx/29_Entrance_door_closes.wav",
+      "bytes": 1164,
+      "sha256": "03a0894bb015ddd7343dbfe660b61ea343ddb2cadb72f19bd63e978123277f66"
+    },
+    {
+      "path": "assets/sfx/30_Exit_door_opening.wav",
+      "bytes": 1164,
+      "sha256": "7792f0399c88e0635cdaed1405bb1b2e55120c289a9737d4ea0be274d4e51209"
+    },
+    {
+      "path": "assets/sfx/31_Drink_potion_glug_glug.wav",
+      "bytes": 1164,
+      "sha256": "b89365d90279d7c9bb975b998966a7f8d1bcada6058e54f70a853a236f1b3677"
+    },
+    {
+      "path": "assets/sfx/32_Beep.wav",
+      "bytes": 1164,
+      "sha256": "fa64cd08112d0390bb060670d4128532313a1caba3d5ae56555154375865d147"
+    },
+    {
+      "path": "assets/sfx/33_Spiked_by_spikes.wav",
+      "bytes": 1164,
+      "sha256": "73ad98acb6b2c4008b00b760b09041feae81e0f5aa57272d1a80b26fded7d36b"
+    }
+  ]
+}
