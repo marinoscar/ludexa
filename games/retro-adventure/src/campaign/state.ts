@@ -4,9 +4,17 @@
  * refuses any field it does not know, so nothing can slip in.
  *
  * Version 2 (#90) adds the active campaign clock (`elapsedMs`, `clockStarted`)
- * and the mode's rules, fixed when the campaign starts (`rules`).
+ * and the mode's rules, fixed when the campaign starts (`rules`). Version 3
+ * (#91) adds what the checkpoint needs to be resumed honestly: the content
+ * pack and engine it was played with, its kind (level start) and the highest
+ * level the campaign reached.
  */
-export const SAVE_SCHEMA_VERSION = 2;
+export const SAVE_SCHEMA_VERSION = 3;
+/** The one checkpoint kind (spec §8.1); #92 decides whether room-safe or exact join it. */
+export const CHECKPOINT_KINDS = ['level-start'] as const;
+export type CheckpointKind = (typeof CHECKPOINT_KINDS)[number];
+/** A pack id, a content version or an engine version: short, plain text. */
+export const isContentTag = (v: unknown): v is string => typeof v === 'string' && /^[A-Za-z0-9][A-Za-z0-9._+@/-]{0,63}$/.test(v);
 export const GAME_ID = 'retro-adventure';
 export const MAX_LEVEL = 99;
 
@@ -72,6 +80,15 @@ export interface CampaignState {
   /** Whether the campaign clock has started (the first level began). */
   readonly clockStarted: boolean;
   readonly rules: CampaignRules;
+  /** The content pack and its version the campaign is played with; null until the first start binds it. */
+  readonly contentPackId: string | null;
+  readonly contentVersion: string | null;
+  /** The legacy engine build that played it (recorded; a level start does not depend on it). */
+  readonly engineVersion: string | null;
+  /** Where a resume starts: the start of `level`, with `health`. */
+  readonly checkpointKind: CheckpointKind;
+  /** The highest level this campaign reached. */
+  readonly highestLevel: number;
 }
 
 /** Runtime events the campaign keeps (the adapter forwards them). */
@@ -82,7 +99,9 @@ export type CampaignAction =
   | { readonly type: 'timerExpired'; readonly level: number }
   | { readonly type: 'campaignCompleted'; readonly level: number }
   /** The runtime's active clock, read by the view; it only ever moves forward. Not a move. */
-  | { readonly type: 'clockSynced'; readonly elapsedMs: number; readonly clockStarted: boolean };
+  | { readonly type: 'clockSynced'; readonly elapsedMs: number; readonly clockStarted: boolean }
+  /** The view binds the campaign to the content it starts with (once). Not a move. */
+  | { readonly type: 'contentBound'; readonly contentPackId: string; readonly contentVersion: string; readonly engineVersion: string };
 
 export interface CampaignOptions {
   readonly mode?: AdventureMode;
@@ -109,7 +128,7 @@ export const START_HEALTH = 3;
 export const isIntIn = (v: unknown, min: number, max: number): v is number => typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max;
 
 /** Every field of a campaign state, and nothing else. */
-export const CAMPAIGN_FIELDS = ['mode', 'level', 'health', 'maxHealth', 'status', 'deaths', 'levelsCompleted', 'levelsSkipped', 'moves', 'elapsedMs', 'clockStarted', 'rules'] as const;
+export const CAMPAIGN_FIELDS = ['mode', 'level', 'health', 'maxHealth', 'status', 'deaths', 'levelsCompleted', 'levelsSkipped', 'moves', 'elapsedMs', 'clockStarted', 'rules', 'contentPackId', 'contentVersion', 'engineVersion', 'checkpointKind', 'highestLevel'] as const;
 const RULE_FIELDS = ['timeLimitMs', 'guardStrength', 'credit'] as const;
 
 const isPlainObject = (v: unknown): v is Record<string, unknown> =>
@@ -141,6 +160,10 @@ export function isCampaignState(value: unknown): value is CampaignState {
     isIntIn(s.elapsedMs, 0, MAX_ELAPSED_MS) &&
     typeof s.clockStarted === 'boolean' &&
     isCampaignRules(s.rules) &&
+    ((s.contentPackId === null && s.contentVersion === null) || (isContentTag(s.contentPackId) && isContentTag(s.contentVersion))) &&
+    (s.engineVersion === null || isContentTag(s.engineVersion)) &&
+    (CHECKPOINT_KINDS as readonly unknown[]).includes(s.checkpointKind) &&
+    isIntIn(s.highestLevel, s.level as number, MAX_LEVEL) &&
     // The mode's rules never change inside a campaign: Classic is always the original.
     (s.mode !== 'classic' || (s.rules.timeLimitMs === CLASSIC_TIME_LIMIT_MS && s.rules.guardStrength === 100 && s.rules.credit)) &&
     (s.mode !== 'practice' || (s.rules.timeLimitMs === null && !s.rules.credit)) &&

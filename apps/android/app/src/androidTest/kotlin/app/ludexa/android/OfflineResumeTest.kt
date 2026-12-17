@@ -22,7 +22,9 @@ import java.util.UUID
  * Generic half (any web build): data the page writes to IndexedDB and local storage on the
  * app-local origin is read back unchanged by a fresh process. Game half (the game-first shell,
  * #6): the Tally game on screen, and the `ludexa` database's profiles and sessions, come back
- * exactly as they were.
+ * exactly as they were. Retro Adventure (#91): a campaign whose clock has run, paused until the
+ * pause menu says Saved and left through Save and exit, comes back on the same level with at least
+ * the same campaign time (its level-start checkpoint), never from zero.
  */
 @RunWith(AndroidJUnit4::class)
 @Phased
@@ -84,6 +86,7 @@ class OfflineResumeTest {
                 // Leave through the shell's own link: the play page saves when it unmounts.
                 assertEquals("true", scenario.js(ShellContract.BACK_TO_LIBRARY))
                 scenario.awaitTrue("location.pathname === '/' && ${ShellContract.LIBRARY_READY}", timeoutMs = 10_000)
+                if (GameDrivers.RETRO_ADVENTURE in info.games) marker.put("adventure", scenario.seedAdventure())
                 SystemClock.sleep(1_500)
                 val store = scenario.ludexaStoreSnapshot()
                 assertTrue("the shell keeps at least one profile", store.getJSONArray("profiles").length() > 0)
@@ -117,6 +120,7 @@ class OfflineResumeTest {
                 val screen = scenario.gameScreen(game)
                 Acceptance.screenshot("$offId-verify-game")
                 assertEquals("the game resumes exactly where it was", marker.getString("screen"), screen)
+                marker.optJSONObject("adventure")?.let { scenario.verifyAdventure(it, offId) }
             } else {
                 notApplicableOnStarter(offId.uppercase().replace("OFF", "OFF-"), "the game and profile resume", info)
             }
@@ -176,3 +180,37 @@ private fun ActivityScenario<MainActivity>.ludexaStoreSnapshot(): JSONObject =
             "   return { id: r.id, profileId: r.profileId, gameId: r.gameId, mode: r.mode, seed: r.seed, status: r.status, revision: r.revision, game: game }; }).sort(byId); };" +
             "  tx.oncomplete = () => { db.close(); resolve(out); }; tx.onerror = () => reject(tx.error); }; })",
     ) as JSONObject
+
+private const val ADVENTURE_STAGE = "document.querySelector('[data-adventure-stage]')"
+private const val ADVENTURE_CLOCK = "Number($ADVENTURE_STAGE?.getAttribute('data-clock-ms') ?? 0)"
+private const val ADVENTURE_LEVEL = "(JSON.parse($ADVENTURE_STAGE?.getAttribute('data-hero') || '{}').level ?? 0)"
+
+/** Plays Retro Adventure's Classic campaign for a few seconds, pauses until Saved, then Save and exit (#91). */
+private fun ActivityScenario<MainActivity>.seedAdventure(): JSONObject {
+    open("/play/${GameDrivers.RETRO_ADVENTURE}?mode=classic")
+    awaitTrue("$ADVENTURE_CLOCK > 3000 && $ADVENTURE_LEVEL > 0", timeoutMs = 90_000)
+    js(
+        "(() => { const s = $ADVENTURE_STAGE; s.focus(); for (const t of ['keydown', 'keyup']) " +
+            "s.dispatchEvent(new KeyboardEvent(t, { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true })); return true; })()",
+    )
+    awaitTrue("document.querySelector('[data-pause-menu] [data-save-status]')?.getAttribute('data-save-status') === 'saved'", timeoutMs = 10_000)
+    val clockMs = js(ADVENTURE_CLOCK).toDouble().toLong()
+    val level = js(ADVENTURE_LEVEL).toDouble().toInt()
+    assertEquals("true", js("(() => { const b = [...document.querySelectorAll('[data-pause-menu] button')].find(x => x.textContent.trim() === 'Save and exit'); if (!b) return false; b.click(); return true; })()"))
+    awaitTrue("location.pathname === '/' && ${ShellContract.LIBRARY_READY}", timeoutMs = 10_000)
+    assertTrue("the library says where the campaign resumes", js("document.body.textContent.includes('Resume from start of level')") == "true")
+    Acceptance.log("adventure seed: level $level, ${clockMs} ms")
+    return JSONObject().put("clockMs", clockMs).put("level", level)
+}
+
+/** The campaign comes back on its level with at least its saved time (no refill, no reset). */
+private fun ActivityScenario<MainActivity>.verifyAdventure(seeded: JSONObject, offId: String) {
+    open("/play/${GameDrivers.RETRO_ADVENTURE}?mode=classic")
+    awaitTrue("$ADVENTURE_CLOCK > 0 && $ADVENTURE_LEVEL > 0", timeoutMs = 90_000)
+    val clockMs = js(ADVENTURE_CLOCK).toDouble().toLong()
+    val level = js(ADVENTURE_LEVEL).toDouble().toInt()
+    Acceptance.screenshot("$offId-verify-adventure")
+    assertEquals("Retro Adventure resumes on the level it was saved on", seeded.getInt("level"), level)
+    assertTrue("Retro Adventure keeps its campaign time (${seeded.getLong("clockMs")} → $clockMs ms)", clockMs >= seeded.getLong("clockMs"))
+}
+

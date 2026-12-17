@@ -35,6 +35,7 @@ import { attachGamepad, browserGamepadEnv, moveInMenu } from '../input/gamepad';
 import { attachKeyboard } from '../input/keyboard';
 import { clearInputOnLifecycle } from '../input/lifecycle';
 import { createAdventureRuntime } from '../runtime/adapter';
+import { ENGINE_VERSION } from '../runtime/engine-version';
 import { mountLegacySession } from '../runtime/legacy-runtime';
 import { preparePack } from '../runtime/pack';
 import type { AdventureRuntime } from '../runtime/adapter';
@@ -44,9 +45,9 @@ import { useLayoutMap } from './ControlsEditor';
 import { usePadSettings } from './usePadSettings';
 import { useTouchControls } from './useTouchControls';
 
-type Phase = { kind: 'loading' } | { kind: 'playing' } | { kind: 'error'; message: string };
+type Phase = { kind: 'loading' } | { kind: 'playing' } | { kind: 'error'; message: string } | { kind: 'needsContent'; packId: string; version: string };
 
-export default function GameView({ state, dispatch, services, theme, manifest, onExit }: GameViewProps<CampaignState, CampaignAction>): ReactElement {
+export default function GameView({ state, dispatch, services, theme, manifest, onExit, saveStatus, save }: GameViewProps<CampaignState, CampaignAction>): ReactElement {
   const host = useRef<HTMLDivElement>(null);
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' });
   const [paused, setPaused] = useState(false);
@@ -54,7 +55,7 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
   const bindingsRef = useRef(bindings);
   bindingsRef.current = bindings;
   const playing = useRef(false);
-  const control = useRef<{ runtime: AdventureRuntime; pause: () => void; resume: () => void } | null>(null);
+  const control = useRef<{ runtime: AdventureRuntime; pause: () => void; resume: () => void; syncClock: () => void } | null>(null);
   const layout = useLayoutMap();
   const [core, setCore] = useState<InputCore | null>(null);
   const tc = useTouchControls(services.settings);
@@ -64,7 +65,16 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
   const touch = tc.touch;
   const [editing, setEditing] = useState(false);
   const [context, setContext] = useState<HeroContext>('moving');
-  const entry = useRef({ level: state.level, health: state.health, maxHealth: state.maxHealth, elapsedMs: state.elapsedMs, clockStarted: state.clockStarted, rules: state.rules });
+  const entry = useRef({
+    level: state.level,
+    health: state.health,
+    maxHealth: state.maxHealth,
+    elapsedMs: state.elapsedMs,
+    clockStarted: state.clockStarted,
+    rules: state.rules,
+    contentPackId: state.contentPackId,
+    contentVersion: state.contentVersion,
+  });
   const servicesRef = useRef(services);
   servicesRef.current = services;
   const finished = state.status !== 'playing';
@@ -112,7 +122,7 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
       setPaused(false);
       container.focus({ preventScroll: true });
     };
-    control.current = { runtime, pause, resume };
+    control.current = { runtime, pause, resume, syncClock };
     const detachKeyboard = attachKeyboard({ surface: container, core: input, bindings: () => bindingsRef.current, active: () => playing.current });
     // The controller (#89): drives the hero while playing, moves through the pause menu
     // otherwise; losing the selected controller pauses.
@@ -154,7 +164,14 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
     void practicePackManifest()
       .then((manifest) => {
         lastLevel = Math.max(...manifest.levels.map((l) => l.number));
-        const { level, health, maxHealth, elapsedMs, clockStarted, rules } = entry.current;
+        const { level, health, maxHealth, elapsedMs, clockStarted, rules, contentPackId, contentVersion } = entry.current;
+        // A campaign plays only with the content it was started with; its save is kept either way.
+        if (contentPackId !== null && (contentPackId !== manifest.contentPackId || contentVersion !== manifest.contentVersion)) {
+          runtime.destroy();
+          setPhase({ kind: 'needsContent', packId: contentPackId, version: contentVersion ?? '' });
+          return;
+        }
+        void dispatchRef.current({ type: 'contentBound', contentPackId: manifest.contentPackId, contentVersion: manifest.contentVersion, engineVersion: ENGINE_VERSION });
         return runtime.start({
           timed: rules.timeLimitMs !== null,
           strength: rules.guardStrength,
@@ -214,11 +231,17 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
     },
     [services.settings],
   );
+  const saveAndExit = useCallback(async () => {
+    control.current?.syncClock();
+    const ok = save ? await save() : true;
+    if (ok) onExit?.();
+    return ok;
+  }, [save, onExit]);
   const hint = `${keyLabel(bindings.left[0] ?? 'ArrowLeft', layout)} and ${keyLabel(bindings.right[0] ?? 'ArrowRight', layout)} move, ${keyLabel(bindings.action[0] ?? 'ShiftLeft', layout)} for action, Esc pauses.`;
 
   const c = theme.colors;
   const stage = (
-    <div style={{ ...stageBoxStyle, display: phase.kind === 'error' || finished ? 'none' : 'block' }}>
+    <div style={{ ...stageBoxStyle, display: phase.kind === 'error' || phase.kind === 'needsContent' || finished ? 'none' : 'block' }}>
       <style>{STAGE_CSS}</style>
       <div
         ref={host}
@@ -239,6 +262,8 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
           gamepad={{ bindings: pad.bindings, onChange: pad.setBindings, deadZone: pad.deadZone, onDeadZoneChange: pad.setDeadZone }}
           onResume={() => control.current?.resume()}
           onExit={onExit}
+          saveStatus={saveStatus}
+          onSaveAndExit={onExit && save ? saveAndExit : undefined}
           touch={
             touch
               ? {
@@ -302,6 +327,18 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
         {hint}
       </p>
       {phase.kind === 'loading' && !finished && <p role="status">Loading…</p>}
+      {phase.kind === 'needsContent' && (
+        <div role="alert" data-needs-content style={{ textAlign: 'center', maxWidth: 560 }}>
+          <p>
+            This campaign was played with other game files (“{phase.packId}”, version {phase.version}), which are not on this device. Your saved campaign is kept. Import those files to go on with it, or start a new campaign.
+          </p>
+          {onExit && (
+            <button type="button" onClick={onExit} style={button}>
+              Back to library
+            </button>
+          )}
+        </div>
+      )}
       {phase.kind === 'error' && (
         <div role="alert" style={{ textAlign: 'center' }}>
           <p>The game could not start: {phase.message}</p>

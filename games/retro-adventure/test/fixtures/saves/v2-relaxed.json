@@ -1,0 +1,1 @@
+{ "saveSchemaVersion": 2, "state": { "mode": "relaxed", "level": 3, "health": null, "maxHealth": 4, "status": "playing", "deaths": 0, "levelsCompleted": 2, "levelsSkipped": 0, "moves": 6, "elapsedMs": 754320, "clockStarted": true, "rules": { "timeLimitMs": null, "guardStrength": 50, "credit": true } } }

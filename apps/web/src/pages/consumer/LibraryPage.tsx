@@ -5,6 +5,7 @@ import { useEffect, type ReactElement } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 
 import { preloadGameViews } from '../../services/gameViews';
+import { savedGameLine } from '../../services/saveSummary';
 import { playPath, useActiveSessions } from '../../services/sessions';
 import { relativeTime } from '../../services/time';
 import { GameCard } from './GameCard';
@@ -24,7 +25,7 @@ function ResumeCard({ session }: { session: GameSession }): ReactElement | null 
             {manifest.name}
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            {mode} · last played {relativeTime(session.updatedAt)}
+            {savedGameLine(game, session) ?? mode} · last played {relativeTime(session.updatedAt)}
           </Typography>
         </Box>
         <Button

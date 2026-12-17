@@ -88,10 +88,11 @@ describe('the campaign clock in the save', () => {
   it('upgrades a version 1 save: no time was kept, the mode keeps its default rules', () => {
     const v1 = { mode: 'classic', level: 2, health: 2, maxHealth: 3, status: 'playing', deaths: 1, levelsCompleted: 1, levelsSkipped: 0, moves: 4 };
     const s = engine.deserialize(v1, 1);
-    expect(s).toEqual({ ...v1, elapsedMs: 0, clockStarted: true, rules: rulesFor('classic') });
+    expect(s).toMatchObject({ ...v1, elapsedMs: 0, clockStarted: true, rules: rulesFor('classic') });
     expect(engine.deserialize({ ...v1, moves: 0 }, 1).clockStarted).toBe(false);
     expect(() => engine.deserialize({ ...v1, level: 0 }, 1)).toThrow(InvalidStateError);
     expect(() => migrateCampaign(v1, 7)).toThrow(InvalidStateError);
+    expect(() => migrateCampaign(v1, SAVE_SCHEMA_VERSION)).toThrow(InvalidStateError);
   });
 });
 

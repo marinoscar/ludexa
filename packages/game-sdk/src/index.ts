@@ -41,6 +41,7 @@ export type {
   SessionEvent,
   SessionSnapshot,
   SessionStatus,
+  PersistStatus,
   StartResult,
 } from './controller';
 export { createGameController } from './controller';

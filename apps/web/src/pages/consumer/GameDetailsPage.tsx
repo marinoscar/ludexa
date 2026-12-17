@@ -10,6 +10,7 @@ import { Link as RouterLink, useParams } from 'react-router-dom';
 import { useProfiles } from '../../services/profiles';
 import { playPath, useActiveSessions } from '../../services/sessions';
 import { loadSettingsPort, type LoadedSettingsPort } from '../../services/settingsPort';
+import { savedGameLine } from '../../services/saveSummary';
 import { relativeTime } from '../../services/time';
 
 /** A game's page: what it is, its modes, and Play or Resume per mode. */
@@ -65,7 +66,7 @@ export function GameDetailsPage(): ReactElement {
                     {mode.label}
                   </Typography>
                   <Typography variant="body2" color="text.secondary">
-                    {active ? `In progress · last played ${relativeTime(active.updatedAt)}` : 'New game'}
+                    {active ? `${(game && savedGameLine(game, active)) ?? 'In progress'} · last played ${relativeTime(active.updatedAt)}` : 'New game'}
                   </Typography>
                 </Box>
                 <Button

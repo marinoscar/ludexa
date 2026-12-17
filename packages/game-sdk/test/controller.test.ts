@@ -69,6 +69,27 @@ describe('createGameController', () => {
     expect((store.saves.get('session-1')?.state as { count: number }).count).toBe(5);
   });
 
+  it('says whether the latest state is saved, pending or failed, and save() retries (#91)', async () => {
+    const { controller, store } = setup();
+    await controller.start({ seed: 1 });
+    expect(controller.getSnapshot().saveStatus).toBe('saved');
+    const seen: string[] = [];
+    controller.subscribe((s) => seen.push(s.saveStatus));
+    store.failNextSave = new Error('disk full');
+    await controller.dispatch({ type: 'add', n: 2 });
+    expect(seen).toContain('pending');
+    expect(controller.getSnapshot().saveStatus).toBe('failed');
+    // A retry with nothing new writes the pending change and says so.
+    expect(await controller.save()).toBe(true);
+    expect(controller.getSnapshot().saveStatus).toBe('saved');
+    expect((store.saves.get('session-1')?.state as { count: number }).count).toBe(2);
+    store.failNextSave = new Error('disk full');
+    await controller.dispatch({ type: 'add', n: 1 });
+    store.failNextSave = new Error('still full');
+    expect(await controller.save()).toBe(false);
+    expect(controller.getSnapshot().saveStatus).toBe('failed');
+  });
+
   it('refuses actions while paused and counts active time only in the foreground from the first action', async () => {
     const { controller, clock } = setup();
     await controller.start({ seed: 1 });
