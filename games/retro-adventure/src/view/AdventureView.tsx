@@ -30,7 +30,7 @@ export function toCampaignAction(event: LegacyEvent, lastLevel: number): Campaig
   }
 }
 
-export default function AdventureView({ state, dispatch, theme, onExit }: GameViewProps<CampaignState, CampaignAction>): ReactElement {
+export default function AdventureView({ state, dispatch, theme, manifest, onExit }: GameViewProps<CampaignState, CampaignAction>): ReactElement {
   const host = useRef<HTMLDivElement>(null);
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' });
   const startLevel = useRef(state.level);
@@ -84,7 +84,7 @@ export default function AdventureView({ state, dispatch, theme, onExit }: GameVi
 
   const c = theme.colors;
   return (
-    <div data-game="retro-adventure" style={{ background: c.ground, color: c.text, minHeight: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, padding: 8 }}>
+    <div data-game="retro-adventure" role="region" aria-label={manifest.name} style={{ background: c.ground, color: c.text, minHeight: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, padding: 8 }}>
       <div
         ref={host}
         data-adventure-stage

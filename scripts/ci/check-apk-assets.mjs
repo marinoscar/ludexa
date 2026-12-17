@@ -87,6 +87,15 @@ const LOADED = 'js|mjs|css|woff2?|ttf|otf|png|svg|jpe?g|webp|gif|ico|avif|mp3|og
 const LOCAL_REF = new RegExp(String.raw`(?:["'\`(]|url\(\s*["']?)((?:\.{1,2}\/|\/(?!\/)|assets\/)[A-Za-z0-9_@~./-]+\.(?:${LOADED}))(?=["'\`)?#])`, 'g');
 
 /**
+ * Built files whose `assets/...` strings are content-pack keys, not URLs: Retro Adventure's
+ * legacy runtime (epic #75) asks its pack for files by key, the loader bridge answers from
+ * the prepared pack in memory, and the resolver refuses anything that is not a listed key
+ * (#81). The page never requests them, so they are not references. Only this classic
+ * script, which imports nothing, is listed.
+ */
+export const PACK_KEY_FILES = [/^assets\/retro-legacy-princejs-[A-Za-z0-9_-]+\.js$/];
+
+/**
  * The local paths one packaged file references, resolved against the web root (no leading `/`).
  *
  * @param {string} file - the referencing file, relative to the web root (`assets/index-x.js`).
@@ -94,6 +103,7 @@ const LOCAL_REF = new RegExp(String.raw`(?:["'\`(]|url\(\s*["']?)((?:\.{1,2}\/|\
  * @returns {string[]}
  */
 export function localReferences(file, text) {
+  if (PACK_KEY_FILES.some((re) => re.test(file))) return [];
   const refs = new Set();
   for (const match of text.matchAll(LOCAL_REF)) {
     const ref = match[1];
