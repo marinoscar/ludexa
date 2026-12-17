@@ -1,5 +1,5 @@
 import type { LocalStore, Profile } from '@ludexa/local-storage';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 
 import { openAppStore, type StorageHealth } from './appStore';
 
@@ -48,6 +48,16 @@ async function readProfiles(store: LocalStore, preferredId?: string): Promise<{ 
 export function ProfilesProvider({ children, fallback = null }: { children: ReactNode; fallback?: ReactNode }): ReactElement {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [dataVersion, setDataVersion] = useState(0);
+  // A page that saves on unmount (the play page's final flush) can resolve after the whole
+  // provider is gone (the app closing, a test's cleanup): its late `touch` or `reload` is
+  // then a no-op, never a state update on an unmounted tree.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     let live = true;
@@ -63,7 +73,7 @@ export function ProfilesProvider({ children, fallback = null }: { children: Reac
   const reload = useCallback(async (activeId?: string) => {
     if (!loaded) return;
     const next = await readProfiles(loaded.store, activeId ?? loaded.activeId);
-    setLoaded({ ...loaded, ...next });
+    if (mounted.current) setLoaded({ ...loaded, ...next });
   }, [loaded]);
 
   const value = useMemo<ProfilesValue | null>(() => {
@@ -89,7 +99,9 @@ export function ProfilesProvider({ children, fallback = null }: { children: Reac
         await store.updateProfile(id, { name: name.trim() });
         await reload();
       },
-      touch: () => setDataVersion((v) => v + 1),
+      touch: () => {
+        if (mounted.current) setDataVersion((v) => v + 1);
+      },
     };
   }, [loaded, dataVersion, reload]);
 
