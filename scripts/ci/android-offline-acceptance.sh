@@ -52,6 +52,19 @@ network_off() {
   adb shell svc data disable
 }
 
+# Waits up to 30 s for airplane mode on and no active default network (the radios take a
+# few seconds to go down), then asserts it.
+wait_offline() {
+  for _ in $(seq 1 30); do
+    if [ "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = "1" ] &&
+      ! adb shell dumpsys connectivity | grep -qE '^Active default network: [0-9]+'; then
+      break
+    fi
+    sleep 1
+  done
+  assert_offline "$1"
+}
+
 # Prints the device's network state; fails when airplane mode is off or a network is up.
 assert_offline() {
   local airplane active
@@ -90,8 +103,7 @@ screen_ready
 
 log "network off before the app exists on the device"
 network_off
-sleep 3
-assert_offline "before install" || exit 1
+wait_offline "before install" || exit 1
 
 log "clean install"
 adb uninstall "$APP_ID" >/dev/null 2>&1 || true
@@ -130,7 +142,7 @@ echo "boot_id before=$boot_before after=$boot_after"
 [ -n "$boot_after" ] && [ "$boot_before" != "$boot_after" ] || fail "the device did not reboot (same boot id)"
 sleep 5
 screen_ready
-assert_offline "after the reboot"
+wait_offline "after the reboot"
 instrument off04-verify 1 -e class "$PKG.OfflineResumeTest#off04_verify_profilesAndSavesAfterReboot"
 assert_offline "at the end"
 
