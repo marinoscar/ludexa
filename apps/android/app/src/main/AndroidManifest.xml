@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ludexa's bundled offline runtime (#10). Permissions: INTERNET only, for optional backup
+     sync (VISION §7); the launch path never uses the network. Nothing else is requested:
+     no SMS, contacts, location, microphone, camera or notifications.
+     docs/decisions/android-bundled-runtime.md has the review of every attribute below. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- androidx.core declares this signature permission for ContextCompat.registerReceiver on
+         Android 12 and older. The app registers no receiver, so it is removed: the merged
+         manifest carries INTERNET and nothing else. -->
+    <permission
+        android:name="${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+        tools:node="remove" />
+    <uses-permission
+        android:name="${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+        tools:node="remove" />
+
+    <application
+        android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:hasFragileUserData="true"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="@string/app_name"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Ludexa"
+        android:usesCleartextTraffic="false"
+        tools:targetApi="35">
+
+        <!-- No usage metrics from the WebView: Ludexa has no tracking of any kind (AGENTS.md). -->
+        <meta-data
+            android:name="android.webkit.WebView.MetricsOptOut"
+            android:value="true" />
+
+        <!-- configChanges: rotation, folding, resizing and theme changes reach the running
+             WebView instead of recreating the activity, so a game in progress keeps its page. -->
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard|navigation|density|uiMode"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

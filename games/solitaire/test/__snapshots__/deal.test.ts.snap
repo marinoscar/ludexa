@@ -1,0 +1,67 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`deal (record section 7, R2) > the same seed gives the same full deal (snapshot of several seeds) > seed 0 1`] = `
+"stock ad ac qc 8c 10d kd 3h 4h 8d qd jc 5c jh 3d 2h 4s 6s 9d 7d 2s 10s 8s 10c 3c
+T0 5S
+T1 qs JD
+T2 kh 7c 6D
+T3 2c 3s 4c QH
+T4 ks kc 5d 7h 7S
+T5 5h 10h 8h ah 9c 2D
+T6 6h 9h 6c 4d js as 9S"
+`;
+
+exports[`deal (record section 7, R2) > the same seed gives the same full deal (snapshot of several seeds) > seed 1 1`] = `
+"stock 7h ac ah 10s 8s ad 3h ks 6d 4s 7d 8d 6c 3d 10c as 5d 3c 9s kd qh jh 2c kc
+T0 QD
+T1 6s 3S
+T2 jd 7c 9H
+T3 jc 4h qc 9C
+T4 5s 10h 4c 2d 7S
+T5 6h 10d js 5c kh 8C
+T6 qs 2s 8h 2h 5h 9d 4D"
+`;
+
+exports[`deal (record section 7, R2) > the same seed gives the same full deal (snapshot of several seeds) > seed 2 1`] = `
+"stock kh 4d 2d ah 4s 4h 10d qs 9h 5c 8h 9c 6s 7h 7s 6c qd kc 3s 2c 8s ks 4c jh
+T0 7C
+T1 3c 6D
+T2 2s 5d AS
+T3 6h qh 5s 10C
+T4 8d 9d 10h 5h 3H
+T5 9s ad 2h 8c jd QC
+T6 10s js 7d jc 3d kd AC"
+`;
+
+exports[`deal (record section 7, R2) > the same seed gives the same full deal (snapshot of several seeds) > seed 42 1`] = `
+"stock 6h 10d 4s 7h 9c qd kc 3h kh 8d jc jh 4h qc 8c 6d 8s 9d ac 3d ah 2c 5d 8h
+T0 3S
+T1 9s JS
+T2 2d 10h 4D
+T3 kd 5s 2s 10S
+T4 ks jd qs 10c 6S
+T5 9h 3c 2h as 7s 5C
+T6 7c ad 6c 4c 7d 5h QH"
+`;
+
+exports[`deal (record section 7, R2) > the same seed gives the same full deal (snapshot of several seeds) > seed 123456789 1`] = `
+"stock ad js as jc 2d 10h 8s kc ac 7c 3d 5d 10d 4s 6d 5h 9d 9s ah 2h 2c 6s qs jh
+T0 KD
+T1 9c 7H
+T2 kh 6h 10S
+T3 3h qd 2s 7S
+T4 4d qh 5s 6c 5C
+T5 3s 4h 4c 10c 8h 8C
+T6 jd qc 3c 7d 9h 8d KS"
+`;
+
+exports[`deal (record section 7, R2) > the same seed gives the same full deal (snapshot of several seeds) > seed 4294967295 1`] = `
+"stock 8s 10c 10h ks 2s kd 6h 9d 6c 4s jh 8c ad 3h 6d 2h 7h 4c 5c kc 4h kh jd qd
+T0 8H
+T1 2c QC
+T2 7s 10s AH
+T3 2d 10d qs 9C
+T4 4d 3d qh 6s AC
+T5 js 7d 5h 5s 9s AS
+T6 8d 5d 3s jc 7c 3c 9H"
+`;
