@@ -117,6 +117,18 @@ jobs:
           name: shell-e2e
           path: ${{ runner.temp }}/shots
           if-no-files-found: ignore
+      - name: Solitaire board e2e (headful, xvfb)
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+          SHOTS_DIR: ${{ runner.temp }}/shots-solitaire
+        run: npm run e2e:solitaire-board --workspace=web
+      - name: Upload Solitaire board e2e evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: solitaire-board-e2e
+          path: ${{ runner.temp }}/shots-solitaire
+          if-no-files-found: ignore
 
       # The db tier: the whole app against the migrated, seeded database.
       - run: npm run prisma:migrate --workspace=api

@@ -10,6 +10,12 @@ export interface GameViewProps<State, Action> {
   readonly services: GameServices;
   readonly theme: GameTheme;
   readonly manifest: GameManifest;
+  /**
+   * The session's active play time in milliseconds (the controller's `activeMs()`),
+   * for a timer on screen. Optional: a host that has no session clock omits it and
+   * the view hides its timer. Never used by rules.
+   */
+  readonly activeMs?: () => number;
 }
 
 /**

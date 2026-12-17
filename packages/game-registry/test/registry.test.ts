@@ -9,10 +9,23 @@ const withManifest = (patch: Record<string, unknown>): AnyGameModule => ({
 });
 
 describe('the build registry', () => {
-  it('registers the test game', () => {
-    expect(listGames().map((g) => g.manifest.id)).toEqual(['test-game']);
+  it('registers Solitaire and the test game', () => {
+    expect(listGames().map((g) => g.manifest.id)).toEqual(['solitaire', 'test-game']);
+    expect(getGame('solitaire')?.manifest.name).toBe('Solitaire');
     expect(getGame('test-game')?.manifest.name).toBe('Tally');
     expect(getGame('nope')).toBeUndefined();
+  });
+
+  it('loads the Solitaire view from the bundle', async () => {
+    const view = await getGame('solitaire')!.loadView();
+    expect(typeof view.default).toBe('function');
+  });
+
+  it('gives Solitaire its new-game options and its save summary', () => {
+    const solitaire = getGame('solitaire')!;
+    expect(solitaire.defaultOptions?.('draw-3')).toMatchObject({ drawMode: 3, scoring: 'standard' });
+    expect(solitaire.defaultOptions?.('draw-1')).toMatchObject({ drawMode: 1 });
+    expect(typeof solitaire.summarizeSave).toBe('function');
   });
 });
 

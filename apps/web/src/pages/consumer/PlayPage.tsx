@@ -163,6 +163,7 @@ function GameRunner({ game }: { game: AnyGameModule }): ReactElement {
             services={loaded.session.services}
             theme={manifest.theme}
             manifest={manifest}
+            activeMs={() => loaded.session.controller.activeMs()}
           />
         ) : (
           <Box sx={{ flex: 1, display: 'grid', placeItems: 'center' }}>
