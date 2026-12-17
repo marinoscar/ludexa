@@ -81,7 +81,7 @@ function ProfileRow({ profile, active }: { profile: Profile; active: boolean }):
 
 /** Local profiles: each keeps its own saves, results and settings on this device. No account needed. */
 export function ProfilesPage(): ReactElement {
-  const { profiles, activeProfile, createProfile, switchProfile } = useProfiles();
+  const { profiles, activeProfile, createProfile } = useProfiles();
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const add = async (event: FormEvent) => {
@@ -89,8 +89,8 @@ export function ProfilesPage(): ReactElement {
     const problem = validName(name);
     if (problem) return setError(problem);
     try {
-      const profile = await createProfile(name);
-      await switchProfile(profile.id);
+      // One update: the new profile appears already active (never as a row with a Switch button).
+      await createProfile(name, { activate: true });
       setName('');
       setError(null);
     } catch {

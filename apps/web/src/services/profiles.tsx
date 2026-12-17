@@ -14,7 +14,11 @@ export interface ProfilesValue {
   /** Bumped whenever a profile's data may have changed (a game was played): lists re-read. */
   readonly dataVersion: number;
   switchProfile(id: string): Promise<void>;
-  createProfile(name: string): Promise<Profile>;
+  /**
+   * Create a profile. With `activate`, it is also made the active profile before the
+   * list re-renders, so it never shows as an inactive row (with a Switch button) in between.
+   */
+  createProfile(name: string, options?: { readonly activate?: boolean }): Promise<Profile>;
   renameProfile(id: string, name: string): Promise<void>;
   /** Tell readers that saves or results changed. */
   touch(): void;
@@ -75,9 +79,10 @@ export function ProfilesProvider({ children, fallback = null }: { children: Reac
         await store.setSetting({ kind: 'global' }, ACTIVE_PROFILE_SETTING, id).catch(() => undefined);
         await reload(id);
       },
-      async createProfile(name) {
+      async createProfile(name, options) {
         const profile = await store.createProfile({ name: name.trim() });
-        await reload();
+        if (options?.activate) await store.setSetting({ kind: 'global' }, ACTIVE_PROFILE_SETTING, profile.id).catch(() => undefined);
+        await reload(options?.activate ? profile.id : undefined);
         return profile;
       },
       async renameProfile(id, name) {
