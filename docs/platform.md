@@ -4,7 +4,7 @@ Offline-first games for everyone
 
 [![CI](https://github.com/marinoscar/ludexa/actions/workflows/ci.yml/badge.svg)](https://github.com/marinoscar/ludexa/actions/workflows/ci.yml)
 
-This app was started from the platform starter. The platform (sign-in, users and organizations, settings, the job queue, the admin Doctor, the CLI, the Compose and nginx stack) comes from the published `@marinoscar/platform-*` packages. This repository holds only what is yours: the composition (`apps/api/src/platform/`, `apps/web/src/App.tsx`, `apps/cli/src/app.ts`), your domain code, and your appearance.
+This app was started from the platform starter. The platform (sign-in, users and organizations, settings, the job queue, the admin Doctor, the CLI, the Compose and nginx stack) comes from the published `@marinoscar/platform-*` packages. This repository holds only what is yours: the composition (`apps/api/src/platform/`, `apps/web/src/routes.tsx` and `apps/web/src/account/AccountApp.tsx`, `apps/cli/src/app.ts`), your domain code, and your appearance.
 
 **Never edit platform code here.** There is none to edit: it lives in `node_modules`. When the platform lacks a seam you need, ask for it upstream with a [seam request](https://github.com/marinoscar/EnterpriseAppBase/issues/new?template=seam_request.yml); see [Changing the platform](#changing-the-platform).
 
@@ -71,7 +71,7 @@ npm run test:db --workspace=api   # the whole app against a migrated, seeded Pos
 4. **A job.** Anything that outlives a request is a registered job handler (`notes-archive.job.ts`); a `@Cron` only decides whether work is due and enqueues it. A job `type` is permanent once jobs of it exist. Catalog: [jobs](https://github.com/marinoscar/EnterpriseAppBase/blob/main/packages/platform-api/src/jobs/README.md#extension-point-catalog).
 5. **A Doctor check.** One read-only provider that registers itself (`notes.doctor-check.ts`); it appears at `/admin/settings/doctor`. Catalog: [doctor](https://github.com/marinoscar/EnterpriseAppBase/blob/main/packages/platform-api/src/doctor/README.md#extension-point-catalog).
 
-Then add the module to `apps/api/src/app.module.ts`, its page to `apps/web/src/App.tsx`, and tests beside the notes ones.
+Then add the module to `apps/api/src/app.module.ts`, its page to `apps/web/src/account/AccountApp.tsx` (an account or admin page; a consumer page goes in `apps/web/src/routes.tsx`), and tests beside the notes ones.
 
 ## Optional slices
 
