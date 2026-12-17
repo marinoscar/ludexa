@@ -10,6 +10,7 @@ import configuration from './config/configuration';
 import { NotesModule } from './notes/notes.module';
 import { PLATFORM_MODULES } from './platform/platform';
 import { PrismaModule } from './prisma/prisma.service';
+import { SyncModule } from './sync/sync.module';
 
 /**
  * The root module: framework modules, the platform (src/platform/platform.ts)
@@ -25,6 +26,7 @@ import { PrismaModule } from './prisma/prisma.service';
     ...PLATFORM_MODULES,
     // The app's features.
     NotesModule,
+    SyncModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: ZodValidationPipe },

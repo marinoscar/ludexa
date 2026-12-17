@@ -22,8 +22,8 @@ describe('a scripted winning game', () => {
       const r = play(g, action as SolitaireAction);
       if ('error' in r) throw new Error(`step ${i} refused: ${r.error}`);
       if (r.records[0].to.startsWith('F')) toFoundation++;
-      // Save and resume mid-game (save schema v2): the replay continues identically.
-      g = deserialize(JSON.parse(JSON.stringify(serialize(r.game))), 2);
+      // Save and resume mid-game (save schema v3): the replay continues identically.
+      g = deserialize(JSON.parse(JSON.stringify(serialize(r.game))), 3);
       expect(g).toEqual(r.game);
     });
     const s = g.board;

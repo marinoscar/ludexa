@@ -9,6 +9,7 @@ import {
   isStorageError,
   StorageError,
   type ExportDocument,
+  type GameResult,
   type LocalStore,
   type Profile,
 } from '../src/index.js';
@@ -400,6 +401,95 @@ export function runContractSuite(name: string, factory: HarnessFactory): void {
         await expectStorageError(h.store.getSession(p.id, 'broken-1'), 'corrupt_record');
         await h.store.quarantineSession(p.id, 'broken-1', 'shape');
         expect(await h.getRaw('sessions', 'broken-1')).toMatchObject({ id: 'broken-1', status: 'corrupt' });
+      });
+    });
+
+    describe('applying pulled records (cloud sync)', () => {
+      const remoteResult = (profileId: string, over: Partial<GameResult> = {}): GameResult => ({
+        id: crypto.randomUUID(),
+        profileId,
+        gameId: 'solitaire',
+        sessionId: crypto.randomUUID(),
+        mode: 'klondike',
+        seed: 3,
+        outcome: 'won',
+        score: 50,
+        data: { cards: 52 },
+        finishedAt: '2026-12-01T10:00:00.000Z',
+        ...over,
+      });
+
+      it('inserts results with no session and no outbox entry, idempotently', async () => {
+        const { store } = await factory();
+        const p = await store.ensureDefaultProfile();
+        const r = remoteResult(p.id);
+        expect(await store.applyRemote({ results: [r] })).toMatchObject({ results: 1, skipped: 0 });
+        expect(await store.applyRemote({ results: [r, { ...r, id: crypto.randomUUID() }] })).toMatchObject({ results: 0, skipped: 2 });
+        expect(await store.listResults(p.id)).toEqual([r]);
+        expect(await store.listOutbox()).toEqual([]);
+      });
+
+      it('creates a missing profile once and skips records of profiles it does not have', async () => {
+        const { store } = await factory();
+        const own = await store.ensureDefaultProfile();
+        const id = crypto.randomUUID();
+        const summary = await store.applyRemote({ profiles: [{ id, name: 'Player B' }], results: [remoteResult(id), remoteResult(crypto.randomUUID())] });
+        expect(summary).toMatchObject({ profiles: 1, results: 1, skipped: 1 });
+        expect((await store.getProfile(id))?.isDefault).toBe(false);
+        expect((await store.getProfile(own.id))?.isDefault).toBe(true);
+        await store.applyRemote({ profiles: [{ id, name: 'Renamed' }] });
+        expect((await store.getProfile(id))?.name).toBe('Player B');
+      });
+
+      it('merges achievement unlocks as a set, keeping the earliest unlock', async () => {
+        const { store } = await factory();
+        const p = await store.ensureDefaultProfile();
+        const { unlock } = await store.unlockAchievement({ profileId: p.id, gameId: 'solitaire', achievementId: 'first', unlockedAt: '2026-12-05T00:00:00.000Z' }, { outbox: false });
+        const earlier = { ...unlock, id: crypto.randomUUID(), unlockedAt: '2026-12-01T00:00:00.000Z' };
+        const other = { ...unlock, id: crypto.randomUUID(), achievementId: 'second' };
+        expect(await store.applyRemote({ achievements: [earlier, other] })).toMatchObject({ achievements: 2 });
+        expect(await store.applyRemote({ achievements: [earlier, other, { ...unlock, unlockedAt: '2026-12-09T00:00:00.000Z' }] })).toMatchObject({ achievements: 0, skipped: 3 });
+        const list = await store.listAchievements(p.id);
+        expect(list.map((a) => [a.achievementId, a.unlockedAt])).toEqual([
+          ['first', '2026-12-01T00:00:00.000Z'],
+          ['second', '2026-12-05T00:00:00.000Z'],
+        ]);
+        expect(list.find((a) => a.achievementId === 'first')?.id).toBe(unlock.id);
+        expect(await store.listOutbox()).toEqual([]);
+      });
+
+      it('applies a setting per key when it is at least as new, and applies tombstones', async () => {
+        const { store } = await factory();
+        const p = await store.ensureDefaultProfile();
+        const scope = { kind: 'game', profileId: p.id, gameId: 'solitaire' } as const;
+        await store.setSetting(scope, 'drawCount', 3, { outbox: false });
+        const at = (await store.listSettings(scope))[0].updatedAt;
+        const later = new Date(Date.parse(at) + 1000).toISOString();
+        const earlier = new Date(Date.parse(at) - 1000).toISOString();
+        expect(await store.applyRemote({ settings: [{ scope, key: 'drawCount', value: 1, updatedAt: earlier, deleted: false }] })).toMatchObject({ settings: 0, skipped: 1 });
+        expect(await store.getSetting(scope, 'drawCount')).toBe(3);
+        await store.applyRemote({ settings: [{ scope, key: 'drawCount', value: 1, updatedAt: later, deleted: false }, { scope, key: 'sound', value: false, updatedAt: later, deleted: false }] });
+        expect(await store.getSetting(scope, 'drawCount')).toBe(1);
+        expect(await store.getSetting(scope, 'sound')).toBe(false);
+        expect(await store.applyRemote({ settings: [{ scope, key: 'sound', value: false, updatedAt: later, deleted: false }] })).toMatchObject({ settings: 0, skipped: 1 });
+        await store.applyRemote({ settings: [{ scope, key: 'sound', value: null, updatedAt: new Date(Date.parse(later) + 1000).toISOString(), deleted: true }] });
+        expect(await store.getSetting(scope, 'sound')).toBeUndefined();
+        expect(await store.applyRemote({ settings: [{ scope: { kind: 'global' } as never, key: 'x', value: 1, updatedAt: later, deleted: false }] })).toMatchObject({ skipped: 1 });
+        expect(await store.getSetting({ kind: 'global' }, 'x')).toBeUndefined();
+        expect(await store.listOutbox()).toEqual([]);
+      });
+
+      it('keeps a queued local deletion that is newer than a pulled value', async () => {
+        const { store } = await factory();
+        const p = await store.ensureDefaultProfile();
+        const scope = { kind: 'profile', profileId: p.id } as const;
+        await store.setSetting(scope, 'theme', 'dark', { outbox: false });
+        await store.deleteSetting(scope, 'theme');
+        const [tombstone] = await store.listOutbox();
+        const deletedAt = (tombstone.payload as { updatedAt: string }).updatedAt;
+        const older = new Date(Date.parse(deletedAt) - 1000).toISOString();
+        expect(await store.applyRemote({ settings: [{ scope, key: 'theme', value: 'light', updatedAt: older, deleted: false }] })).toMatchObject({ skipped: 1 });
+        expect(await store.getSetting(scope, 'theme')).toBeUndefined();
       });
     });
 

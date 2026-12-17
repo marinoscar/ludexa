@@ -31,12 +31,18 @@ import type { Prisma } from '@prisma/client';
 export const APP_USER_DATA_CATEGORIES: readonly UserDataCategoryDef[] = [
   { id: 'notes', label: 'Notes', description: 'Every note you wrote.', content: true },
   { id: 'documents', label: 'Documents', description: 'Every document you wrote.', content: true },
+  { id: 'game-backup', label: 'Game backup', description: 'Your backed-up game results, achievements and settings (the copies on your devices stay).', content: true },
 ];
 
 /** One keep-or-delete decision per user-owned model. */
 export const APP_USER_DATA_MODELS: readonly UserDataModelHint<Prisma.ModelName>[] = [
   { model: 'Note', category: 'notes' },
   { model: 'Document', category: 'documents' },
+  { model: 'SyncResult', category: 'game-backup' },
+  { model: 'SyncAchievement', category: 'game-backup' },
+  { model: 'SyncSetting', category: 'game-backup' },
+  { model: 'SyncOperation', category: 'game-backup' },
+  { model: 'SyncCursor', category: 'game-backup' },
 ];
 
 /** Narrow scopes, such as "delete my notes" (none by default: the built-in scopes cover every category). */

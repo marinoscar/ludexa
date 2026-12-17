@@ -78,7 +78,7 @@ ludexa/
 │   ├── game-registry/    # Build-time registration
 │   ├── game-ui/          # Reusable game components
 │   ├── local-storage/    # Persistence abstractions and migrations
-│   └── cloud-sync/       # Durable outbox and reconciliation
+│   └── cloud-sync/       # Backup sync client: outbox drain, retries, pull (docs/sync.md)
 ├── docs/brand/           # Mark, wordmark, color tokens and game themes
 ├── docs/decisions/       # Design records (Solitaire rules and scoring)
 ├── infra/                # EAB deployment configuration

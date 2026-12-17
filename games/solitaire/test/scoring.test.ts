@@ -192,6 +192,8 @@ describe('displayScore and the result', () => {
       moves: 120,
       moveScore: 600,
       hintsUsed: 0,
+      undosUsed: 0,
+      redosUsed: 0,
     };
     expect(scoreResult(base, 125_400)).toMatchObject({ activeTimeMs: 125_400, seconds: 125, score: 6176 });
     expect(scoreResult({ ...base, timed: false }, 125_400).score).toBe(600);
