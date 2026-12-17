@@ -87,13 +87,14 @@ const LOADED = 'js|mjs|css|woff2?|ttf|otf|png|svg|jpe?g|webp|gif|ico|avif|mp3|og
 const LOCAL_REF = new RegExp(String.raw`(?:["'\`(]|url\(\s*["']?)((?:\.{1,2}\/|\/(?!\/)|assets\/)[A-Za-z0-9_@~./-]+\.(?:${LOADED}))(?=["'\`)?#])`, 'g');
 
 /**
- * Built files whose `assets/...` strings are content-pack keys, not URLs: Retro Adventure's
- * legacy runtime (epic #75) asks its pack for files by key, the loader bridge answers from
- * the prepared pack in memory, and the resolver refuses anything that is not a listed key
- * (#81). The page never requests them, so they are not references. Only this classic
- * script, which imports nothing, is listed.
+ * Built files whose path-like strings are not references the page loads (Retro Adventure,
+ * epic #75). Both are classic scripts that import nothing:
+ * - the legacy runtime names content-pack keys (`assets/...`); the loader bridge answers
+ *   them from the prepared pack in memory and the resolver refuses anything else (#81);
+ * - Phaser 2.6.2's build bundles the p2 physics library with its browserify module ids
+ *   and its own package.json metadata (`./src/p2.js`, `../package.json`), never fetched.
  */
-export const PACK_KEY_FILES = [/^assets\/retro-legacy-princejs-[A-Za-z0-9_-]+\.js$/];
+export const NOT_REFERENCE_FILES = [/^assets\/retro-legacy-princejs-[A-Za-z0-9_-]+\.js$/, /^assets\/phaser\.min-[A-Za-z0-9_-]+\.js$/];
 
 /**
  * The local paths one packaged file references, resolved against the web root (no leading `/`).
@@ -103,7 +104,7 @@ export const PACK_KEY_FILES = [/^assets\/retro-legacy-princejs-[A-Za-z0-9_-]+\.j
  * @returns {string[]}
  */
 export function localReferences(file, text) {
-  if (PACK_KEY_FILES.some((re) => re.test(file))) return [];
+  if (NOT_REFERENCE_FILES.some((re) => re.test(file))) return [];
   const refs = new Set();
   for (const match of text.matchAll(LOCAL_REF)) {
     const ref = match[1];
