@@ -1,0 +1,13 @@
+# The images are built from the repository root (infra/compose/base.compose.yml:
+# context ../..). Nothing installed or built on the host enters an image: each
+# Dockerfile runs its own `npm ci` and build.
+**/node_modules
+**/dist
+**/e2e/results
+**/.vite
+.git
+apps/android/**/build
+apps/android/.gradle
+infra/compose/.env
+infra/compose/.env.*
+!infra/compose/.env.example

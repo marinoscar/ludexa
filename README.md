@@ -96,7 +96,7 @@ See [EAB](https://github.com/marinoscar/EnterpriseAppBase) and [Hexactra](https:
 
 ## Getting started
 
-Ludexa is an npm monorepo on the [EAB starter](docs/platform.md) and the published `@marinoscar/platform-*` packages. It needs **Node 24** (`.nvmrc`) and, for the optional API, PostgreSQL 16 (Docker or local).
+Ludexa is an npm monorepo on the [EAB starter](docs/platform.md) and the published `@marinoscar/platform-*` packages. It needs **Node 24** (`.nvmrc`) and, for the optional API, PostgreSQL 16 (Docker or local; a deployment uses PostgreSQL 17, see [docs/runbooks/deploy.md](docs/runbooks/deploy.md#database-version)).
 
 ```bash
 git clone https://github.com/marinoscar/ludexa.git
@@ -128,7 +128,7 @@ Run the web app (Vite on http://localhost:5173, proxying `/api` to http://localh
 npm run dev --workspace=web
 ```
 
-The full stack (API, web, nginx, PostgreSQL) runs with Docker Compose; the platform guide has the steps: [docs/platform.md, "Run it"](docs/platform.md#run-it).
+The full stack (API, web, nginx, PostgreSQL) runs with Docker Compose; the platform guide has the steps: [docs/platform.md, "Run it"](docs/platform.md#run-it). Deploying it to a server, updating, rolling back and restoring a backup: [docs/runbooks/deploy.md](docs/runbooks/deploy.md).
 
 Read [VISION.MD](VISION.MD) for the product requirements, UX direction, architecture, game contracts, acceptance tests and roadmap.
 
