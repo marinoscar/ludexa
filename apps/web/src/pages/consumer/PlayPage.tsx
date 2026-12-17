@@ -2,12 +2,13 @@ import ArrowBackRounded from '@mui/icons-material/ArrowBackRounded';
 import ReplayRounded from '@mui/icons-material/ReplayRounded';
 import { Alert, Box, Button, CircularProgress, IconButton, Stack, Typography } from '@mui/material';
 import { getGame, type AnyGameModule } from '@ludexa/game-registry';
-import type { GameViewProps, SessionSnapshot } from '@ludexa/game-sdk';
+import type { GameViewProps, NewGameRequest, SessionSnapshot } from '@ludexa/game-sdk';
 import { useEffect, useState, type ComponentType, type ReactElement } from 'react';
-import { Link as RouterLink, useParams, useSearchParams } from 'react-router-dom';
+import { Link as RouterLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import { loadGameView } from '../../services/gameViews';
 import { openPlaySession, type PlaySession } from '../../services/playSession';
+import { playPath } from '../../services/sessions';
 import { useProfiles } from '../../services/profiles';
 import { focusStyles, SkipLink } from '../../shell/ConsumerShell';
 import { GameNotFound } from './GameDetailsPage';
@@ -42,8 +43,9 @@ export function PlayPage(): ReactElement {
 function GameRunner({ game }: { game: AnyGameModule }): ReactElement {
   const { manifest } = game;
   const [params] = useSearchParams();
+  const navigate = useNavigate();
+  // A missing or unknown mode opens the player's preferred one (the session resolves it from settings).
   const requested = params.get('mode');
-  const mode = manifest.modes.some((m) => m.id === requested) ? requested! : manifest.modes[0]!.id;
   const { store, health, activeProfile, touch } = useProfiles();
   const [round, setRound] = useState(0);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -65,7 +67,7 @@ function GameRunner({ game }: { game: AnyGameModule }): ReactElement {
             game,
             store,
             profileId: activeProfile.id,
-            mode,
+            mode: requested,
             onStorageFailure: () => live && setStorageFailed(true),
             onSnapshot: (next) => live && setSnapshot(next),
           }),
@@ -105,16 +107,27 @@ function GameRunner({ game }: { game: AnyGameModule }): ReactElement {
     };
     // `touch` and `game` are stable for a page; a new round, profile or mode is a new session.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [manifest.id, store, activeProfile.id, mode, round]);
+  }, [manifest.id, store, activeProfile.id, requested, round]);
 
-  const newGame = async () => {
+  const mode = loaded?.session.mode ?? requested ?? '';
+
+  /**
+   * New game. With another mode (the view's settings sheet, #26): open that mode, whose
+   * game in progress stays saved like this one (one per profile and mode). Otherwise the
+   * game in progress ends and a new one is dealt with the settings as they are now.
+   */
+  const newGame = async (request?: NewGameRequest) => {
+    if (request?.mode && request.mode !== mode && manifest.modes.some((m) => m.id === request.mode)) {
+      navigate(playPath(manifest.id, request.mode));
+      return;
+    }
     const controller = loaded?.session.controller;
     if (controller && controller.getSnapshot().status !== 'finished') await controller.abandon().catch(() => undefined);
     setRound((r) => r + 1);
   };
 
   const finished = snapshot?.status === 'finished';
-  const modeLabel = manifest.modes.find((m) => m.id === mode)?.label ?? mode;
+  const modeLabel = manifest.modes.find((m) => m.id === mode)?.label ?? '';
 
   return (
     <Box sx={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column', bgcolor: c.ground, color: c.text }}>
@@ -129,10 +142,12 @@ function GameRunner({ game }: { game: AnyGameModule }): ReactElement {
         </IconButton>
         <Typography component="p" sx={{ flex: 1, minWidth: 0, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {manifest.name}
-          <Box component="span" sx={{ color: c.muted, fontWeight: 400 }}>
-            {' · '}
-            {modeLabel}
-          </Box>
+          {modeLabel && (
+            <Box component="span" sx={{ color: c.muted, fontWeight: 400 }}>
+              {' · '}
+              {modeLabel}
+            </Box>
+          )}
         </Typography>
         <Button
           onClick={() => void newGame()}
@@ -164,7 +179,7 @@ function GameRunner({ game }: { game: AnyGameModule }): ReactElement {
             theme={manifest.theme}
             manifest={manifest}
             activeMs={() => loaded.session.controller.activeMs()}
-            onNewGame={() => void newGame()}
+            onNewGame={(request?: NewGameRequest) => void newGame(request)}
           />
         ) : (
           <Box sx={{ flex: 1, display: 'grid', placeItems: 'center' }}>
