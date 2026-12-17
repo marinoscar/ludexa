@@ -57,7 +57,10 @@ class OfflineResumeTest {
             info.assertExpectedShell()
             val marker = JSONObject().put("token", token)
             if (info.shell == "ludexa") {
-                val game = info.games.first()
+                // The resume halves play Tally, by its id (never "the first card": the library's
+                // order follows the registry and changed when Solitaire was registered, #47).
+                val game = GameDrivers.TALLY
+                assertTrue("OFF-03/OFF-04 resume Tally, which this build must register (games: ${info.games})", game in info.games)
                 scenario.open("/play/$game")
                 scenario.awaitTrue(ShellContract.gameStarted(game), timeoutMs = 10_000)
                 if (scenario.js(ShellContract.GAME_OVER) == "true") {
