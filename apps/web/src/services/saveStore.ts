@@ -1,5 +1,5 @@
 import { RevisionConflictError, type GameResultRecord, type SaveStorePort, type StoredSave } from '@ludexa/game-sdk';
-import { ConflictError, isStorageError, type GameSession, type LocalStore, type ResultOutcome } from '@ludexa/local-storage';
+import { ConflictError, isStorageError, type GameResult, type GameSession, type LocalStore, type ResultOutcome } from '@ludexa/local-storage';
 
 import { unwrapState, wrapState } from './envelope';
 
@@ -24,6 +24,27 @@ const numberField = (value: unknown, key: string): number | undefined => {
 export function outcomeOf(result: unknown): ResultOutcome {
   const outcome = typeof result === 'object' && result !== null ? (result as { outcome?: unknown }).outcome : undefined;
   return OUTCOMES.includes(outcome as ResultOutcome) ? (outcome as ResultOutcome) : 'won';
+}
+
+/**
+ * A stored result as the SDK's `GameResultRecord` (the inverse of `recordResult` below):
+ * the game's own result is `data.result`, the active time `activeTimeMs`. What a game's
+ * results screen and statistics read (#24, #27).
+ */
+export function toResultRecord(stored: GameResult): GameResultRecord {
+  const data = typeof stored.data === 'object' && stored.data !== null ? (stored.data as { gameVersion?: unknown; result?: unknown }) : {};
+  return {
+    id: stored.id,
+    sessionId: stored.sessionId,
+    profileId: stored.profileId,
+    gameId: stored.gameId,
+    gameVersion: typeof data.gameVersion === 'string' ? data.gameVersion : '',
+    mode: stored.mode,
+    seed: stored.seed,
+    result: data.result ?? null,
+    activeMs: stored.activeTimeMs ?? 0,
+    finishedAt: epoch(stored.finishedAt),
+  };
 }
 
 /** A local-storage session as the SDK's `StoredSave`. */

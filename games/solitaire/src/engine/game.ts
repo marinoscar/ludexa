@@ -27,8 +27,15 @@ export interface HistoryEntry {
 /** R15: undo and redo. They are not actions: they never enter the history. */
 export type UndoRedoAction = { readonly type: 'undo' } | { readonly type: 'redo' };
 
-/** What the SDK engine accepts: a board action, an undo or a redo. */
-export type SolitaireGameAction = SolitaireAction | UndoRedoAction;
+/**
+ * Section 5.2: a hint was shown. Not an action either: it never enters the history,
+ * never touches the board, the score, the redo stack or `everActed`; it only adds 1 to
+ * `hintsUsed` (the view dispatches it each time it shows a hint, #23).
+ */
+export type HintShownAction = { readonly type: 'hint' };
+
+/** What the SDK engine accepts: a board action, an undo, a redo or a hint shown. */
+export type SolitaireGameAction = SolitaireAction | UndoRedoAction | HintShownAction;
 
 export interface SolitaireGame {
   /** The current position. */
@@ -53,7 +60,7 @@ export interface SolitaireGame {
   readonly score: number;
   /** S2: at least one action was ever accepted (stays true after undo). */
   readonly everActed: boolean;
-  /** Hints shown (section 5.2); #21 increments it. */
+  /** Hints shown (section 5.2): each `{ type: 'hint' }` adds 1 (#23). */
   readonly hintsUsed: number;
   /** S9: undos and redos used, for achievements only. */
   readonly undosUsed: number;
@@ -144,6 +151,8 @@ export type PlayResult =
       readonly undone?: MoveRecord;
       /** True for a redo. */
       readonly redone?: boolean;
+      /** True for a hint shown (`hintsUsed` + 1, nothing else changed). */
+      readonly hinted?: boolean;
     }
   | { readonly error: SolitaireErrorCode };
 
@@ -168,7 +177,7 @@ function apply(game: SolitaireGame, action: SolitaireAction): { game: SolitaireG
 function boardAfter(game: SolitaireGame, n: number): SolitaireState {
   let board = game.start;
   for (let i = 0; i < n; i++) {
-    const r = reduce(board, game.history[i].action);
+    const r = reduce(board, game.history[i]!.action);
     if ('error' in r) throw new InvalidStateError(`history[${i}] cannot be replayed`, 'solitaire');
     board = r.state;
   }
@@ -178,10 +187,15 @@ function boardAfter(game: SolitaireGame, n: number): SolitaireState {
 /**
  * Apply an action to the game. A board action is recorded and clears the redo stack.
  * `undo` takes back the last action exactly (R15: board, waste fan, pass, score from
- * `scoreBefore`, no penalty); `redo` replays the last undone one. Refusals: the board's
+ * `scoreBefore`, no penalty); `redo` replays the last undone one; `hint` only counts a
+ * hint shown (`hintsUsed` + 1; the board object is the same). Refusals: the board's
  * codes, `nothing-to-undo`, `nothing-to-redo`. The game passed in is never changed.
  */
 export function play(game: SolitaireGame, action: SolitaireGameAction): PlayResult {
+  if (typeof action === 'object' && action !== null && action.type === 'hint') {
+    // The board object is kept as is, so a view keyed on it keeps showing the hint.
+    return { game: { ...game, hintsUsed: game.hintsUsed + 1 }, records: [], hinted: true };
+  }
   if (typeof action === 'object' && action !== null && action.type === 'undo') {
     const last = game.history.at(-1);
     if (!last) return { error: 'nothing-to-undo' };
@@ -324,8 +338,8 @@ function replayEntry(game: SolitaireGame, entry: unknown, where: string): Solita
   const r = apply(game, readAction(entry.action, where));
   if ('error' in r) throw new SolitaireSaveError('bad-history', `${where} is refused on replay (${r.error})`);
   const replayed = r.game.history[r.game.history.length - 1];
-  if (!same(entry.record, replayed.record)) throw new SolitaireSaveError('bad-history', `${where}.record differs`);
-  if (entry.scoreBefore !== replayed.scoreBefore) {
+  if (!same(entry.record, replayed!.record)) throw new SolitaireSaveError('bad-history', `${where}.record differs`);
+  if (entry.scoreBefore !== replayed!.scoreBefore) {
     throw new SolitaireSaveError('bad-score', `${where}.scoreBefore differs from the replay`);
   }
   return r.game;

@@ -122,6 +122,49 @@ jobs:
           name: shell-e2e
           path: ${{ runner.temp }}/shots
           if-no-files-found: ignore
+      - name: Solitaire board e2e (headful, xvfb)
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+          SHOTS_DIR: ${{ runner.temp }}/shots-solitaire
+        run: npm run e2e:solitaire-board --workspace=web
+      - name: Upload Solitaire board e2e evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: solitaire-board-e2e
+          path: ${{ runner.temp }}/shots-solitaire
+          if-no-files-found: ignore
+      # Solitaire play (#23): tap-to-move, drag, double-tap, undo, hint, rapid taps,
+      # reduced motion and announcements on a phone and a desktop size, and a whole
+      # game won three times: by taps only, by drag only and by the keyboard only.
+      - name: Solitaire play e2e (headful, xvfb)
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+          SHOTS_DIR: ${{ runner.temp }}/shots-solitaire-play
+        run: npm run e2e:solitaire-play --workspace=web
+      - name: Upload Solitaire play e2e evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: solitaire-play-e2e
+          path: ${{ runner.temp }}/shots-solitaire-play
+          if-no-files-found: ignore
+      # Solitaire settings (#26) in the whole app on a 360 px touch phone: the sheet fits
+      # and works by keyboard only, the next game follows the saved draw mode and scoring,
+      # a relaunch keeps them, a mid-game draw change waits for the player, and each
+      # profile keeps its own settings; no request leaves the dev server.
+      - name: Solitaire settings e2e (headful, xvfb)
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+          SHOTS_DIR: ${{ runner.temp }}/shots-solitaire-settings
+        run: npm run e2e:solitaire-settings --workspace=web
+      - name: Upload Solitaire settings e2e evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: solitaire-settings-e2e
+          path: ${{ runner.temp }}/shots-solitaire-settings
+          if-no-files-found: ignore
 
       # The db tier: the whole app against the migrated, seeded database.
       - run: npm run prisma:migrate --workspace=api

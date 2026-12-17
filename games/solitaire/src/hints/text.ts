@@ -27,7 +27,7 @@ export function hintText(state: SolitaireState, action: SolitaireAction): string
   if (action.type !== 'move') return '';
   const count = action.count ?? 1;
   const source = pileCards(state, action.from);
-  const head = source[source.length - count];
+  const head = source[source.length - count]!;
   const unit = count > 1 ? `${cardName(head)} and ${count - 1} card${count > 2 ? 's' : ''} on it` : cardName(head);
   const from = action.from === 'waste' ? 'the waste' : isFoundationId(action.from) ? 'its foundation' : columnName(action.from);
   if (isFoundationId(action.to)) return `Move ${unit} from ${from} to its foundation`;

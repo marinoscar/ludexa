@@ -15,8 +15,8 @@ export function shuffledDeck(seed: number): Card[] {
   for (let i = 51; i >= 1; i--) {
     const j = Math.floor(next() * (i + 1));
     const t = deck[i];
-    deck[i] = deck[j];
-    deck[j] = t;
+    deck[i] = deck[j]!;
+    deck[j] = t!;
   }
   return deck;
 }
@@ -40,7 +40,7 @@ export function deal(options: DealOptions): SolitaireState {
   let k = 0;
   for (let row = 0; row < 7; row++) {
     for (let col = row; col < 7; col++) {
-      tableau[col].push({ ...deck[k++], faceUp: col === row });
+      tableau[col]!.push({ ...deck[k++]!, faceUp: col === row });
     }
   }
   const stock = deck.slice(28).reverse();

@@ -119,6 +119,20 @@ describe('createGameController', () => {
     expect(await store.loadActive('profile-a', 'counter', 'classic')).toBeNull();
   });
 
+  it('abandons with a result: records it exactly once and closes the session (#24)', async () => {
+    const { controller, store, events } = setup();
+    await controller.start({ seed: 1 });
+    await controller.dispatch({ type: 'add', n: 3 });
+    const lost: CounterResult = { count: 3 };
+    expect(await controller.abandon({ result: lost })).toEqual({ recorded: true });
+    expect(await controller.abandon({ result: lost })).toEqual({ recorded: false });
+    expect([...store.results.values()]).toHaveLength(1);
+    expect(store.results.get(resultIdFor('session-1'))).toMatchObject({ sessionId: 'session-1', result: lost, mode: 'classic', seed: 1 });
+    expect(controller.getSnapshot()).toMatchObject({ status: 'abandoned', result: lost });
+    expect(events.filter((e) => e.type === 'abandoned')).toHaveLength(1);
+    expect(await store.loadActive('profile-a', 'counter', 'classic')).toBeNull();
+  });
+
   it('sets aside an invalid save and starts a new game', async () => {
     const store = new InMemorySaveStore();
     await store.save({
