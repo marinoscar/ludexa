@@ -18,8 +18,8 @@ const NONE: Classification = { kind: 'none' };
 export function pileCards(state: SolitaireState, id: PileId): readonly Card[] {
   if (id === 'stock') return state.stock;
   if (id === 'waste') return state.waste;
-  if (isFoundationId(id)) return state.foundations[pileIndex(id)];
-  return state.tableau[pileIndex(id)];
+  if (isFoundationId(id)) return state.foundations[pileIndex(id)]!;
+  return state.tableau[pileIndex(id)]!;
 }
 
 /** A card that may go to some foundation now. */
@@ -69,7 +69,7 @@ export function classify(state: SolitaireState, action: SolitaireAction, previou
     return fitsAnyFoundation(state, under) ? { kind: 'hint', rank: 'H5' } : { kind: 'pointless', reason: 'P1' };
   }
   // The unit is the whole column, so the move empties it.
-  const head = col[0];
+  const head = col[0]!;
   if (head.rank === 13) return { kind: 'pointless', reason: pileCards(state, to).length === 0 ? 'P2' : 'P1' };
   if (kingCanFill(state, pileIndex(from))) return { kind: 'hint', rank: 'H6' };
   // Emptying a column no King can fill now: the record's "non-pointless" is "in a tier H1..H7"

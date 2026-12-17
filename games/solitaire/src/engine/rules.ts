@@ -51,8 +51,8 @@ function top(pile: Pile): Card | undefined {
 function pileOf(state: SolitaireState, id: PileId): Pile {
   if (id === 'stock') return state.stock;
   if (id === 'waste') return state.waste;
-  if (isFoundationId(id)) return state.foundations[pileIndex(id)];
-  return state.tableau[pileIndex(id)];
+  if (isFoundationId(id)) return state.foundations[pileIndex(id)]!;
+  return state.tableau[pileIndex(id)]!;
 }
 
 /** R6: `card` may go onto `foundation`. */
@@ -83,16 +83,16 @@ export function moveError(state: SolitaireState, from: unknown, to: unknown, cou
   if (count > 1 && !isTableauId(from)) return 'bad-count';
   if (count > source.length) return 'bad-count';
   const unit = source.slice(source.length - count);
-  if (!unit[0].faceUp) return 'face-down-card';
+  if (!unit[0]!.faceUp) return 'face-down-card';
   if (!isRun(unit)) return 'not-a-run';
 
   if (isFoundationId(to)) {
     if (count !== 1) return 'bad-count';
-    return fitsFoundation(unit[0], pileOf(state, to)) ? null : 'foundation-mismatch';
+    return fitsFoundation(unit[0]!, pileOf(state, to)) ? null : 'foundation-mismatch';
   }
   const dest = pileOf(state, to);
-  if (dest.length === 0) return unit[0].rank === 13 ? null : 'king-only';
-  return fitsTableau(unit[0], dest) ? null : 'no-build';
+  if (dest.length === 0) return unit[0]!.rank === 13 ? null : 'king-only';
+  return fitsTableau(unit[0]!, dest) ? null : 'no-build';
 }
 
 function kindOf(from: PileId, to: PileId): MoveKind {
@@ -121,8 +121,8 @@ function applyMove(state: SolitaireState, from: PileId, to: PileId, count: numbe
     id === 'waste' || id === 'stock'
       ? piles.waste
       : isFoundationId(id)
-        ? piles.foundations[pileIndex(id)]
-        : piles.tableau[pileIndex(id)];
+        ? piles.foundations[pileIndex(id)]!
+        : piles.tableau[pileIndex(id)]!;
   const set = (id: PileId, cards: Card[]): void => {
     if (id === 'waste' || id === 'stock') piles.waste = cards;
     else if (isFoundationId(id)) piles.foundations[pileIndex(id)] = cards;
@@ -223,7 +223,7 @@ function recycle(state: SolitaireState): ReduceResult {
 function flip(state: SolitaireState, column: unknown): ReduceResult {
   if (typeof column !== 'string' || !isTableauId(column)) return { error: 'unknown-pile' };
   const i = pileIndex(column);
-  const col = state.tableau[i];
+  const col = state.tableau[i]!;
   const t = top(col);
   if (!t || t.faceUp) return { error: 'nothing-to-flip' };
   const tableau = [...state.tableau] as Card[][];
@@ -268,7 +268,7 @@ export function reduce(state: SolitaireState, action: SolitaireAction): ReduceRe
 export function legalMoves(state: SolitaireState): SolitaireAction[] {
   const moves: SolitaireAction[] = [];
   for (const id of TABLEAU_IDS) {
-    const t = top(state.tableau[pileIndex(id)]);
+    const t = top(state.tableau[pileIndex(id)]!);
     if (t && !t.faceUp) moves.push({ type: 'flip', column: id });
   }
   if (state.stock.length > 0) moves.push({ type: 'draw' });
@@ -279,9 +279,9 @@ export function legalMoves(state: SolitaireState): SolitaireAction[] {
     for (const to of targets) if (moveError(state, 'waste', to) === null) moves.push({ type: 'move', from: 'waste', to });
   }
   for (const from of TABLEAU_IDS) {
-    const col = state.tableau[pileIndex(from)];
+    const col = state.tableau[pileIndex(from)]!;
     for (let count = col.length; count >= 1; count--) {
-      if (!col[col.length - count].faceUp) continue;
+      if (!col[col.length - count]!.faceUp) continue;
       for (const to of targets) {
         if (moveError(state, from, to, count) === null) {
           moves.push(count === 1 ? { type: 'move', from, to } : { type: 'move', from, to, count });
@@ -290,7 +290,7 @@ export function legalMoves(state: SolitaireState): SolitaireAction[] {
     }
   }
   for (const from of FOUNDATION_IDS) {
-    if (state.foundations[pileIndex(from)].length === 0) continue;
+    if (state.foundations[pileIndex(from)]!.length === 0) continue;
     for (const to of TABLEAU_IDS) if (moveError(state, from, to) === null) moves.push({ type: 'move', from, to });
   }
   return moves;

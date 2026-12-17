@@ -21,7 +21,7 @@ export function cardCode(card: Pick<Card, 'suit' | 'rank'>): CardCode {
 
 /** D2: `deck[i]` is suit `floor(i / 13)`, rank `i % 13 + 1`. */
 export function cardFromIndex(i: number, faceUp = false): Card {
-  return { suit: SUITS[Math.floor(i / 13)], rank: ((i % 13) + 1) as Rank, faceUp };
+  return { suit: SUITS[Math.floor(i / 13)]!, rank: ((i % 13) + 1) as Rank, faceUp };
 }
 
 /** The D2 index of a card (0..51), used to check that every card appears once. */
@@ -38,8 +38,8 @@ export function buildsOn(upper: Card, lower: Card): boolean {
 export function isRun(cards: readonly Card[]): boolean {
   if (cards.length === 0) return false;
   for (let i = 0; i < cards.length; i++) {
-    if (!cards[i].faceUp) return false;
-    if (i > 0 && !buildsOn(cards[i], cards[i - 1])) return false;
+    if (!cards[i]!.faceUp) return false;
+    if (i > 0 && !buildsOn(cards[i]!, cards[i - 1]!)) return false;
   }
   return true;
 }

@@ -103,7 +103,7 @@ export function parseState(data: unknown): SolitaireState {
   foundations.forEach((f, fi) => {
     f.forEach((c, i) => {
       if (!c.faceUp) fail('face-down-misplaced', `foundation ${fi} holds a face-down card`);
-      if (c.rank !== i + 1 || c.suit !== f[0].suit) fail('bad-foundation', `foundation ${fi} is not Ace-up in one suit`);
+      if (c.rank !== i + 1 || c.suit !== f[0]!.suit) fail('bad-foundation', `foundation ${fi} is not Ace-up in one suit`);
     });
   });
   tableau.forEach((col, ci) => {

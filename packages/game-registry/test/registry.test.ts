@@ -9,10 +9,16 @@ const withManifest = (patch: Record<string, unknown>): AnyGameModule => ({
 });
 
 describe('the build registry', () => {
-  it('registers the test game', () => {
-    expect(listGames().map((g) => g.manifest.id)).toEqual(['test-game']);
+  it('registers Solitaire and the test game', () => {
+    expect(listGames().map((g) => g.manifest.id)).toEqual(['solitaire', 'test-game']);
+    expect(getGame('solitaire')?.manifest.name).toBe('Solitaire');
     expect(getGame('test-game')?.manifest.name).toBe('Tally');
     expect(getGame('nope')).toBeUndefined();
+  });
+
+  it('loads the Solitaire view from the bundle', async () => {
+    const view = await getGame('solitaire')!.loadView();
+    expect(typeof view.default).toBe('function');
   });
 });
 

@@ -16,7 +16,7 @@ Source is consumed as TypeScript directly (no build). Tests: `npm run test:unit 
 | `createGameController(...)` | The runtime of one session (below). |
 | `SaveStorePort`, `StoredSave`, `GameResultRecord`, `RevisionConflictError`, `resultIdFor` | What the controller needs from local storage. The app adapts `@ludexa/local-storage` to it. |
 | `SettingsPort`, `SETTINGS_KEYS`, `AudioPort`, `HapticsPort`, `createGameServices`, `GameServices` | Settings (synchronous reads of the loaded settings; a game's keys are `game.<id>.<key>`), `playSound` and `vibrate` (no-ops by default, silenced by `ludexa.sound` / `ludexa.haptics` set to `false`), clock and a presentation RNG. |
-| `GameViewProps`, `ViewComponent`, `GameModule` | The UI contract: a view is any function of `{ state, dispatch, services, theme, manifest }`. A React function component fits; the SDK imposes no renderer. `GameModule = { manifest, engine, defaultOptions?, loadView }`. |
+| `GameViewProps`, `ViewComponent`, `GameModule` | The UI contract: a view is any function of `{ state, dispatch, services, theme, manifest, activeMs? }` (`activeMs()` is the session's active play time for an on-screen timer; a host without a session clock omits it). A React function component fits; the SDK imposes no renderer. `GameModule = { manifest, engine, defaultOptions?, loadView }`. |
 | `@ludexa/game-sdk/testing` | `InMemorySaveStore`, `InMemorySettings`, `FakeClock`, `sequentialIds`, for tests only. |
 
 ## The session controller

@@ -168,7 +168,7 @@ function apply(game: SolitaireGame, action: SolitaireAction): { game: SolitaireG
 function boardAfter(game: SolitaireGame, n: number): SolitaireState {
   let board = game.start;
   for (let i = 0; i < n; i++) {
-    const r = reduce(board, game.history[i].action);
+    const r = reduce(board, game.history[i]!.action);
     if ('error' in r) throw new InvalidStateError(`history[${i}] cannot be replayed`, 'solitaire');
     board = r.state;
   }
@@ -324,8 +324,8 @@ function replayEntry(game: SolitaireGame, entry: unknown, where: string): Solita
   const r = apply(game, readAction(entry.action, where));
   if ('error' in r) throw new SolitaireSaveError('bad-history', `${where} is refused on replay (${r.error})`);
   const replayed = r.game.history[r.game.history.length - 1];
-  if (!same(entry.record, replayed.record)) throw new SolitaireSaveError('bad-history', `${where}.record differs`);
-  if (entry.scoreBefore !== replayed.scoreBefore) {
+  if (!same(entry.record, replayed!.record)) throw new SolitaireSaveError('bad-history', `${where}.record differs`);
+  if (entry.scoreBefore !== replayed!.scoreBefore) {
     throw new SolitaireSaveError('bad-score', `${where}.scoreBefore differs from the replay`);
   }
   return r.game;
