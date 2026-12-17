@@ -44,6 +44,7 @@ export async function serveHarness(entry, { packDir } = {}) {
     write: false,
     format: 'esm',
     target: 'es2022',
+    jsx: 'automatic',
     plugins: [
       {
         name: 'url-imports',
@@ -58,7 +59,7 @@ export async function serveHarness(entry, { packDir } = {}) {
     ],
   });
   const fixed = {
-    '/': ['text/html', '<!doctype html><meta charset="utf-8"><title>retro harness</title><style>body{margin:0;background:#000}</style><div id="game"></div><script type="module" src="/harness.js"></script>'],
+    '/': ['text/html', '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>retro harness</title><style>body{margin:0;background:#000}</style><div id="game"></div><script type="module" src="/harness.js"></script>'],
     '/harness.js': ['text/javascript', bundle.outputFiles[0].text],
     '/phaser.min.js': ['text/javascript', readFileSync(require.resolve(process.env.PHASER_UNMINIFIED ? 'phaser/build/phaser.js' : 'phaser/build/phaser.min.js'))],
     '/retro-legacy-princejs.js': ['text/javascript', readFileSync(join(GAME, 'vendor/princejs/generated/retro-legacy-princejs.js'))],

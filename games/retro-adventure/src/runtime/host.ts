@@ -45,6 +45,11 @@ export interface InputReader {
   held(action: HeldAction): boolean;
   /** Takes an edge (true once per press). */
   consume(action: EdgeAction): boolean;
+  /**
+   * Called once at the start of every simulation tick, before the hero reads
+   * `held` (the input core's frame boundary, #85). Optional.
+   */
+  beginTick?(): void;
 }
 
 /** The object the vendored code reads as `PrinceJS.host`. */
@@ -148,7 +153,10 @@ export function createHost(options: HostOptions): HostControl {
     elapsedMs: () => options.clock.elapsedMs(),
     startClock: () => options.clock.start(),
     stopClock: () => options.clock.stop(),
-    tick: (ms) => options.clock.tick(ms),
+    tick: (ms) => {
+      options.input.beginTick?.();
+      options.clock.tick(ms);
+    },
     timed: () => options.timed,
     config: () => options.config,
     progress: (state) => options.onEvent({ type: 'progress', ...state }),

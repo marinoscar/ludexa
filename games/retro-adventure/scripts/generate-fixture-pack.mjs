@@ -474,11 +474,13 @@ function levels() {
     name: 'Gate room',
     type: 0,
     size: { width: 1, height: 1 },
-    // Potion modifier 1 restores health; the button (location 23) raises the gate (27), then opens the exit (28–29).
-    room: [room(1, ['##########', '..........', '__b_p_gl[]'], { 25: 1 })],
+    // Potion modifier 1 restores health; the button (location 23) raises the gate (29), then
+    // opens the exit (27–28), which comes before the gate: the practice gate's drawing makes
+    // the engine treat its whole tile as a wall even when raised (#82), so it is shown, not crossed.
+    room: [room(1, ['##########', '..........', '__b_p_[]gl'], { 25: 1 })],
     events: [
-      { room: 1, location: 27, next: true },
-      { room: 1, location: 29, next: false },
+      { room: 1, location: 29, next: true },
+      { room: 1, location: 27, next: false },
     ],
     prince: { room: 1, location: 21, direction: 1, turn: false },
     guards: [],
