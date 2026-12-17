@@ -81,7 +81,7 @@ describe('Restart level and New campaign (#93)', () => {
   });
 
   it('the host asks before New game ends a campaign in progress, in the campaign’s words, and not for a finished one', () => {
-    const state = campaignEngine.create({ mode: 'classic' }, { seed: 1, now: 0 });
+    const state = campaignEngine.create({ mode: 'classic' }, { next: () => 0 } as never);
     expect(adventureModule.newGameQuestion).toBe(campaignNewGameQuestion);
     expect(campaignNewGameQuestion(state)).toBe('Start a new campaign? Your Classic campaign on level 1 (0:00 played) ends and is not kept.');
     expect(campaignNewGameQuestion({ ...state, status: 'won' })).toBeNull();
