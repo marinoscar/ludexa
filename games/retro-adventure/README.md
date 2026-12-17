@@ -29,10 +29,13 @@ any restricted file.
 | `src/input/core.ts` | The input core (#85): per-source held sets unioned, opposite directions resolve to neutral, a short tap is latched for one tick, edges (info, continue, pause) are latched until consumed, `clear`/`suspend` drop everything so nothing replays. The runtime calls `beginTick()` once per 80 ms simulation tick (`host.tick`), before the hero reads `held`. |
 | `src/input/bindings.ts`, `key-labels.ts`, `keyboard.ts` | The keyboard (#86): bindings by `KeyboardEvent.code` (classic arrows and either Shift, optional W A S D, at most two keys per action, a key on one action only, Esc always pauses, Tab, modifiers, function and system keys never bound), stored per profile as `game.retro-adventure.keyboard.bindings`; labels from the player's layout (`navigator.keyboard.getLayoutMap`); a source that listens on the focused game screen only, while playing, never takes a key with Ctrl, Alt or Meta or one typed in a field. |
 | `src/input/lifecycle.ts` | Clears the core on blur, pagehide, a hidden page and orientation change, and pauses on the first two. |
+| `src/input/touch.ts`, `touch-controller.tsx` | The on-screen controller (#87): D-pad (8 directions, follows a drag) left, Jump and Action right, Time and Pause on top, outside the picture. Every finger is its own input source (`touch:<pointerId>`, pointer capture; pointerup, pointercancel and lostpointercapture release only that finger). Shown where the main pointer is coarse; labels follow the hero (Jump/Climb/Block, Action/Grab/Strike); `touch-action: none` and no context menu on the controls only; a short buzz on press. The legacy gesture regions stay off. |
+| `src/view/stage.ts` | The stage box: the canvas scales to an 8:5 box with crisp pixels, never taller than the screen leaves room for (#94 adds letterboxing, foldables and fullscreen). |
 | `src/view/ControlsEditor.tsx`, `SettingsView.tsx`, `PauseMenu.tsx` | The controls editor (change a key, conflict and no-key warnings, W A S D, reset to classic), on the game's page (settings sheet) and in the pause menu. Esc or a lost window focus pauses; the menu takes focus on Resume and keeps Tab inside; Resume gives focus back to the game screen. |
 | `scripts/generate-fixture-pack.mjs` | Generates `fixtures/pack-original/`, the original **Practice pack** (CC0): flat art, a 3×5 font, synthesised tones, reduced animation tables and three small levels, using only names from the engine code. |
 | `e2e/disposal.e2e.mjs` | INT-02: 20 mounts and destroys per renderer in headful Chromium under the Android CSP. |
 | `e2e/play.e2e.mjs` | The Practice pack plays: level 1 completes through its exit, spikes kill on level 2, the gate room renders. |
+| `e2e/touch.e2e.mjs` | IN-02: real multi-touch on the controller (running jump, three fingers lifted in all 6 orders, a D-pad drag, cancel, pause, edges), and in phone landscape, phone portrait and tablet the controls never cover the picture, which stays on screen at 8:5. |
 | `e2e/keyboard.e2e.mjs` | IN-01: real key presses through the keyboard source and the input core reach the hero (run, jump, running jump, careful step with either Shift, taps, remap, pause, focus loss), and a text field, Tab or a Ctrl shortcut never does. |
 
 ## Commands
@@ -45,6 +48,7 @@ node games/retro-adventure/scripts/generate-fixture-pack.mjs   # regenerate the 
 xvfb-run -a node games/retro-adventure/e2e/disposal.e2e.mjs    # NODE_PATH must hold Playwright
 xvfb-run -a node games/retro-adventure/e2e/play.e2e.mjs        # screenshots in e2e/results/
 xvfb-run -a node games/retro-adventure/e2e/keyboard.e2e.mjs    # IN-01
+xvfb-run -a node games/retro-adventure/e2e/touch.e2e.mjs       # IN-02
 ```
 
 ## The Practice pack

@@ -20,6 +20,9 @@
 //     controls sheet (move "Move right" to L, stored for the profile), Play, the remapped key
 //     moves the hero, Esc pauses with focus on Resume, Enter resumes with focus back on the
 //     game screen, and the key hint names the player's keys.
+//  7. #87, on a phone (touch emulation, coarse pointer): the on-screen controller surrounds
+//     the picture without covering it, a tap on Pause opens the pause menu, Resume
+//     closes it, and a held D-pad finger moves the hero.
 // Screenshots go to SHOTS_DIR (default e2e/results/retro-adventure/).
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -277,6 +280,54 @@ try {
   await page.waitForTimeout(1200);
   await page.keyboard.up('KeyL');
   check(!(await stage.locator('canvas').screenshot()).equals(resumed), 'after resume the keys drive the hero again');
+
+  // 7. A phone (#87): the touch controller, real touches.
+  {
+    const phone = await browser.newContext({ viewport: { width: 915, height: 412 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
+    await phone.route('**/*', (route) => {
+      const url = new URL(route.request().url());
+      if (url.origin !== origin || url.pathname.startsWith('/api')) {
+        offsite.push(route.request().url());
+        return route.abort();
+      }
+      return route.continue();
+    });
+    const mobile = await phone.newPage();
+    mobile.on('pageerror', (e) => errors.push(String(e)));
+    await mobile.goto(`${server.base}/play/retro-adventure`);
+    const pad = mobile.locator('[data-touch="dpad"]');
+    check(await pad.waitFor({ timeout: 60000 }).then(() => true, () => false), 'on a phone the on-screen controls show');
+    const canvas = mobile.locator('[data-adventure-stage] canvas');
+    check(await canvas.waitFor({ timeout: 60000 }).then(() => true, () => false), 'the game starts inside the controller');
+    await mobile.waitForTimeout(1500);
+    const pic = await canvas.boundingBox();
+    const boxes = await mobile.locator('[data-touch]').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()));
+    const covered = boxes.filter((b) => b.x < pic.x + pic.width && b.x + b.width > pic.x && b.y < pic.y + pic.height && b.y + b.height > pic.y);
+    check(covered.length === 0, `no control covers the picture (${covered.length} overlap)`);
+    const cdp = await phone.newCDPSession(mobile);
+    const touch = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+    const at = async (sel, dx = 0) => {
+      const b = await mobile.locator(sel).boundingBox();
+      return { x: b.x + b.width / 2 + dx, y: b.y + b.height / 2, id: 1, radiusX: 4, radiusY: 4, force: 1 };
+    };
+    const before = await canvas.screenshot();
+    const right = await at('[data-touch="dpad"]', 55);
+    await touch('touchStart', [right]);
+    await mobile.waitForTimeout(1500);
+    await touch('touchEnd', [right]);
+    await mobile.waitForTimeout(300);
+    check(!(await canvas.screenshot()).equals(before), 'a finger held on the D-pad moves the hero');
+    const pause = await at('[data-touch="pause"]');
+    await touch('touchStart', [pause]);
+    await touch('touchEnd', [pause]);
+    const menu = mobile.getByRole('dialog', { name: 'Paused' });
+    check(await menu.waitFor({ timeout: 10000 }).then(() => true, () => false), 'a tap on Pause opens the pause menu');
+    await mobile.screenshot({ path: join(SHOTS, 'touch-paused.png') });
+    await menu.getByRole('button', { name: 'Resume' }).tap();
+    check(await menu.waitFor({ state: 'detached', timeout: 10000 }).then(() => true, () => false), 'Resume (a tap) closes it');
+    await mobile.screenshot({ path: join(SHOTS, 'touch-playing.png') });
+    await phone.close();
+  }
 
   check(errors.length === 0, `no page error (${errors.join(' | ') || 'none'})`);
   check(offsite.length === 0, `no request left the dev server (${offsite.join(', ') || 'none'})`);
