@@ -61,7 +61,7 @@ interface SolitaireGame {
   redo: HistoryEntry[];             // the redo stack, next to redo last; a new action clears it
   score: number;                    // running score: Standard move-score (floored at 0), Vegas score, 0 for None
   everActed: boolean;               // S2: stays true after undoing back to the deal
-  hintsUsed: number;                // #21 increments it
+  hintsUsed: number;                // + 1 per { type: 'hint' } (each hint shown, #23)
   undosUsed: number;                // S9, achievements only
   redosUsed: number;
 }
@@ -78,7 +78,9 @@ interface SolitaireGame {
 3. `await controller.abandon()`.
 4. Open a controller for the chosen mode (keep the draw mode, or change it: `draw-1` / `draw-3`) and `start({ seed })`: the same seed (`gameOptions(game).seed`) to restart, a new one (`randomSeed()`) for a new game.
 
-`test/undo-controller.test.ts` runs exactly this. Keyboard shortcuts (Z, Ctrl+Z, Y, Ctrl+Y, Shift+Z, N, R) and the placement of Undo, Redo, New and Restart are the UI's (#22, #23).
+`test/undo-controller.test.ts` runs exactly this. Keyboard shortcuts (Z, Ctrl+Z, Y, Ctrl+Y, Shift+Z, N) and the placement of Undo, Redo, New and Restart are the UI's (#22, #23; see "Input and motion" below).
+
+**A hint shown (5.2).** `{ type: 'hint' }` goes through `play` / the SDK `reduce` like undo: it is not an action (no history entry, no move, the redo stack, score and `everActed` unchanged, and the board object is the same one) and only adds 1 to `hintsUsed`, which the save (v3 already has the field) and the result carry. As an SDK event: `{ type: 'hint', payload: { hintsUsed } }`. The view dispatches it each time it shows a hint (`test/hint-action.test.ts`).
 
 **Time.** The engine never reads a clock. Active time is the SDK controller's (`ActiveClock`: from the first action, foreground and unpaused only, saved as `activeMs`). The score to show is `displayScore(game, activeMs)` (Standard Timed: penalty, and the bonus on a win; Vegas as is; None `null`). The engine's result holds the running score (`moveScore`), `moves`, `hintsUsed`, `undosUsed`, `redosUsed`, `outcome` (`won` from `getResult`, `lost` from `abandonResult`), seed and modes; the SDK's `GameResultRecord` keeps `activeMs` beside it, and `scoreResult(result, activeMs)` adds `activeTimeMs`, `seconds` and the final `score`. Formatters: `formatScore(mode, score)` (`"35"`, `"−52 points"`, `"+208 points"`, `""` for None) and `formatTime(ms)` (`m:ss`, `h:mm:ss`).
 
@@ -90,7 +92,7 @@ interface SolitaireGame {
 
 ```ts
 create(options?: SolitaireOptions, rng?: Pick<Rng, 'state'>): SolitaireGame       // createGame
-reduce(game, action | undo | redo): { state: SolitaireGame; events: GameEvent[] } | { error }   // event = { type: record.kind, payload: MoveRecord }
+reduce(game, action | undo | redo | hint): { state: SolitaireGame; events: GameEvent[] } | { error }   // event = { type: record.kind, payload: MoveRecord }
 validate(value: unknown): value is SolitaireGame                                   // validateGame
 serialize(game): unknown                                                           // save schema v3
 deserialize(data: unknown, saveSchemaVersion = 3): SolitaireGame                   // v1 and v2 are migrated; throws SolitaireSaveError (an SDK InvalidStateError)
@@ -227,7 +229,7 @@ The library card ("Resume") reads the profile's active sessions and shows `summa
 
 ## The board (#22)
 
-`src/view/`, React, loaded lazily by the registry (`loadView: () => import('./view')`). Rendering only: taps, drags, keyboard and motion are #23; the elements carry `data-pile` (a `PileId`), `data-card` (`10H`, or `back`) for them.
+`src/view/`, React, loaded lazily by the registry (`loadView: () => import('./view')`). The elements carry `data-pile` (a `PileId`), `data-card` (`10H`, or `back`) and `data-index` (the card's index in its pile, bottom first); input and motion are in "Input and motion" below.
 
 **Card art.** Ludexa's own, in CSS and inline SVG; no image file, no third-party art, no font glyph for suits (an emoji font could colour ♥). Rank and suit side by side in the top strip (what a stacked card shows), a large suit on the face, court cards framed; suits are four distinct shapes (A1). The back is a lattice and the mono Ludexa mark, with the 1.5 px Card face outline so it stands out on every table (section 9). `CardView({ card, metrics, back, fourColor, indexCorner? })`; `indexCorner: 'right'` for cards covered from the left (the left-handed waste fan).
 
@@ -235,10 +237,45 @@ The library card ("Resume") reads the profile's active sessions and shows `summa
 
 **Chrome.** `SolitaireView` measures its own root (ResizeObserver), so rotating, folding or resizing only recomputes the layout; the game state is the controller's and nothing is saved by a resize. Portrait (`stacked`): a 32 px status strip (Score, Time, Moves; Score hidden in None, Time hidden when the host passes no `activeMs`) and a 56 px action bar (Undo, Hint, Menu; mirrored for left-handed). Short, wide containers (`rail`: wider than 1.2 × the height and under 600 px tall): one 76 px rail at the side (left for left-handed). The shell's header holds Back and New game. Every button is at least 48 × 48.
 
-**Hint.** The Hint button shows `rankHints(...)` one at a time (`nextHintIndex`), as the amber ring on the unit and a dashed amber outline on the destination, with the text in a bar and a polite live region ("Hint: …"). Any change of the game, Close or Esc clears it. With no hint, or whenever `noUsefulMoves` holds, the bar says "No more useful moves." with Undo. A hint never plays a move. Not yet done: counting `hintsUsed` (the engine has no action for it; #23 adds the input that needs it).
+**Hint.** The Hint button shows `rankHints(...)` one at a time (`nextHintIndex`), as the amber ring on the unit and a dashed amber outline on the destination, with the text in a bar and a polite live region ("Hint: …"). Any change of the game, Close or Esc clears it. With no hint, or whenever `noUsefulMoves` holds, the bar says "No more useful moves." with Undo. A hint never plays a move; each hint shown dispatches `{ type: 'hint' }` (`hintsUsed` + 1). A hint lasts while the board is the same object, so counting it does not clear it.
 
 **Appearance** (Menu → Table and cards; the settings sheet #26 edits the same keys, under `game.solitaire.`): `tableColor` (`felt` default, `ocean`, `wine`, `slate`), `cardBack` (`felt` default, `navy`, `ruby`, `amber`), `fourColorDeck` (A3, off), `leftHanded` (4.4, off). `readAppearance(settings)` falls back to the default for a missing or unknown value. Every table keeps Text and Muted at 4.5:1 on the table and its bar, and Token and the Card face outline at 3:1 on the table (`test/view/appearance.test.ts`).
 
-**Screen readers** (A7). Each pile is a group named by `pileLabel(state, pile)`: "Column 3: 2 face-down cards, face up Nine of spades, Eight of hearts", "Stock, 18 cards", "Stock, empty, no more passes", "Waste, 5 cards, top Queen of diamonds", "Hearts foundation, up to Four". Move announcements are #23's.
+**Screen readers** (A7). Each pile is a group named by `pileLabel(state, pile)`: "Column 3: 2 face-down cards, face up Nine of spades, Eight of hearts", "Stock, 18 cards", "Stock, empty, no more passes", "Waste, 5 cards, top Queen of diamonds", "Hearts foundation, up to Four". Every move, undo and redo is announced (#23, below).
 
 **Tests.** `test/view/layout.test.ts` (A4 sizes at 360 px; the longest column, `test/helpers/longest.ts`, at 16 sizes; piles inside and apart, left-handed; compression order; fast-check over containers from 280 × 330 up), `appearance.test.ts`, `labels.test.ts`, `render.test.tsx` (server-rendered card art, board and view). The web app's `src/__tests__/solitairePlay.test.tsx` plays it from the library and resizes it; `apps/web/e2e/solitaire-board.e2e.mjs` is the headful screenshot and baseline run (`apps/web/README.md`).
+
+## Input and motion (#23)
+
+Design record 4.1–4.3, I1–I7, A5–A8. `src/view/Table.tsx` turns input into engine actions; `Board` shows the result and animates it. Every rule an input follows is a pure function, tested without a DOM:
+
+```ts
+// src/view/moves.ts
+unitAt(state, pile, index): Unit | null                  // the unit a card heads (R4); null: face down, covered, the stock
+tapTarget(state, unit): SolitaireAction | null           // 4.2: foundation; reveal (non-empty first); non-empty column; King to empty (not from a column's bottom); lowest index
+tapAction(state, pile, index): SolitaireAction | null    // I1: the stock draws/recycles, a face-up card goes by 4.2
+foundationAction(state, pile) / stockAction(state) / noPassesLeft(state)
+moveTo(state, unit, to) / legalTargets(state, unit): PileId[]
+hitRegion(layout, placed, pile): Rect                    // I6: a column is its width + half the gap each side, down to the board's bottom
+dropTarget(layout, placed, targets, draggedRect): PileId | null   // I4: the legal pile overlapped most (regions grown by a quarter card)
+cardAt(layout, placed, x, y) / pileAt(layout, placed, x, y)       // hit testing from the committed position, never from a card in flight
+// src/view/focus.ts
+moveFocus(state, focus, arrowKey, leftHanded?): Focus    // 4.3 roving focus; focusedIndex, normalizeFocus, topRowSlots
+// src/view/announce.ts
+describeChange(before, after, scoreText?): string | null // A7: "Seven of hearts to the hearts foundation. Score 35.", "Undo: …", "Redo: …"
+describeRecord(record), describeUndo(record), codeName(code)
+// src/view/motion.ts
+Motion (travel, refuse, finishAll), usePrefersReducedMotion(), readInteraction(settings), INTERACTION_KEYS
+```
+
+**Touch and mouse.** A tap (or click) on a face-up card sends its unit by 4.2 at once; with no target the card shakes and "No move for Seven of hearts" is announced (I2). The stock draws, or recycles; with no pass left a tap says "No more passes". A second tap on the same pile within 300 ms of a tap that moved is ignored (I5), so a double-tap never moves the card the first exposed. Long-press (500 ms) or right-click picks a unit up (I3): its legal piles get the dashed Muted outline, a tap on one places it, anything else puts it back. A drag starts after 8 px (I4): the unit follows the pointer, legal piles are outlined, and on release it goes to the legal pile its head card overlaps most, or travels back. With `tapToMove` off a tap picks up and a double-tap sends the card to its foundation. Hit testing reads the committed position (`placeCards`), so a tap during an animation goes to the pile the player sees settling, never to a card in flight. The board has `touch-action: none` and no text selection.
+
+**Keyboard (4.3).** The table is one tab stop: the piles have a roving `tabIndex` (the focused one 0); arrows move through the top row, down to the columns and through a column's face-up cards (the focused card is raised and ringed, A6). Enter or Space draws on the stock, picks up the focused unit, or places a held one ("Cannot place there" when illegal); Shift+Enter is tap-to-move; F sends the top card to its foundation; D draws; Z / Ctrl+Z undo; Y / Ctrl+Y / Shift+Z / Ctrl+Shift+Z redo; H shows the next hint; N asks the host for a new game (`GameViewProps.onNewGame`; the view first asks in its bar when the game would count as a loss); Esc puts a held unit back or closes the hint. Single-letter keys act only with focus on the table and can be switched off (`letterShortcuts`).
+
+**Screen readers (A7).** The focused pile's label is read as the focus moves (a deeper card in a column adds "Focused: Nine of spades", and is announced). Every move, undo and redo is described in a polite log region (`[data-announce]`) from the game before and after (`describeChange`), with the score; a pick-up says how many piles can take the unit.
+
+**Motion (A8, I7).** A card that changed place travels 200 ms ease-out from where it was (a dropped card from where it was dropped); a resize never animates. With reduced motion, the OS's `prefers-reduced-motion` or the game's `reducedMotion` switch, a card fades in at its new place for 120 ms instead, and a refused card flashes its outline twice instead of shaking: no card travels. Animations are the Web Animations API on the card elements; the state is committed before one starts, a new change finishes every running one at once, and no input waits for one.
+
+**Settings** (`INTERACTION_KEYS`, under `game.solitaire.`; the menu shows Reduce motion, Sound and Vibration, #26 the rest): `tapToMove` (on), `reducedMotion` (off), `sound` (off), `haptics` (off), `letterShortcuts` (on). Sound and vibration call the SDK's `services.playSound('solitaire.move' | 'solitaire.undo' | 'solitaire.refuse')` and `services.vibrate(...)`, which also respect the app's own switches; nothing is fetched.
+
+**Tests.** `test/view/moves.test.ts` (4.2 tiers and ties, units, the stock, drop targets and hit regions), `test/view/focus-announce.test.ts` (4.3 focus, left-handed, announcements), `test/view/interaction.test.tsx` (jsdom: reduced motion, OS and setting, fades and never travels, the refusal flash; the keyboard picks up and places, shortcuts, letter keys off; taps by 4.2, the ignored second tap, 30 fast stock taps), `test/hint-action.test.ts`. `apps/web/e2e/solitaire-play.e2e.mjs` is the headful run (`apps/web/README.md`).

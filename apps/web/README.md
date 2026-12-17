@@ -80,7 +80,7 @@ Any other path goes to the library.
 
 ## How a game is mounted
 
-The registry (`@ludexa/game-registry`) lists every bundled game. `/play/:gameId` finds the module, loads its view (`module.loadView()`, cached) and opens a session (`openPlaySession`): `controller.start()` resumes the active save of the profile, game and mode, or deals a new game. The page renders `<View state dispatch services theme manifest />` with the snapshot's state, `dispatch` going to `controller.dispatch`, `services` from `createGameServices` and the manifest's own theme. `visibilitychange` calls `background()`/`foreground()` (saves and pauses the active-time clock); `pagehide` saves and flushes; leaving the page saves. "New game" abandons the current session and deals another. A storage failure shows "Progress can't be saved on this device right now" and play continues in memory.
+The registry (`@ludexa/game-registry`) lists every bundled game. `/play/:gameId` finds the module, loads its view (`module.loadView()`, cached) and opens a session (`openPlaySession`): `controller.start()` resumes the active save of the profile, game and mode, or deals a new game. The page renders `<View state dispatch services theme manifest activeMs onNewGame />` with the snapshot's state, `dispatch` going to `controller.dispatch`, `services` from `createGameServices` and the manifest's own theme. `visibilitychange` calls `background()`/`foreground()` (saves and pauses the active-time clock); `pagehide` saves and flushes; leaving the page saves. "New game" abandons the current session and deals another. A storage failure shows "Progress can't be saved on this device right now" and play continues in memory.
 
 ## End-to-end (`e2e/shell.e2e.mjs`)
 
@@ -136,6 +136,14 @@ Headful Chromium (never headless) against the Vite dev server on port 5311 (or `
 
 ```bash
 NODE_PATH=/path/to/node_modules npm run e2e:solitaire-board --workspace=web
+
+## Solitaire play end-to-end (`e2e/solitaire-play.e2e.mjs`)
+
+Headful Chromium (never headless) against the Vite dev server on port 5313 (or `BASE_URL`) and the board harness (`?tapToMove=0`, `reducedMotion=1`, `letterShortcuts=0` set the game's interaction settings; `window.__solitaire` holds the game, `dispatch`, `playHint()` and the view's `tapAction`/`unitAt`). Every request that leaves the dev server, or goes to `/api`, is refused and counted (must be 0). On a phone (390 × 844, touch) and a desktop (1440 × 900, mouse): tap-to-move by 4.2 and its announcement, a tap on the stock, an illegal tap (no move, a shake, "No move for …"), Undo (button and Z), Hint (the ring, `hintsUsed` + 1 per hint, Esc), a legal drag with outlined targets and an illegal drop that returns home, long-press or right-click then a tap to place, double-tap or double-click to the foundation (tap-to-move off) and the ignored second tap (tap-to-move on), 40 fast taps during animations (52 different cards, every column drawn), and the focused pile's label. Reduced motion, by the OS setting and by the game's switch: no animation moves a card (fades and outline flashes only) and a moved card is in place at once; without it, the card travels. Then the scripted winning deal (`games/solitaire/test/fixtures/winning-game.json`) is won three times: by touch taps only (long-press for a move tap-to-move would not choose), by mouse drags only (the stock clicked) and by the keyboard only (Tab, arrows, Enter, D). Screenshots and `results.json` go to `SHOTS_DIR` (default `e2e/results/solitaire-play/`).
+
+```bash
+NODE_PATH=/path/to/node_modules npm run e2e:solitaire-play --workspace=web
+```
 
 ## End-to-end: backup with a revoked session (`e2e/backup.e2e.mjs`)
 
