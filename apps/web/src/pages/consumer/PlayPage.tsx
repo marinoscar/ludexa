@@ -7,7 +7,7 @@ import { useEffect, useState, type ComponentType, type ReactElement } from 'reac
 import { Link as RouterLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import { loadGameView } from '../../services/gameViews';
-import { openPlaySession, type PlaySession } from '../../services/playSession';
+import { openPlaySession, preferredPlayMode, type PlaySession } from '../../services/playSession';
 import { playPath } from '../../services/sessions';
 import { useProfiles } from '../../services/profiles';
 import { focusStyles, SkipLink } from '../../shell/ConsumerShell';
@@ -44,8 +44,8 @@ function GameRunner({ game }: { game: AnyGameModule }): ReactElement {
   const { manifest } = game;
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  // A missing or unknown mode opens the player's preferred one (the session resolves it from settings).
-  const requested = params.get('mode');
+  const asked = params.get('mode');
+  const requested = asked !== null && manifest.modes.some((m) => m.id === asked) ? asked : null;
   const { store, health, activeProfile, touch } = useProfiles();
   const [round, setRound] = useState(0);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -54,7 +54,24 @@ function GameRunner({ game }: { game: AnyGameModule }): ReactElement {
   const [failed, setFailed] = useState(false);
   const c = manifest.theme.colors;
 
+  // No mode named (the library's Play), or an unknown one: open the player's preferred
+  // mode (#26), written into the address so a reload comes back to the same game.
   useEffect(() => {
+    if (requested) return;
+    let live = true;
+    void preferredPlayMode(game, store, activeProfile.id)
+      .catch(() => manifest.modes[0]!.id)
+      .then((preferred) => {
+        if (live) navigate(playPath(manifest.id, preferred), { replace: true });
+      });
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [requested, store, activeProfile.id, manifest.id]);
+
+  useEffect(() => {
+    if (!requested) return;
     let live = true;
     let session: PlaySession | null = null;
     setLoaded(null);
@@ -109,7 +126,7 @@ function GameRunner({ game }: { game: AnyGameModule }): ReactElement {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [manifest.id, store, activeProfile.id, requested, round]);
 
-  const mode = loaded?.session.mode ?? requested ?? '';
+  const mode = requested ?? '';
 
   /**
    * New game. With another mode (the view's settings sheet, #26): open that mode, whose

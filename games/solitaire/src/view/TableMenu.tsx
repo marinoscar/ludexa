@@ -52,7 +52,7 @@ export interface TableMenuProps {
 const LEGEND = { color: FELT.muted, font: `600 13px/1.4 ${FONT_BODY}`, padding: 0 } as const;
 const SECTION = { margin: '16px 0 0', font: `800 15px/1.3 ${FONT_DISPLAY}` } as const;
 // Native inputs keep their keyboard behaviour; a focused one is ringed in Token (A6).
-const FOCUS_CSS = `[data-settings-sheet] input:focus-visible + span { outline: 3px solid ${FELT.token} !important; outline-offset: 2px; }
+const FOCUS_CSS = `[data-settings-sheet] input[type="radio"]:focus-visible + span { outline: 3px solid ${FELT.token} !important; outline-offset: 2px; }
 [data-settings-sheet] input[type="checkbox"]:focus-visible, [data-settings-sheet] button:focus-visible { outline: 3px solid ${FELT.token}; outline-offset: 2px; }`;
 
 const VISUALLY_HIDDEN_INPUT = { position: 'absolute', opacity: 0, width: 1, height: 1, margin: 0 } as const;

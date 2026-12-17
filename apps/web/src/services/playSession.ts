@@ -1,4 +1,4 @@
-import { createGameController, createGameServices, createRng, newGameSetup, randomSeed, type GameController, type GameServices, type SessionSnapshot } from '@ludexa/game-sdk';
+import { createGameController, createGameServices, createGameSettings, createRng, newGameSetup, randomSeed, type GameController, type GameServices, type SessionSnapshot } from '@ludexa/game-sdk';
 import type { AnyGameModule } from '@ludexa/game-registry';
 import type { LocalStore } from '@ludexa/local-storage';
 
@@ -65,4 +65,14 @@ export async function openPlaySession(options: OpenPlaySessionOptions): Promise<
   startQueue = started.catch(() => undefined);
   const { resumed } = await started;
   return { controller, services, settings, degraded: () => saveStore.degraded, resumed, mode };
+}
+
+/**
+ * The mode the play route opens when it names none (the library's Play): the game's
+ * `defaultMode` from the player's settings, else its first mode. Read from local
+ * storage only; a storage failure gives the first mode.
+ */
+export async function preferredPlayMode(game: AnyGameModule, store: LocalStore, profileId: string): Promise<string> {
+  const port = await loadSettingsPort(store, profileId, game.manifest.id);
+  return newGameSetup(game, createGameSettings(game.manifest.id, port)).mode;
 }
