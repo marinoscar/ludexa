@@ -39,6 +39,7 @@ Any other path goes to the library.
 
 - **Consumer** (`src/routes.tsx`, `src/shell/`, `src/pages/consumer/`, `src/services/`): the launch path. It imports no API client, mounts no `AuthProvider` and makes no network request. `src/__tests__/consumerNoApi.test.tsx` renders `/`, `/settings`, `/play/test-game`, `/stats` and `/profiles` with `fetch` and `XMLHttpRequest` spied, and proves neither `src/account/AccountApp.tsx` nor `src/api.ts` is even imported until the player opens Settings → Account (on a device that never signed in).
 - **Backup sync** (`src/sync/`, `src/services/backup.ts`): on a device where the player signed in, `SyncBoot` imports the sync runtime (and with it `src/api.ts`) in the background, 1.5 s after the first render and when the browser is idle; nothing waits for it and a failure only changes the status Settings shows. See [docs/accounts.md](../../docs/accounts.md).
+- **Android** (`src/native/`, `src/sync/nativeTransport.ts`, `src/account/NativeAccountApp.tsx`, #14): when the APK's `ludexaNative` bridge is present, Settings → Account is `NativeAccountPage` (sign-in through the system browser, the token held natively) and backup syncs through the bridge; the EAB account module is never loaded there. See [docs/accounts.md](../../docs/accounts.md), "Android".
 - **Account** (`src/account/AccountApp.tsx`, loaded with `React.lazy` by `src/account/AccountGate.tsx`, the router's catch-all): the EAB starter app, unchanged in substance: `AuthProvider`, the identity pages, the platform shell, the two settings hubs (`src/config/`), the admin pages and the optional slices (`src/slices/`, set up when the module loads). Only it and the backup sync runtime import `src/api.ts`. The packaged per-user cards point at `/settings/...`; `src/config/accountPaths.ts` (`underAccount`) moves them under `/account/settings/...`.
 
 ## The consumer shell
@@ -132,6 +133,15 @@ Headful Chromium, Playwright from `NODE_PATH`, against `dist/` served by the scr
 ```bash
 npm run build --workspace=web
 NODE_PATH=/path/to/node_modules npm run e2e:pwa --workspace=web
+```
+
+## End-to-end: the Android account page (`e2e/native-account.e2e.mjs`)
+
+Headful Chromium against `vite preview` (port 5314) with a fake `ludexaNative` port whose state lives in the script (`exposeBinding`); every `/api` request is aborted and counted (must be 0). Sign in shows the code and asks the native side to open the browser; after approval Player 1 is backed up through the bridge; with the session expired, no network and the backend down, Tally plays to the end with no dialog and Settings says so in one line; Sign in again recovers; Sign out keeps every game. Screenshots and `results.json` go to `e2e/results/native-account/`.
+
+```bash
+npm run build --workspace=web
+NODE_PATH=/path/to/node_modules npm run e2e:native-account --workspace=web
 ```
 
 ## Solitaire board end-to-end (`e2e/solitaire-board.e2e.mjs`)

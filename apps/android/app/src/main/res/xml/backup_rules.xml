@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 11 and older: the same rules as data_extraction_rules.xml. -->
+<!-- Android 11 and older: the same rules as data_extraction_rules.xml (the encrypted
+     sign-in, #14, is never backed up). -->
 <full-backup-content>
     <exclude domain="root" path="app_webview/Default/Cache/" />
     <exclude domain="root" path="app_webview/Default/Code Cache/" />
     <exclude domain="root" path="app_webview/Default/GPUCache/" />
     <exclude domain="root" path="app_webview/Default/Service Worker/CacheStorage/" />
+    <exclude domain="sharedpref" path="ludexa_session.xml" />
 </full-backup-content>

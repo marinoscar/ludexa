@@ -8,6 +8,7 @@ A player never needs an account (VISION §1.1, §7.2). Signing in is an explicit
 | Settings → Account (sign-in offer, "Sign in again", backup status, linking profiles, switching, sign-out) | `apps/web/src/account/AccountPage.tsx`, `apps/web/src/account/AccountApp.tsx` |
 | The backup state the consumer app reads (no API client) | `apps/web/src/services/backup.ts` |
 | Starting backup in the background, the sync runtime and its transport | `apps/web/src/sync/SyncBoot.tsx`, `apps/web/src/sync/runtime.ts`, `apps/web/src/sync/transport.ts` |
+| Android: the device sign-in, its 180-day renewal and the native bridge | `apps/api/src/device-session/`, `apps/android/app/src/main/kotlin/app/ludexa/android/` (`NativeSession`, `EncryptedSessionStore`, `BridgePolicy`, `BridgeDispatcher`, `ApiOrigin`), `apps/web/src/native/`, `apps/web/src/sync/nativeTransport.ts`, `apps/web/src/account/NativeAccountPage.tsx` |
 
 ## Sign-in
 
@@ -55,6 +56,40 @@ The transport (`sync/transport.ts`) tells an ended session from an unreachable s
 - **Switching accounts is explicit.** Signed in as an account other than the device's, Settings → Account asks "Switch account?" before anything is sent. A profile linked to the other account stays with it: the new account cannot link it (`linked_to_other_account`) and never receives its data. **Unlink from the other account** frees it, explicitly.
 - **Signing out** forgets the device's account and stops backup; links stay, so signing in again with the same account resumes them, and another account still cannot inherit them.
 
+## Android
+
+The Android app (`apps/android`, the bundled runtime) serves the web app from `https://appassets.androidplatform.net`, an origin of its own: a cookie for the API's origin would be cross-site there, and the game WebView must never host a provider's sign-in page. So on Android the sign-in, the session and every sync call are **native**, and the web layer only asks for them through the typed `ludexaNative` bridge. The player sees the same Settings → Account (`NativeAccountPage`) and the same quiet status lines.
+
+**Signing in.** Settings → Account → **Sign in** asks the native side (`session.signIn`) to start the platform's device authorization flow (RFC 8628, `POST /api/auth/device/code` with `clientInfo.tokenType: "pat"`). The approval page (`/activate?code=...` on the API's own origin, checked natively) opens in the **system browser**, where the player signs in as on the web and approves; the page shows the code to compare. The native side polls `POST /api/auth/device/token` and collects a personal access token, then calls `POST /api/device-session/renew` once to learn whose it is. Cancel abandons the flow.
+
+| | Android |
+|---|---|
+| Credential | A device-flow personal access token (`pat_...`), **180 days** (`DEVICE_PAT_EXPIRY_DAYS`, a product rule set in `configuration.ts`, like the web's refresh lifetime) |
+| Where it lives | `EncryptedSharedPreferences` (`shared_prefs/ludexa_session.xml`, AES-256 with a Keystore key), excluded from cloud backup and device transfer. Never in the WebView: not in IndexedDB, local storage, a cookie, a bridge message, a log or a crash report |
+| Renewal | Before a sync call, at most once a day, when online: `POST /api/device-session/renew` moves the token's expiry (and its device session's) to 180 days from now. Opening Ludexa online at least once every 6 months keeps the phone signed in |
+| Expiry, revocation | Past its expiry by the clock, or on a 401, the token is forgotten and the account kept: sync answers `unauthorized` without a request; Settings says "Sign in again to resume backup" |
+| Sign out (unpair) | `DELETE /api/pat/{id}` with the token when reachable, then the token and account are forgotten natively; the web forgets the device's account. Profiles, games and results stay |
+| Revoking from elsewhere | The phone is listed under the account's device sessions (`/api/auth/device/sessions`) and access tokens; revoking either ends it at once |
+| Network | Only the build's API origin (`-Pludexa.apiOrigin=https://...`, https only, `ApiOrigin`), every URL built from a fixed path; no cleartext, no redirect followed. A build without it has no backup and Settings → Account says so |
+
+`POST /api/device-session/renew` (`apps/api/src/device-session/`) renews only a personal access token that a live device session of the caller issued: a hand-made token, a browser session, a revoked or an expired token is refused (403 `not_a_device_session` or 401). **Platform gap (seam request):** the identity slice's device flow cannot renew a collected token; until it can, this route updates the token's `expiresAt` and the session's `credentialExpiresAt`, the same columns the platform writes at collection.
+
+**The bridge.** `ludexaNative` (`BridgePolicy`) answers exactly these operations, only from the app-local origin's main frame, each with its own fields; an unknown operation or field, a foreign origin, a sub-frame, malformed or oversize JSON is rejected (SEC-01):
+
+| Operation | Fields | Answer |
+|---|---|---|
+| `session.state`, `session.signIn`, `session.cancelSignIn`, `session.signOut` | `id` | `{type:"session", available, state: "signed-out" \| "pending" \| "signed-in" \| "expired", account?: {accountId, displayName}, userCode?, expiresAt?}` |
+| `sync.push` | `id`, `body` (the push request) | `{type:"sync", ok:true, data}` or `{type:"sync", ok:false, kind, status?, code?}` (`@ludexa/cloud-sync` error kinds) |
+| `sync.pull` | `id`, `since`, `limit` (1–500), `clientSchemaVersion` | as above |
+
+There is no general native call, no file access and no operation that returns the token. The operations run on one background thread; nothing on the launch path or in a game calls them. In the WebView the API is never reached at all: the page's CSP stays `connect-src 'self'` and `/api` is still the local 503. The sync runtime uses `createNativeTransport` (`apps/web/src/sync/nativeTransport.ts`) whenever the bridge is present.
+
+| Situation (Android) | What happens | Settings |
+|---|---|---|
+| No network, DNS failure, backend down | The sync call fails (`offline`, `server`); backoff | "Backup paused: no connection. Games play as usual." / "Backup will try again later" |
+| 180 days without a renewal, or revoked | No request is sent with the old token | "Sign in again to resume backup"; Account offers **Sign in again** |
+| App data restored on a new phone | The encrypted sign-in was not restored; the device's account was | "Sign in again"; Account offers **Sign in again** or **Stop backup on this device** |
+
 ## Tests
 
 ```bash
@@ -68,3 +103,17 @@ npm run build --workspace=web && NODE_PATH=<playwright> npm run e2e:backup --wor
 - `apps/web/src/__tests__/backupSession.test.tsx` (OFF-05): with a revoked or unreachable session a whole game plays and saves, no dialog appears, no route moves to sign-in, and only Settings says so.
 - `apps/web/src/__tests__/accountPage.test.tsx`: the sign-in offer, "Sign in again" and stopping backup, linking with its explanation, unlinking, recovery after signing in again, explicit switching.
 - `apps/web/e2e/backup.e2e.mjs`: the same in a real headful Chromium, with a fake API.
+
+Android (#14):
+
+```bash
+cd apps/api && npx jest --config ./test/jest.config.js --runInBand test/device-session.db.spec.ts   # part of test:db
+npm run test:run --workspace=web           # __tests__/native: bridge, transport, account page, OFF-05
+NODE_PATH=<playwright> npm run e2e:native-account --workspace=web   # headful, a fake bridge
+cd apps/android && ./gradlew testDebugUnitTest   # NativeSessionTest, BridgePolicyTest, BridgeDispatcherTest, ApiOriginTest
+# NativeSignInTest (instrumented) runs on the CI emulator (.github/workflows/android.yml)
+```
+
+- `apps/api/test/device-session.db.spec.ts`: the device flow issues a 180-day PAT; renewing every few months keeps it alive for two years; unused for 180 days it ends; a revoked device session or a signed-out token ends at once; a hand-made PAT or a browser session is never renewed. Only `Date` is faked.
+- `NativeSessionTest` (JVM): the flow with a PAT, a verification page on another origin refused, denial and code expiry, offline sign-in, renewal at most once a day over two years, expiry after 180 days with no request, the first 401 ending the session, DNS failure and backend down keeping it, recovery, sign-out online and offline, no API origin. `BridgePolicyTest`: every operation, its fields, unknown operations and fields, foreign origins and sub-frames.
+- `NativeSignInTest` (emulator): the system browser intent, the token in the encrypted store and in no file, page storage or log in plain text, SEC-01 on the device, Tally played at day 179 offline and at day 181 after expiry (the session's clock moved: the device clock needs root), OFF-05 (DNS failure, backend down, revoked), sign-out keeping profiles and results.

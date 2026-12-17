@@ -7,6 +7,7 @@ import { ZodValidationPipe } from 'nestjs-zod';
 import { RegistryFreezeService } from '@marinoscar/platform-api/core';
 
 import configuration from './config/configuration';
+import { DeviceSessionModule } from './device-session/device-session.module';
 import { NotesModule } from './notes/notes.module';
 import { PLATFORM_MODULES } from './platform/platform';
 import { PrismaModule } from './prisma/prisma.service';
@@ -27,6 +28,7 @@ import { SyncModule } from './sync/sync.module';
     // The app's features.
     NotesModule,
     SyncModule,
+    DeviceSessionModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: ZodValidationPipe },
