@@ -12,6 +12,10 @@ import { FELT } from './appearance';
 export const TRAVEL_MS = 200;
 export const FADE_MS = 120;
 export const SHAKE_MS = 260;
+/** A8: a card turning face up. */
+export const FLIP_MS = 150;
+/** 5.4: auto-finish shows one card every 80 ms. */
+export const AUTO_FINISH_STEP_MS = 80;
 export const FLASH_MS = 160;
 
 /** The game's interaction settings (under `game.solitaire.`). #26's sheet uses the same keys. */
@@ -26,7 +30,13 @@ export const INTERACTION_KEYS = {
   haptics: 'haptics',
   /** 4.3, WCAG 2.1.4: single-letter shortcuts (on by default). */
   letterShortcuts: 'letterShortcuts',
+  /** 5.4: the Finish offer: `ask` (default, a Finish button), `always` (finishes by itself), `off` (hidden). */
+  autoFinish: 'autoFinish',
 } as const;
+
+/** 5.4: how auto-finish is offered. */
+export type AutoFinishSetting = 'ask' | 'always' | 'off';
+export const AUTO_FINISH_CHOICES: readonly AutoFinishSetting[] = ['ask', 'always', 'off'];
 
 export interface InteractionSettings {
   readonly tapToMove: boolean;
@@ -34,16 +44,25 @@ export interface InteractionSettings {
   readonly sound: boolean;
   readonly haptics: boolean;
   readonly letterShortcuts: boolean;
+  readonly autoFinish: AutoFinishSetting;
 }
 
-export const DEFAULT_INTERACTION: InteractionSettings = { tapToMove: true, reducedMotion: false, sound: false, haptics: false, letterShortcuts: true };
+export const DEFAULT_INTERACTION: InteractionSettings = { tapToMove: true, reducedMotion: false, sound: false, haptics: false, letterShortcuts: true, autoFinish: 'ask' };
 
 export function readInteraction(settings: Pick<GameSettings, 'get'>): InteractionSettings {
-  const flag = (key: keyof InteractionSettings) => {
+  const flag = (key: Exclude<keyof InteractionSettings, 'autoFinish'>) => {
     const v = settings.get<unknown>(INTERACTION_KEYS[key], DEFAULT_INTERACTION[key]);
     return typeof v === 'boolean' ? v : DEFAULT_INTERACTION[key];
   };
-  return { tapToMove: flag('tapToMove'), reducedMotion: flag('reducedMotion'), sound: flag('sound'), haptics: flag('haptics'), letterShortcuts: flag('letterShortcuts') };
+  const autoFinish = settings.get<unknown>(INTERACTION_KEYS.autoFinish, DEFAULT_INTERACTION.autoFinish);
+  return {
+    tapToMove: flag('tapToMove'),
+    reducedMotion: flag('reducedMotion'),
+    sound: flag('sound'),
+    haptics: flag('haptics'),
+    letterShortcuts: flag('letterShortcuts'),
+    autoFinish: AUTO_FINISH_CHOICES.includes(autoFinish as AutoFinishSetting) ? (autoFinish as AutoFinishSetting) : DEFAULT_INTERACTION.autoFinish,
+  };
 }
 
 const QUERY = '(prefers-reduced-motion: reduce)';
@@ -105,6 +124,15 @@ export class Motion {
       ],
       { duration: TRAVEL_MS, easing: 'ease-out' },
     );
+  }
+
+  /** R8, A8: a card turned face up (auto-flip): a 150 ms flip, or (reduced) a fade. */
+  flip(el: Element): void {
+    if (this.reduced) {
+      this.run(el, [{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS, easing: 'linear' });
+      return;
+    }
+    this.run(el, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: FLIP_MS, easing: 'ease-out' });
   }
 
   /** I2: no move: a short shake, or (reduced) two outline flashes. */
