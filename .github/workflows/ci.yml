@@ -67,6 +67,11 @@ jobs:
       # CLAUDE.md imports AGENTS.md and copies none of it.
       - run: npm run check:agents
 
+      # Retro Adventure rights gate (#77): no restricted upstream asset in
+      # the repository, vendored code matches its manifest, notices present.
+      - run: node --test scripts/check-retro-rights.test.mjs
+      - run: node scripts/check-retro-rights.mjs
+
       # The platform's lock and drift checks: installed migrations, the
       # composed schema and the infra fragments equal what the packages ship.
       - run: npm run platform:check
@@ -78,6 +83,8 @@ jobs:
       # Unit tests, runPlatformConformance(), web and CLI suites.
       - run: npm test
       - run: npm run build
+      # The build output carries no restricted asset and keeps the engine's license headers (#77).
+      - run: node scripts/check-retro-rights.mjs --scan apps/web/dist
       # The production web build loads nothing from the network (fonts, scripts, styles).
       - run: npm run check:offline-assets --workspace=web
 
