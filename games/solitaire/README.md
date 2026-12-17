@@ -129,3 +129,42 @@ interface MoveRecord {
 - **Scoring (#19)** is done: see "The game" above. The "readable at 360 px" top bar is the board UI's (#22); it calls `displayScore`, `formatScore` and `formatTime`.
 - **Undo and redo (#20).** The history is the undo stack: undo can drop the last entry and replay the rest from `start` (or keep prior boards), restoring the board, `wasteFan`, `pass`, `recycles` and `score` (`scoreBefore`) exactly. The redo stack and `undosUsed`/`redosUsed` are #20's to add (a schema v3 with a migration). `createGame({ seed, drawMode, scoring, timed })` restarts the same deal.
 - **Hints and auto-move (#21).** `legalMoves(state)` lists every legal action (pointless ones included, section 5.1) in a fixed order: flips, draw, recycle, waste moves, tableau moves (each column, deepest unit first), foundation moves. Rank it by section 5.2; `moveError` and `recycleError` explain a refusal, and `passesLeft` drives "no more passes" (R12) and the "drawing cannot help" check of section 5.3.
+
+## Hints
+
+Section 5 of the design record (issue #21), in `src/hints/` and exported from the package root. Pure and local: no AI, no network, no randomness, no clock; no function changes the state it is given, and none plays a move.
+
+```ts
+type HintRank = 'H1' | 'H2' | 'H3' | 'H4' | 'H5' | 'H6' | 'H7' | 'H8';
+interface Hint {
+  action: SolitaireAction;                 // reduce(state, hint.action) accepts it
+  rank: HintRank;
+  source: { pile: PileId; index: number }; // ring: the unit's head card (index bottom first)
+  target: { pile: PileId };                // outline: the destination pile
+  text: string;                            // one line: "Move Seven of hearts from column 1 onto Eight of clubs in column 4"
+}
+interface HintOptions { previous?: SolitaireAction }  // the last accepted action, for P3
+
+rankHints(state, options?): Hint[]                       // 5.2, best first; [] when "no more useful moves" holds
+noUsefulMoves(state, options?): boolean                  // 5.3; never true for a won game
+isPointless(state, action, previous?): boolean           // 5.1
+pointlessReason(state, action, previous?): 'P1'..'P5' | null
+drawingCanHelp(state): boolean                           // 5.3 condition 2, negated: the draw/recycle simulation
+nextHintIndex(current, count): number                    // cycling: -1 → 0 → 1 → … → 0; -1 when count is 0
+hintText(state, action): string; cardName(card): string  // "Seven of hearts"
+```
+
+**Ranking.** Every legal move of `legalMoves` is sorted into a tier (H1 tableau → foundation revealing a card; H2 tableau → tableau revealing a card; H3 waste → foundation; H4 tableau → foundation revealing nothing; H5 a run split whose exposed card then fits a foundation; H6 emptying a column a King (face up, not at a column bottom, or the waste top) can fill; H7 waste → tableau; H8 draw, or recycle with a pass left) or a pointless rule (P1..P5), then ordered by: inside H2, the source column with the most face-down cards; source waste before tableau; lowest source column; destination foundation before tableau; non-empty before empty destination; lowest destination index; last, the longer unit (so the order is total). A property test shows that inside a tier all sources are of one kind and all destinations of one kind, so "waste before tableau" and "foundation before tableau" never decide on their own: the tiers already do.
+
+Decisions the record leaves open:
+- **Equivalent destinations collapse** to the lowest index, as tap-to-move does (4.2): an Ace with several empty foundations, or a King-led unit with several empty columns, gives one hint, not one per pile.
+- **A tableau move that reveals nothing and is not H5 or H6 is P1**, including emptying a column no King can fill now. Section 5.3 equates "non-pointless" with "in a tier H1..H7", and this move is in none.
+- **A `flip`** (never needed in an engine-made state, R8) is neither hinted nor counted.
+- **When no H1..H7 move exists, a draw or recycle is hinted only if drawing can help**; otherwise the list is empty, and the UI shows the "No more useful moves" bar (5.3: "Hint, while this holds, shows the same bar").
+- **The draw simulation** steps `reduce` with draws and at most one recycle (only if a pass is left). After drain, recycle and drain, the waste is exactly what it was after the first drain, so more passes show no new waste top: this is the record's "one full cycle" for unlimited passes and the same answer as simulating every pass left.
+
+**The controller's part.** `rankHints` after each accepted action (or on the Hint press), passing the action just accepted as `previous` (after an undo, the action before the undone one, or none). Hint press: `index = nextHintIndex(index, hints.length)`; show `hints[index]` (ring on `source`, outline on `target`, `text` announced, prefixed "Hint: "), and **each hint shown adds 1 to `hintsUsed`** on the game's result (the field arrives with scoring #19 and statistics #24). Any action, Esc or a tap elsewhere clears the hint and resets `index` to -1. With `index === -1` after a press, or `noUsefulMoves` true after an action, show the "No more useful moves" bar with Undo, Restart this deal and New game; never call the deal unwinnable. The hints setting (off hides the Hint button and the bar's hint use) is a UI setting.
+
+**Tests.** `test/hints.test.ts`: a fixture per tier H1..H8 (including recycle and the waste-top King of H6), the tie-breaks (H2 face-down count, lowest source column, lowest destination index, equivalent empty destinations), P1..P5, the only-pointless position (`noUsefulMoves` true, no hint), P3 as the only move, limited passes with and without a recycle left, a won game, cycling and text. Fixtures are written as compact text (`test/helpers/board.ts`: one pile per line, `QD` face up, `qd` face down). `test/hints-properties.test.ts` (fast-check, random seeds and legal walks): every hint is legal and not pointless, hints never change a frozen state, the list is deterministic and tier-ordered, and an empty list means exactly "no more useful moves" or a win.
+
+**Performance.** `test/hints-bench.test.ts` times `rankHints` plus `noUsefulMoves` on 200 random mid-game positions (20 to 120 random legal actions from a random deal) and asserts a median under 5 ms and a maximum under 50 ms. On the development container (Intel Xeon 2.10 GHz, 4 cores, Node 24), three runs gave a median of 0.11 to 0.12 ms, p95 0.22 to 0.24 ms and a maximum of 0.56 to 0.80 ms. A mid-range phone is commonly 4 to 8 times slower than this machine on JavaScript, which keeps the worst case in single milliseconds; that is an estimate, and the issue's "under 50 ms on a mid-range phone" is measured again on the APK.
