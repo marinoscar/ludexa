@@ -268,7 +268,7 @@ It is checked after every action.
 
 **Proof it is safe.** With every card face up, each column is one valid descending run (R4). The lowest-ranked card not yet on a foundation must be a column's top card (any card above it in its run has a lower rank, which would contradict "lowest"), and its foundation holds exactly its predecessor. So one card can always go up, until all 52 are there.
 
-**Playback.** Repeatedly move the lowest-ranked available top card to its foundation (tie: the lowest column index). Each card is one action (+10 in Standard, +5 in Vegas), animated at 80 ms per card (reduced motion: fades). Skipping the animation lands the final state at once.
+**Playback.** Repeatedly move the lowest-ranked available top card to its foundation (tie: the lowest column index). Each card is one action (+10 in Standard, +5 in Vegas), animated at 80 ms per card (reduced motion: fades). Skipping the animation lands the final state at once. All the actions are accepted when Finish is pressed (the game is won, its active time stopped and its result recorded at that moment); the animation only plays them back, so the final state, time and score are the same whether it is watched or skipped (#24).
 
 Reason for the strict rule: with cards left in the stock, a limited-pass Vegas game may not finish, so "stock and waste empty" is the rule that is provably valid in every mode, as VISION asks ("optional auto-finish when the result is provably valid"). Source: [V] §6.1.
 

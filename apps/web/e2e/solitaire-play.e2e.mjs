@@ -27,6 +27,14 @@
 //  3. A whole game (seed 2, draw 1: test/fixtures/winning-game.json) is won three times:
 //     by taps only (touch taps and long-presses, phone), by drag only (mouse, desktop;
 //     the stock is clicked, there is nothing to drag) and by the keyboard only (desktop).
+//  4. Auto-finish, the win and the results screen (#24), at 360 x 640 and 390 x 844 (touch)
+//     and 1440 x 900 (mouse), from the scripted win up to where Finish is offered: Finish
+//     wins at once (every card's move is dispatched before anything moves: 52 cards on
+//     the foundations), the cards travel one by one, a celebration that a tap skips, then
+//     the results dialog, which fits the width (no horizontal scroll, 48 px buttons) and
+//     reads its rows in order; New game, Restart this deal and Back to library reach the
+//     host. Skipping the playback gives the same final game and score as watching it.
+//     With reduced motion no card travels and there is no celebration.
 // Screenshots and results.json go to SHOTS_DIR (default e2e/results/solitaire-play/).
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -53,6 +61,7 @@ try {
 const DOUBLE_TAP_MS = 300;
 const PHONE = { name: 'phone-390x844', viewport: { width: 390, height: 844 }, touch: true };
 const DESKTOP = { name: 'desktop-1440x900', viewport: { width: 1440, height: 900 }, touch: false };
+const SMALL = { name: 'phone-360x640', viewport: { width: 360, height: 640 }, touch: true };
 
 const failures = [];
 const results = { sizes: {}, games: {}, network: {} };
@@ -595,12 +604,147 @@ async function winBy(browser, base, mode) {
   await context.close();
 }
 
+/** The harness at the point of the scripted win where Finish is offered (#24). */
+async function openFinish(page, base, query = '') {
+  await page.goto(`${base}/e2e/solitaire/harness.html?position=finish&past=1&header=57${query}`);
+  await page.waitForSelector('[data-board] [data-pile="T0"]', { timeout: 30000 });
+  await page.waitForFunction(() => window.__solitaire?.game?.board);
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForTimeout(150);
+}
+
+/** Running card animations that move a card (travel), and those that only fade. */
+const runningMotion = (page) =>
+  page.evaluate(() => {
+    const kinds = { travel: 0, fade: 0, other: 0 };
+    for (const a of document.getAnimations()) {
+      const frames = a.effect?.getKeyframes?.() ?? [];
+      if (!a.effect?.target?.closest?.('[data-board]')) continue;
+      if (frames.some((k) => String(k.transform ?? '').startsWith('translate('))) kinds.travel += 1;
+      else if (frames.some((k) => k.opacity !== undefined)) kinds.fade += 1;
+      else kinds.other += 1;
+    }
+    return kinds;
+  });
+
+async function press(page, size, locator) {
+  const box = await locator.boundingBox();
+  if (size.touch) await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  else await locator.click();
+}
+
+async function finishAndResults(browser, base, size) {
+  const label = `finish ${size.name}`;
+  const { context, offsite } = await newContext(browser, size, base);
+  const page = await context.newPage();
+  await openFinish(page, base);
+  const before = await facts(page);
+  check(before.stock === 0 && before.waste === 0 && before.onFoundations < 52, `${label}: the scripted win reaches a certain win with ${52 - before.onFoundations} cards left`);
+  const finish = page.getByRole('button', { name: 'Finish' });
+  check(await finish.isVisible(), `${label}: Finish is offered`);
+  await page.screenshot({ path: join(SHOTS, `${size.name}-finish-offered.png`) });
+  await press(page, size, finish);
+  const at = await facts(page);
+  check(at.onFoundations === 52 && at.moves === before.moves + (52 - before.onFoundations), `${label}: the game is won at once, one action per card (${at.moves - before.moves})`);
+  let travel = 0;
+  const tops = new Set();
+  for (let i = 0; i < 12; i += 1) {
+    travel = Math.max(travel, (await runningMotion(page)).travel);
+    tops.add(await page.evaluate(() => ['F0', 'F1', 'F2', 'F3'].map((p) => document.querySelector(`[data-pile="${p}"] [data-card]`)?.dataset.card ?? '').join()));
+    await page.waitForTimeout(40);
+  }
+  check(travel >= 1 && tops.size >= 3, `${label}: the cards travel up one by one (${tops.size} foundation states seen)`);
+  await page.waitForSelector('[data-celebration]', { timeout: 8000 });
+  await page.screenshot({ path: join(SHOTS, `${size.name}-celebration.png`) });
+  const win = await page.evaluate(() => document.querySelector('[aria-live="assertive"]')?.textContent ?? '');
+  check(/^You won! Score \d+\. \d+ moves in 1:23\.$/.test(win), `${label}: the win is announced assertively ("${win}")`);
+  await press(page, size, page.locator('[data-celebration] [data-title]'));
+  const dialog = page.getByRole('dialog', { name: 'You won' });
+  await dialog.waitFor({ timeout: 3000 });
+  await page.waitForTimeout(200);
+  const layout = await page.evaluate(() => {
+    const root = document.querySelector('[data-results]');
+    const rect = root.firstElementChild.getBoundingClientRect();
+    const buttons = [...root.querySelectorAll('button')].map((b) => b.getBoundingClientRect().height);
+    const rows = Object.fromEntries([...root.querySelectorAll('dt')].map((dt) => [dt.textContent, dt.nextElementSibling.textContent]));
+    const smallest = Math.min(...[...root.querySelectorAll('dt, dd, p, h2, button')].map((el) => parseFloat(getComputedStyle(el).fontSize)));
+    return { overflowX: root.scrollWidth - root.clientWidth, left: rect.left, right: rect.right, width: window.innerWidth, buttons, rows, smallest, focused: document.activeElement?.id };
+  });
+  check(layout.overflowX <= 0 && layout.left >= 0 && layout.right <= layout.width, `${label}: the results fit the width (${Math.round(layout.left)}..${Math.round(layout.right)} of ${layout.width})`);
+  check(layout.buttons.length === 3 && layout.buttons.every((h) => h >= 48), `${label}: three actions, each at least 48 px tall (${layout.buttons.join(', ')})`);
+  check(layout.smallest >= 13, `${label}: no text under 13 px (${layout.smallest})`);
+  check(layout.focused === 'solitaire-results-title', `${label}: focus is on the results heading`);
+  check(layout.rows.Time === '1:23' && Number(layout.rows.Moves) === at.moves && 'Personal best' in layout.rows && layout.rows['Win streak'] === '3 games', `${label}: time, moves, best and streak (${JSON.stringify(layout.rows)})`);
+  await page.screenshot({ path: join(SHOTS, `${size.name}-results.png`), fullPage: false });
+  results.sizes[size.name] = { ...(results.sizes[size.name] ?? {}), results: layout };
+  await press(page, size, dialog.getByRole('button', { name: 'Restart this deal' }));
+  await press(page, size, dialog.getByRole('button', { name: 'Back to library' }));
+  const host = await page.evaluate(() => ({ restarts: window.__solitaire.restarts, exits: window.__solitaire.exits }));
+  check(host.restarts.length === 1 && host.restarts[0].seed === WIN.seed && host.exits === 1, `${label}: Restart this deal (seed ${host.restarts[0]?.seed}) and Back to library reach the host`);
+  await press(page, size, dialog.getByRole('button', { name: 'New game' }));
+  await page.waitForFunction(() => window.__solitaire.newGames === 1, null, { timeout: 2000 }).catch(() => undefined);
+  check((await page.evaluate(() => window.__solitaire.newGames)) === 1 && (await page.locator('[data-results]').count()) === 0, `${label}: New game deals a new game`);
+  check(offsite.length === 0, `${label}: no request off the dev server (${offsite.length})`);
+  await context.close();
+}
+
+/** Skipping the playback gives the same final game and score as watching it (#24). */
+async function finishSkipped(browser, base) {
+  const { context, offsite } = await newContext(browser, DESKTOP, base);
+  const page = await context.newPage();
+  const final = async () => {
+    await page.waitForSelector('[data-results], [data-celebration]', { timeout: 8000 });
+    if (await page.locator('[data-celebration]').count()) await page.getByRole('button', { name: 'Skip' }).click();
+    await page.getByRole('dialog', { name: 'You won' }).waitFor();
+    return page.evaluate(() => ({ game: JSON.stringify(window.__solitaire.game), score: document.querySelector('[data-result="score"]')?.textContent }));
+  };
+  await openFinish(page, base);
+  await page.getByRole('button', { name: 'Finish' }).click();
+  const watched = await final();
+  await openFinish(page, base);
+  await page.getByRole('button', { name: 'Finish' }).click();
+  await page.getByRole('button', { name: 'Skip' }).click();
+  const skippedAt = await page.evaluate(() => document.querySelector('[data-bar="finish"]') === null);
+  const skipped = await final();
+  check(skippedAt && watched.game === skipped.game && watched.score === skipped.score, `finish: skipping gives the same final game and score as watching (${watched.score} = ${skipped.score})`);
+  // "always" finishes by itself; Timed scores are the same either way too.
+  await openFinish(page, base, '&autoFinish=always');
+  const always = await page.evaluate(() => window.__solitaire.game.board.foundations.flat().length);
+  check(always === 52, 'finish: with "always" the game finishes by itself');
+  check(offsite.length === 0, `finish: no request off the dev server (${offsite.length})`);
+  await context.close();
+}
+
+/** Reduced motion: the playback fades, nothing travels, and the results come without a celebration (A8). */
+async function finishReduced(browser, base) {
+  const { context, offsite } = await newContext(browser, SMALL, base, { reducedMotion: 'reduce' });
+  const page = await context.newPage();
+  await openFinish(page, base);
+  await press(page, SMALL, page.getByRole('button', { name: 'Finish' }));
+  const seen = { travel: 0, fade: 0 };
+  for (let i = 0; i < 12; i += 1) {
+    const m = await runningMotion(page);
+    seen.travel = Math.max(seen.travel, m.travel);
+    seen.fade = Math.max(seen.fade, m.fade);
+    await page.waitForTimeout(40);
+  }
+  await page.getByRole('dialog', { name: 'You won' }).waitFor({ timeout: 8000 });
+  const celebrated = await page.locator('[data-celebration]').count();
+  check(seen.travel === 0 && seen.fade >= 1 && celebrated === 0, `finish, reduced motion: cards fade (${seen.fade}), none travels (${seen.travel}), no celebration`);
+  await page.screenshot({ path: join(SHOTS, 'reduced-results.png') });
+  check(offsite.length === 0, `finish, reduced motion: no request off the dev server (${offsite.length})`);
+  await context.close();
+}
+
 const { base, stop } = await startServer();
 const browser = await chromium.launch({ headless: false });
 try {
   for (const size of [PHONE, DESKTOP]) await interactions(browser, base, size);
   await reducedMotion(browser, base);
   for (const mode of ['taps', 'drag', 'keyboard']) await winBy(browser, base, mode);
+  for (const size of [SMALL, PHONE, DESKTOP]) await finishAndResults(browser, base, size);
+  await finishSkipped(browser, base);
+  await finishReduced(browser, base);
 } finally {
   await browser.close();
   stop();
