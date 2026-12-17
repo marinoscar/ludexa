@@ -77,9 +77,15 @@ The owner chose spec §3 profile 2 (2026-12-17).
 | Opposite directions | Resolve to neutral. |
 | Time | One monotonic active clock. Background, pause, menus, loading and device clock changes consume no campaign time (#90). |
 
-## 7. Smallest generic SDK seam (proposed, decided in #84 and #96)
+## 7. Smallest generic SDK seam (#84 decided; #96 proposed)
 
-The SDK stays pure and turn-based. The adventure's durable state is a pure reducer over runtime checkpoint events, so it fits `GameEngine` without a new seam (#84). The personal pack's bytes need device storage that a game may not touch directly. #96 adds one optional, generic port to the services a view gets: `content`, the game's own locally imported content packs. It lists, reads and removes packs, has a separate IndexedDB database, and is never synced or exported. It is optional, so Solitaire and the test game are unchanged.
+The SDK stays pure and turn-based. The adventure's durable state is a pure reducer over runtime checkpoint events, so it fits `GameEngine` without a new seam (#84).
+
+**Decided in #84: no seam.**
+- The actions are the runtime's events: `levelStarted`, `levelCompleted`, `died`, `timerExpired` and `campaignCompleted`. They go through the existing `createGameController` and `SaveStorePort`.
+- One event is one committed revision, and events that arrive faster than the store writes coalesce into sequential saves (`games/retro-adventure/test/campaign-controller.test.ts`).
+- The state (`src/campaign/state.ts`) holds nine numeric and string fields. The validator refuses any other field, any non-plain object and any function, so no Phaser object can reach a save.
+- The one SDK addition so far is #82's optional `GameModule.availability`, which only affects the library card. The personal pack's bytes need device storage that a game may not touch directly. #96 adds one optional, generic port to the services a view gets: `content`, the game's own locally imported content packs. It lists, reads and removes packs, has a separate IndexedDB database, and is never synced or exported. It is optional, so Solitaire and the test game are unchanged.
 
 ## 8. Open questions and the issue that closes each
 

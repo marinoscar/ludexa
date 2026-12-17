@@ -22,7 +22,7 @@ any restricted file.
 | `src/runtime/` | The TypeScript side: script loading, the host the patched code calls, the pausable scheduler, pack preparation, the loader bridge and the session mount. |
 | `src/content/manifest.ts` | The pack manifest (`pack.json`, `ludexa-retro-pack/1`): one schema for the Practice pack and an owner's import; unlisted, resized or re-hashed files are refused. |
 | `src/index.ts`, `src/manifest.ts` | The game module the registry lists (#82): manifest (`retro-adventure`, modes Classic, Relaxed, Practice), engine, availability line and the lazy view. Imports nothing heavy: it is in the library's first chunk. |
-| `src/campaign/engine.ts` | The campaign as the Game SDK sees it: the level, health between levels, deaths and the result. The runtime owns everything inside a level. |
+| `src/campaign/` | The campaign as the Game SDK sees it (#84): `state.ts` (nine data fields, a strict validator), `codec.ts` (save version 1), `engine.ts` (the pure reducer over runtime checkpoint events), `actions.ts` (runtime events to actions). One event is one committed revision. |
 | `src/content/bundled.ts` | The Practice pack bundled with the game: every file is a build asset (web bundle, APK, precache), read through the resolver. Imported only by the view. |
 | `src/content/availability.ts` | The library card's line: "Practice levels included · Import your game files" until the player's files are on the device; never "ready" without them. |
 | `src/view/GameView.tsx` | The view, loaded on Play: owns one runtime adapter per mount (StrictMode-safe), forwards campaign events, destroys the adapter on leave. Keyboard input is the basic reader (`src/input/keyboard-basic.ts`) until #85/#86. |
