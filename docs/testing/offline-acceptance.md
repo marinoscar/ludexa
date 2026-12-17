@@ -122,3 +122,13 @@ The red path is shown on CI with `LUDEXA_CI_BREAK_ASSET: '1'` in the workflow's 
 |---|---|
 | Green | [run 49952307482](https://github.com/marinoscar/ludexa/actions/runs/49952307482) (push) and [run 49952315120](https://github.com/marinoscar/ludexa/actions/runs/49952315120) (pull request), commit 9a27dbf: OFF-08 ok (164 web files, 1202 references), 17 instrumented tests passed in 6 runs, the six OFF gates passed, the device rebooted (boot id changed) and stayed offline throughout |
 | Red (a removed asset) | [run 49954982974](https://github.com/marinoscar/ludexa/actions/runs/49954982974): `build` failed at OFF-08, `assets/web/assets/index-BOhf1b_E.js references /assets/view-l8EZCUCG.js, which is not in the APK`; the emulator job did not run |
+
+### When Android kills the app for a system process (#73)
+
+On a fresh emulator, Google Play services can stop responding just after boot. Android then kills every process bound to one of its providers, including Ludexa's process (the WebView binds the fonts provider). The instrumentation reports `Process crashed`, although the app threw nothing. The OFF-01 and main runs are repeated **once**, and only when all three hold for that run's own logcat lines:
+
+- the run reported `Process crashed`;
+- logcat holds `Killing <pid>:cr.marin.ludexa/… depends on provider … in dying proc …`;
+- logcat has no `FATAL EXCEPTION` in Ludexa's process.
+
+OFF-01 is repeated after `pm clear`, so it is again a first launch, with the network still off. The phased seed/verify runs are never repeated. An app crash still fails the job, and the first run's raw output is kept as `<name>.system-killed.txt`.
