@@ -2,13 +2,14 @@ import ArrowBackRounded from '@mui/icons-material/ArrowBackRounded';
 import ReplayRounded from '@mui/icons-material/ReplayRounded';
 import { Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogTitle, IconButton, Stack, Typography } from '@mui/material';
 import { getGame, type AnyGameModule } from '@ludexa/game-registry';
-import type { GameViewProps, SessionSnapshot } from '@ludexa/game-sdk';
+import type { GameViewProps, NewGameRequest, SessionSnapshot } from '@ludexa/game-sdk';
 import { useEffect, useState, type ComponentType, type ReactElement } from 'react';
 import { Link as RouterLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import { loadGameView } from '../../services/gameViews';
-import { openPlaySession, type PlaySession } from '../../services/playSession';
+import { openPlaySession, preferredPlayMode, type PlaySession } from '../../services/playSession';
 import { toResultRecord } from '../../services/saveStore';
+import { playPath } from '../../services/sessions';
 import { useProfiles } from '../../services/profiles';
 import { focusStyles, SkipLink } from '../../shell/ConsumerShell';
 import { GameNotFound } from './GameDetailsPage';
@@ -49,10 +50,10 @@ export function PlayPage(): ReactElement {
 function GameRunner({ game }: { game: AnyGameModule }): ReactElement {
   const { manifest } = game;
   const [params] = useSearchParams();
-  const requested = params.get('mode');
-  const mode = manifest.modes.some((m) => m.id === requested) ? requested! : manifest.modes[0]!.id;
-  const { store, health, activeProfile, touch } = useProfiles();
   const navigate = useNavigate();
+  const asked = params.get('mode');
+  const requested = asked !== null && manifest.modes.some((m) => m.id === asked) ? asked : null;
+  const { store, health, activeProfile, touch } = useProfiles();
   const [round, setRound] = useState(0);
   const [next, setNext] = useState<NextRound>({});
   /** A brief, neutral line about the attempt the player just ended without a win (#24). */
@@ -64,7 +65,24 @@ function GameRunner({ game }: { game: AnyGameModule }): ReactElement {
   const [failed, setFailed] = useState(false);
   const c = manifest.theme.colors;
 
+  // No mode named (the library's Play), or an unknown one: open the player's preferred
+  // mode (#26), written into the address so a reload comes back to the same game.
   useEffect(() => {
+    if (requested) return;
+    let live = true;
+    void preferredPlayMode(game, store, activeProfile.id)
+      .catch(() => manifest.modes[0]!.id)
+      .then((preferred) => {
+        if (live) navigate(playPath(manifest.id, preferred), { replace: true });
+      });
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [requested, store, activeProfile.id, manifest.id]);
+
+  useEffect(() => {
+    if (!requested) return;
     let live = true;
     let session: PlaySession | null = null;
     setLoaded(null);
@@ -77,7 +95,7 @@ function GameRunner({ game }: { game: AnyGameModule }): ReactElement {
             game,
             store,
             profileId: activeProfile.id,
-            mode,
+            mode: requested,
             seed: next.seed,
             options: next.options,
             onStorageFailure: () => live && setStorageFailed(true),
@@ -119,14 +137,23 @@ function GameRunner({ game }: { game: AnyGameModule }): ReactElement {
     };
     // `touch` and `game` are stable for a page; a new round, profile or mode is a new session.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [manifest.id, store, activeProfile.id, mode, round]);
+  }, [manifest.id, store, activeProfile.id, requested, round]);
+
+  const mode = requested ?? '';
 
   /**
-   * End this session and start the next: a new deal, or the same seed again (restart).
-   * A played attempt that is not finished is recorded once as the game's
-   * `abandonResult` (a loss for Solitaire, S4–S6), and a brief, neutral line says so.
+   * New game. With another mode (the view's settings sheet, #26): open that mode, whose
+   * game in progress stays saved like this one (one per profile and mode). Otherwise the
+   * game in progress ends and the next is dealt: a new deal with the settings as they are
+   * now, or the same seed and options again (restart, #24). A played attempt that is not
+   * finished is recorded once as the game's `abandonResult` (a loss for Solitaire,
+   * S4–S6), and a brief, neutral line says so.
    */
-  const newGame = async (request: NextRound = {}) => {
+  const newGame = async (request: NewGameRequest & NextRound = {}) => {
+    if (request.mode && request.mode !== mode && manifest.modes.some((m) => m.id === request.mode)) {
+      navigate(playPath(manifest.id, request.mode));
+      return;
+    }
     const controller = loaded?.session.controller;
     const snap = controller?.getSnapshot();
     if (controller && snap && snap.status !== 'finished' && snap.status !== 'abandoned') {
@@ -137,7 +164,7 @@ function GameRunner({ game }: { game: AnyGameModule }): ReactElement {
         setEnded(`Last game ended without a win${summary ? `: ${summary.text}` : ''}.`);
       } else setEnded(null);
     } else if (snap?.status !== 'abandoned') setEnded(null);
-    setNext(request);
+    setNext({ seed: request.seed, options: request.options });
     setRound((r) => r + 1);
   };
 
@@ -156,7 +183,7 @@ function GameRunner({ game }: { game: AnyGameModule }): ReactElement {
   };
 
   const finished = snapshot?.status === 'finished' && !game.showsResults;
-  const modeLabel = manifest.modes.find((m) => m.id === mode)?.label ?? mode;
+  const modeLabel = manifest.modes.find((m) => m.id === mode)?.label ?? '';
 
   return (
     <Box sx={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column', bgcolor: c.ground, color: c.text }}>
@@ -171,10 +198,12 @@ function GameRunner({ game }: { game: AnyGameModule }): ReactElement {
         </IconButton>
         <Typography component="p" sx={{ flex: 1, minWidth: 0, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {manifest.name}
-          <Box component="span" sx={{ color: c.muted, fontWeight: 400 }}>
-            {' · '}
-            {modeLabel}
-          </Box>
+          {modeLabel && (
+            <Box component="span" sx={{ color: c.muted, fontWeight: 400 }}>
+              {' · '}
+              {modeLabel}
+            </Box>
+          )}
         </Typography>
         <Button
           onClick={askNewGame}
@@ -236,7 +265,7 @@ function GameRunner({ game }: { game: AnyGameModule }): ReactElement {
             theme={manifest.theme}
             manifest={manifest}
             activeMs={() => loaded.session.controller.activeMs()}
-            onNewGame={() => void newGame()}
+            onNewGame={(request?: NewGameRequest) => void newGame(request)}
             onRestart={(request) => void newGame({ seed: request.seed, options: request.options })}
             onExit={() => void navigate('/')}
             pastResults={pastResults}

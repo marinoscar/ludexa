@@ -10,6 +10,7 @@ npm run build --workspace=web          # dist/
 npm run check:offline-assets --workspace=web   # dist/ loads nothing from another host
 npm run e2e:shell --workspace=web      # headful Chromium under xvfb-run (see "End-to-end" below)
 npm run e2e:solitaire-board --workspace=web   # the Solitaire board: sizes, rotation, longest column, visual baselines
+npm run e2e:solitaire-settings --workspace=web   # the Solitaire settings sheet at 360 px, by keyboard; per profile, across a relaunch
 npm run e2e:pwa --workspace=web        # the offline precache: OFF-09, OFF-10, update, installability
 ```
 
@@ -20,8 +21,8 @@ Path routes (`createBrowserRouter`, `src/routes.tsx`). The same build runs on th
 | Path | Page | Module |
 |---|---|---|
 | `/` | Library: "Pick up where you left off" (Resume), then every game as a card in its own theme | consumer |
-| `/games/:gameId` | Game details: description, modes, Play or Resume per mode | consumer |
-| `/play/:gameId?mode=<mode>` | The game, full-bleed, minimal chrome (back, new game). Mode defaults to the first | consumer |
+| `/games/:gameId` | Game details: description, the game's settings sheet (when it has one), modes, Play or Resume per mode | consumer |
+| `/play/:gameId?mode=<mode>` | The game, full-bleed, minimal chrome (back, new game). Without a known mode, the player's preferred one (`GameModule.defaultMode` over their settings, else the first) is written into the address, so a reload returns to the same game | consumer |
 | `/stats`, `/achievements` | The active profile's results and unlocks on this device | consumer |
 | `/profiles` | List, add, rename and switch local profiles | consumer |
 | `/settings` | Theme, profile, Account, about/version | consumer |
@@ -80,7 +81,7 @@ Any other path goes to the library.
 
 ## How a game is mounted
 
-The registry (`@ludexa/game-registry`) lists every bundled game. `/play/:gameId` finds the module, loads its view (`module.loadView()`, cached) and opens a session (`openPlaySession`): `controller.start()` resumes the active save of the profile, game and mode, or deals a new game. The page renders `<View state dispatch services theme manifest activeMs onNewGame />` with the snapshot's state, `dispatch` going to `controller.dispatch`, `services` from `createGameServices` and the manifest's own theme. `visibilitychange` calls `background()`/`foreground()` (saves and pauses the active-time clock); `pagehide` saves and flushes; leaving the page saves. "New game" abandons the current session and deals another; when the game would count a played attempt as not won (`module.abandonResult(state)` is not null), it asks first, `controller.abandon({ result })` records that result once, and a brief, neutral line says "Last game ended without a win: Draw 1 · 24 moves · 3:05." (#24). The view also gets `onRestart({ seed, options })` (a new session dealing the same seed with the game's own options: Restart this deal), `onExit` (back to the library) and `pastResults()` (the profile's results of this game recorded before this session, read from local storage and mapped by `toResultRecord` in `services/saveStore.ts`). A module with `showsResults` (Solitaire) shows its own results screen, so the page shows no "Game over" bar for it. A storage failure shows "Progress can't be saved on this device right now" and play continues in memory.
+The registry (`@ludexa/game-registry`) lists every bundled game. `/play/:gameId` finds the module, loads its view (`module.loadView()`, cached) and opens a session (`openPlaySession`): it loads the profile's settings, picks the mode and a new deal's options with the SDK's `newGameSetup` (the game's `defaultMode` and `defaultOptions(mode, settings)`), and `controller.start()` resumes the active save of the profile, game and mode, or deals a new game with those options. The page renders `<View state dispatch services theme manifest activeMs onNewGame />` with the snapshot's state, `dispatch` going to `controller.dispatch`, `services` from `createGameServices` and the manifest's own theme. `visibilitychange` calls `background()`/`foreground()` (saves and pauses the active-time clock); `pagehide` saves and flushes; leaving the page saves. "New game" abandons the current session and deals another, with the settings as they are then; a view's `onNewGame({ mode })` (a settings sheet's "Play Draw 3 now") opens that mode instead and keeps this mode's game saved. The game's page opens the game's settings sheet (`loadSettingsView`) in a modal over the profile's settings (`loadSettingsPort` and `createGameSettings`); it changes no game in progress. When the game would count a played attempt as not won (`module.abandonResult(state)` is not null), "New game" asks first, `controller.abandon({ result })` records that result once, and a brief, neutral line says "Last game ended without a win: Draw 1 · 24 moves · 3:05." (#24). The view also gets `onRestart({ seed, options })` (a new session dealing the same seed with the game's own options: Restart this deal), `onExit` (back to the library) and `pastResults()` (the profile's results of this game recorded before this session, read from local storage and mapped by `toResultRecord` in `services/saveStore.ts`). A module with `showsResults` (Solitaire) shows its own results screen, so the page shows no "Game over" bar for it. A storage failure shows "Progress can't be saved on this device right now" and play continues in memory.
 
 ## End-to-end (`e2e/shell.e2e.mjs`)
 
@@ -143,6 +144,14 @@ Headful Chromium (never headless) against the Vite dev server on port 5313 (or `
 
 ```bash
 NODE_PATH=/path/to/node_modules npm run e2e:solitaire-play --workspace=web
+```
+
+## Solitaire settings end-to-end (`e2e/solitaire-settings.e2e.mjs`)
+
+Headful Chromium (never headless) against the Vite dev server on port 5315 (or `BASE_URL`), the whole app on a 360 × 740 touch phone. Every request that leaves the dev server, or goes to `/api`, is refused and counted (must be 0). On the game's page, the **Solitaire settings** button opens the game's settings sheet (`GameModule.loadSettingsView`) in a modal: no horizontal overflow at 360 px, every control inside the screen and at least 48 px tall, focus starts on Close, and the keyboard alone changes Draw 3 and Vegas (arrows in a radio group), the timer and hints (Space), the Ocean table (arrows) and the left-handed layout (Space), with a visible focus ring; Esc closes it and focus returns to the button. The library's Play then opens Draw 3, Vegas (−52 points), with no timer, no Hint button, the Ocean table and the stock on the right; a reload resumes the same game with the same settings. In the game's menu, choosing Draw 1 says it applies to the next game and leaves the table, the moves and (after a reload) the Draw 3 game alone, until **Play Draw 1 now** opens a Draw 1 deal. A second profile plays with the defaults, and the first keeps its own. Screenshots and `results.json` go to `SHOTS_DIR` (default `e2e/results/solitaire-settings/`).
+
+```bash
+NODE_PATH=/path/to/node_modules npm run e2e:solitaire-settings --workspace=web
 ```
 
 ## End-to-end: backup with a revoked session (`e2e/backup.e2e.mjs`)

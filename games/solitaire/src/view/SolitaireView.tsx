@@ -8,8 +8,8 @@
  * Layout is recomputed from the container's size on every resize, rotation or fold;
  * the game state is the controller's and is never touched by a resize.
  */
-import type { GameViewProps } from '@ludexa/game-sdk';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode, type RefObject } from 'react';
+import type { GameViewProps, NewGameRequest } from '@ludexa/game-sdk';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type RefObject } from 'react';
 import { canUndo, displayScore, gameOptions, gameResult, lastAction, moveCount, needsConfirmation, scoreResult, type SolitaireGame, type SolitaireGameAction } from '../engine/game';
 import { canAutoFinish, finishFrames } from '../engine/finish';
 import { isWon } from '../engine/rules';
@@ -18,14 +18,20 @@ import { readResultRecord, recapResult, type SolitaireRecap, type SolitaireResul
 import { summarizeGame } from '../persistence';
 import { nextHintIndex, noUsefulMoves, rankHints } from '../hints';
 import type { Hint } from '../hints';
-import { APPEARANCE_KEYS, CARD_BACKS, FELT, readAppearance, TABLE_COLORS, type Appearance } from './appearance';
+import { finishPolicy, readPreferences, type Preferences } from '../settings';
+import { FELT, readAppearance, type Appearance } from './appearance';
 import { describeChange } from './announce';
 import type { BoardHighlight } from './Board';
-import { CardBack, FONT_BODY, FONT_DISPLAY } from './Card';
+import { FONT_BODY, FONT_DISPLAY } from './Card';
+import { BarButton, ICONS } from './controls';
 import { computeLayout, type Size } from './layout';
-import { AUTO_FINISH_STEP_MS, INTERACTION_KEYS, readInteraction, usePrefersReducedMotion, type InteractionSettings } from './motion';
+import { AUTO_FINISH_STEP_MS, readInteraction, usePrefersReducedMotion, type InteractionSettings } from './motion';
 import { Celebration, ResultsScreen } from './Results';
 import { Table } from './Table';
+import { settingStoreKey, TableMenu, type MenuSettingKey } from './TableMenu';
+
+export { TableMenu, settingStoreKey } from './TableMenu';
+export type { MenuSettingKey, TableMenuProps } from './TableMenu';
 
 export type SolitaireViewProps = GameViewProps<SolitaireGame, SolitaireGameAction>;
 
@@ -85,67 +91,6 @@ function useTick(active: boolean): void {
   }, [active]);
 }
 
-const ICONS = {
-  undo: 'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
-  hint: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z',
-  menu: 'M4 6h16M4 12h16M4 18h16',
-  close: 'M6 6l12 12M18 6 6 18',
-  newGame: 'M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4v4h4',
-  finish: 'M5 13l4 4L19 7',
-};
-
-function Icon({ d, color }: { d: string; color: string }): ReactElement {
-  return (
-    <svg width={24} height={24} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <path d={d} fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-interface BarButtonProps {
-  readonly label: string;
-  readonly icon: string;
-  readonly onClick: () => void;
-  readonly disabled?: boolean;
-  readonly accent?: boolean;
-  readonly pressed?: boolean;
-  readonly expanded?: boolean;
-  readonly controls?: string;
-}
-
-function BarButton({ label, icon, onClick, disabled, accent, pressed, expanded, controls }: BarButtonProps): ReactElement {
-  const color = disabled ? 'rgba(244, 251, 248, 0.45)' : accent ? FELT.token : FELT.text;
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      aria-pressed={pressed}
-      aria-expanded={expanded}
-      aria-controls={controls}
-      style={{
-        minWidth: 56,
-        minHeight: 48,
-        padding: '2px 8px',
-        display: 'inline-flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 1,
-        background: 'transparent',
-        border: 0,
-        borderRadius: 12,
-        color,
-        font: `600 12px/1.1 ${FONT_BODY}`,
-        cursor: disabled ? 'default' : 'pointer',
-      }}
-    >
-      <Icon d={icon} color={color} />
-      {label}
-    </button>
-  );
-}
-
 function Stat({ label, value, stacked = false }: { label: string; value: string; stacked?: boolean }): ReactElement {
   return (
     <div
@@ -154,111 +99,6 @@ function Stat({ label, value, stacked = false }: { label: string; value: string;
     >
       <span style={{ color: FELT.muted, font: `500 11px/1 ${FONT_BODY}`, alignSelf: 'center' }}>{label}</span>
       <span style={{ color: FELT.text, font: `700 15px/1 ${FONT_DISPLAY}`, fontVariantNumeric: 'tabular-nums' }}>{value}</span>
-    </div>
-  );
-}
-
-function Swatch({ selected, children, label, onSelect, name }: { selected: boolean; children: ReactNode; label: string; onSelect: () => void; name: string }): ReactElement {
-  return (
-    <label style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center', gap: 4, minWidth: 56, minHeight: 48, cursor: 'pointer', font: `500 12px/1.2 ${FONT_BODY}`, color: FELT.text }}>
-      <input type="radio" name={name} checked={selected} onChange={onSelect} style={{ position: 'absolute', opacity: 0, width: 1, height: 1 }} />
-      <span style={{ outline: selected ? `3px solid ${FELT.text}` : '3px solid transparent', outlineOffset: 2, borderRadius: 8, display: 'block' }}>{children}</span>
-      {label}
-    </label>
-  );
-}
-
-function Toggle({ checked, label, onChange }: { checked: boolean; label: string; onChange: (value: boolean) => void }): ReactElement {
-  return (
-    <label style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 48, cursor: 'pointer', font: `500 14px/1.2 ${FONT_BODY}`, color: FELT.text }}>
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} style={{ width: 22, height: 22, accentColor: FELT.token }} />
-      {label}
-    </label>
-  );
-}
-
-/** A setting the menu changes: an appearance key or an interaction key. */
-export type MenuSettingKey = keyof typeof APPEARANCE_KEYS | keyof typeof INTERACTION_KEYS;
-
-export interface TableMenuProps {
-  readonly appearance: Appearance;
-  /** Shown as switches when given: reduced motion, sound, vibration (#23). */
-  readonly interaction?: InteractionSettings;
-  readonly onChange: (key: MenuSettingKey, value: unknown) => void;
-  readonly onClose: () => void;
-}
-
-/** The game menu: table colour, card back, four-colour deck, left-handed; motion, sound and vibration. #26 adds the rest of the settings. */
-export function TableMenu({ appearance, interaction, onChange, onClose }: TableMenuProps): ReactElement {
-  const swatchBack = useMemo(() => {
-    const metrics = { width: 36, height: 50, radius: 4, rankFont: 12, indexSuit: 10, indexHeight: 14, pip: 18, upNominal: 20, upMin: 18, upFloor: 14, downNominal: 6, downMin: 4, downFloor: 3 };
-    return (back: (typeof CARD_BACKS)[number]) => (
-      <span style={{ position: 'relative', display: 'block', width: 36, height: 50 }}>
-        <CardBack metrics={metrics} back={back} style={{ left: 0, top: 0 }} />
-      </span>
-    );
-  }, []);
-  return (
-    <div
-      id="solitaire-menu"
-      role="dialog"
-      aria-label="Table and cards"
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') onClose();
-      }}
-      style={{
-        position: 'absolute',
-        zIndex: 5,
-        right: 8,
-        bottom: 8,
-        maxWidth: 'calc(100% - 16px)',
-        maxHeight: 'calc(100% - 16px)',
-        overflow: 'auto',
-        boxSizing: 'border-box',
-        padding: 16,
-        background: appearance.table.bar,
-        color: FELT.text,
-        border: `1px solid ${FELT.muted}55`,
-        borderRadius: 16,
-        boxShadow: '0 8px 24px rgba(0, 0, 0, 0.45)',
-        fontFamily: FONT_BODY,
-      }}
-    >
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-        <h2 style={{ margin: 0, font: `800 18px/1.2 ${FONT_DISPLAY}` }}>Table and cards</h2>
-        <BarButton label="Close" icon={ICONS.close} onClick={onClose} />
-      </div>
-      <fieldset style={{ border: 0, padding: 0, margin: '8px 0 0' }}>
-        <legend style={{ color: FELT.muted, font: `600 13px/1.4 ${FONT_BODY}`, padding: 0 }}>Table colour</legend>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
-          {TABLE_COLORS.map((t) => (
-            <Swatch key={t.id} name="solitaire-table" label={t.label} selected={appearance.table.id === t.id} onSelect={() => onChange('table', t.id)}>
-              <span style={{ display: 'block', width: 36, height: 36, borderRadius: 8, background: t.table, border: `1.5px solid ${FELT.cardFace}` }} />
-            </Swatch>
-          ))}
-        </div>
-      </fieldset>
-      <fieldset style={{ border: 0, padding: 0, margin: '12px 0 0' }}>
-        <legend style={{ color: FELT.muted, font: `600 13px/1.4 ${FONT_BODY}`, padding: 0 }}>Card back</legend>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
-          {CARD_BACKS.map((b) => (
-            <Swatch key={b.id} name="solitaire-back" label={b.label} selected={appearance.back.id === b.id} onSelect={() => onChange('back', b.id)}>
-              {swatchBack(b)}
-            </Swatch>
-          ))}
-        </div>
-      </fieldset>
-      <div style={{ marginTop: 8 }}>
-        <Toggle label="Four-colour deck" checked={appearance.fourColor} onChange={(v) => onChange('fourColor', v)} />
-        <Toggle label="Left-handed layout" checked={appearance.leftHanded} onChange={(v) => onChange('leftHanded', v)} />
-        {interaction && (
-          <>
-            <Toggle label="Reduce motion" checked={interaction.reducedMotion} onChange={(v) => onChange('reducedMotion', v)} />
-            <Toggle label="Sound" checked={interaction.sound} onChange={(v) => onChange('sound', v)} />
-            <Toggle label="Vibration" checked={interaction.haptics} onChange={(v) => onChange('haptics', v)} />
-          </>
-        )}
-      </div>
     </div>
   );
 }
@@ -289,6 +129,7 @@ export default function SolitaireView({ state: game, dispatch, services, activeM
   const [ref, size] = useContainerSize();
   const [appearance, setAppearance] = useState<Appearance>(() => readAppearance(services.settings));
   const [interaction, setInteraction] = useState<InteractionSettings>(() => readInteraction(services.settings));
+  const [prefs, setPrefs] = useState<Preferences>(() => readPreferences(services.settings));
   const osReduced = usePrefersReducedMotion();
   const reduced = osReduced || interaction.reducedMotion;
   const [menuOpen, setMenuOpen] = useState(false);
@@ -303,11 +144,11 @@ export default function SolitaireView({ state: game, dispatch, services, activeM
   const [past, setPast] = useState<readonly SolitaireResultEntry[] | null>(null);
   const finishing = useRef(false);
   // What the board shows: the auto-finish frame being played, else the game.
-  const realGame = game;
-  const shownGame = playback ? (playback.frames[playback.index] ?? realGame) : realGame;
+  const shownGame = playback ? (playback.frames[playback.index] ?? game) : game;
   const board = shownGame.board;
-  const won = isWon(realGame.board);
-  const showTime = typeof activeMs === 'function';
+  const won = isWon(game.board);
+  const hasClock = typeof activeMs === 'function';
+  const showTime = hasClock && prefs.showTimer;
   useTick(showTime && game.everActed && !won);
 
   // A hint lasts until the board changes (any action, undo or redo) or it is closed.
@@ -319,7 +160,7 @@ export default function SolitaireView({ state: game, dispatch, services, activeM
   const [noMoreShown, setNoMoreShown] = useState<SolitaireGame | null>(null);
 
   const onHint = useCallback(() => {
-    if (won) return;
+    if (won || !prefs.hints) return;
     if (hints.length === 0) {
       setNoMoreShown(game);
       return;
@@ -327,14 +168,14 @@ export default function SolitaireView({ state: game, dispatch, services, activeM
     // 5.2: each hint shown adds 1 to hintsUsed (the engine's `hint`, never a move).
     setHint({ board: game.board, index: nextHintIndex(current, hints.length) });
     dispatch({ type: 'hint' });
-  }, [hints, current, game, won, dispatch]);
+  }, [hints, current, game, won, dispatch, prefs.hints]);
 
   const changeSetting = useCallback(
     (key: MenuSettingKey, value: unknown) => {
-      const storeKey = key in APPEARANCE_KEYS ? APPEARANCE_KEYS[key as keyof typeof APPEARANCE_KEYS] : INTERACTION_KEYS[key as keyof typeof INTERACTION_KEYS];
-      void services.settings.set(storeKey, value);
+      void services.settings.set(settingStoreKey(key), value);
       setAppearance(readAppearance(services.settings));
       setInteraction(readInteraction(services.settings));
+      setPrefs(readPreferences(services.settings));
     },
     [services.settings],
   );
@@ -343,7 +184,8 @@ export default function SolitaireView({ state: game, dispatch, services, activeM
   // and its result recorded before anything moves; the board then plays the moves back,
   // one card every 80 ms. Skipping shows the last frame: neither the final state nor the
   // score depends on the animation.
-  const offerFinish = !won && !playback && interaction.autoFinish !== 'off' && canAutoFinish(game.board);
+  // #26's preference decides: a Finish button ('offer'), finish at once ('auto'), or nothing.
+  const policy = finishPolicy(prefs, !won && canAutoFinish(game.board));
   const startFinish = useCallback(() => {
     if (finishing.current) return;
     const { actions, frames } = finishFrames(game);
@@ -357,8 +199,8 @@ export default function SolitaireView({ state: game, dispatch, services, activeM
   const skipPlayback = useCallback(() => setPlayback(null), []);
 
   useEffect(() => {
-    if (interaction.autoFinish === 'always' && canAutoFinish(game.board) && !playback) startFinish();
-  }, [game, interaction.autoFinish]); // eslint-disable-line react-hooks/exhaustive-deps -- a new position may finish by itself
+    if (policy === 'auto' && !playback) startFinish();
+  }, [game, policy]); // eslint-disable-line react-hooks/exhaustive-deps -- a new position may finish by itself
 
   useEffect(() => {
     if (!playback) return;
@@ -437,7 +279,7 @@ export default function SolitaireView({ state: game, dispatch, services, activeM
     if (finishing.current) return;
     const described = describeChange(before, game, formatScore(game.board.scoring, displayScore(game, typeof activeMs === 'function' ? activeMs() : 0)));
     if (!described) return;
-    const offered = interaction.autoFinish === 'ask' && canAutoFinish(game.board) && !canAutoFinish(before.board);
+    const offered = policy === 'offer' && !canAutoFinish(before.board);
     const text = offered ? `${described} You can finish automatically.` : described;
     announce(text);
     if (interaction.sound) services.playSound(text.startsWith('Undo') ? 'solitaire.undo' : 'solitaire.move');
@@ -448,6 +290,21 @@ export default function SolitaireView({ state: game, dispatch, services, activeM
     if (interaction.sound) services.playSound('solitaire.refuse');
     if (interaction.haptics) services.vibrate([20, 40, 20]);
   }, [interaction.sound, interaction.haptics, services]);
+
+  const closeMenu = useCallback(() => {
+    setMenuOpen(false);
+    // Focus goes back to the Menu button (keyboard players stay where they were).
+    requestAnimationFrame(() => ref.current?.querySelector<HTMLElement>('[data-action="menu"]')?.focus());
+  }, [ref]);
+
+  // The sheet's "start now": the player chose it there, after reading what it costs.
+  const startNow = useCallback(
+    (request: NewGameRequest) => {
+      setMenuOpen(false);
+      onNewGame?.(request);
+    },
+    [onNewGame],
+  );
 
   const requestNewGame = useCallback(() => {
     if (!onNewGame) return;
@@ -460,18 +317,18 @@ export default function SolitaireView({ state: game, dispatch, services, activeM
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       setHint(null);
-      setMenuOpen(false);
+      if (menuOpen) closeMenu();
       setConfirmNew(null);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [shown, menuOpen, confirmNew]);
+  }, [shown, menuOpen, confirmNew, closeMenu]);
 
   const chrome = size ? chromeFor(size) : 'stacked';
   const table = size ? tableSize(size, chrome) : null;
   const layout = useMemo(() => (table ? computeLayout(table, { leftHanded: appearance.leftHanded }) : null), [table?.width, table?.height, appearance.leftHanded]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const score = displayScore(shownGame, showTime ? activeMs!() : 0);
+  const score = displayScore(shownGame, hasClock ? activeMs!() : 0);
   const scoreText = formatScore(board.scoring, score);
   const rail = chrome === 'rail';
   const stats = (
@@ -484,8 +341,12 @@ export default function SolitaireView({ state: game, dispatch, services, activeM
   const actions = (
     <>
       <BarButton label="Undo" icon={ICONS.undo} onClick={() => dispatch({ type: 'undo' })} disabled={won || !canUndo(game)} />
-      {offerFinish ? <BarButton label="Finish" icon={ICONS.finish} onClick={startFinish} accent /> : <BarButton label="Hint" icon={ICONS.hint} onClick={onHint} accent disabled={won} />}
-      <BarButton label="Menu" icon={ICONS.menu} onClick={() => setMenuOpen((o) => !o)} expanded={menuOpen} controls="solitaire-menu" />
+      {policy === 'offer' && !playback ? (
+        <BarButton label="Finish" icon={ICONS.finish} onClick={startFinish} accent />
+      ) : (
+        prefs.hints && <BarButton label="Hint" icon={ICONS.hint} onClick={onHint} accent disabled={won} />
+      )}
+      <BarButton label="Menu" icon={ICONS.menu} onClick={() => setMenuOpen((o) => !o)} expanded={menuOpen} controls="solitaire-menu" action="menu" />
     </>
   );
 
@@ -629,7 +490,18 @@ export default function SolitaireView({ state: game, dispatch, services, activeM
             )}
           </div>
         )}
-        {menuOpen && <TableMenu appearance={appearance} interaction={interaction} onChange={changeSetting} onClose={() => setMenuOpen(false)} />}
+        {menuOpen && (
+          <TableMenu
+            appearance={appearance}
+            interaction={interaction}
+            preferences={prefs}
+            current={{ drawMode: board.drawMode, scoring: board.scoring, timed: board.timed }}
+            loss={needsConfirmation(game) && !won}
+            onNewGame={onNewGame ? startNow : undefined}
+            onChange={changeSetting}
+            onClose={closeMenu}
+          />
+        )}
       </div>
       {rail ? (
         <div

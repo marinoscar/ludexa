@@ -182,13 +182,18 @@ describe('auto-finish (5.4)', () => {
     expect(skipped.game().score).toBe(400);
   });
 
-  it('is hidden with the setting off, and finishes by itself with "always"', () => {
+  it('follows the auto-finish preference (#26): "ask" offers, "off" hides, "always" finishes by itself', () => {
+    const ask = mount(endgame(), { autoFinish: 'ask' });
+    expect(button(ask, 'Finish')).not.toBeNull();
+    expect(isWon(ask.game().board)).toBe(false);
+    cleanup();
     const off = mount(endgame(), { autoFinish: 'off' });
     expect(button(off, 'Finish')).toBeNull();
     expect(isWon(off.game().board)).toBe(false);
     cleanup();
     const always = mount(endgame(), { autoFinish: 'always' });
     expect(isWon(always.game().board)).toBe(true);
+    expect(button(always, 'Finish')).toBeNull();
   });
 
   it('the move that makes it possible says so', () => {

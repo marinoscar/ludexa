@@ -19,11 +19,12 @@ npm run check:types --workspace=@ludexa/game-solitaire
 | `src/engine/scoring.ts` | section 3: `standardDelta`, `vegasDelta`, `nextScore`, `scoreOf`, the time rules, `scoreToShow` |
 | `src/engine/game.ts` | the game (board + history + score + counters): `createGame`, `play`, `moveCount`, `displayScore`, `gameResult`, `scoreResult`, undo/redo, `restartDeal`, `needsConfirmation`, `abandonResult`, save schema v3 and the v1/v2 migrations |
 | `src/engine/index.ts` | `create` (a board), `getResult`, `serialize`, `deserialize` and the `solitaireEngine` object |
-| `src/persistence.ts` | save and resume (#25): `readSave`, `summarizeSave` / `summarizeGame` (the library's "Resume" card), `newGameOptions` (the SDK's `defaultOptions`), `SAVE_SET_ASIDE_MESSAGE` |
+| `src/persistence.ts` | save and resume (#25): `readSave`, `summarizeSave` / `summarizeGame` (the library's "Resume" card), `newGameOptions`, `SAVE_SET_ASIDE_MESSAGE` |
+| `src/settings.ts` | the player's preferences (#26): `PREFERENCE_KEYS`, `readPreferences`, `preferredMode` / `preferredOptions` (the SDK's `defaultMode` / `defaultOptions`), `pendingChanges`, `finishPolicy` |
 | `src/format.ts` | `formatScore`, `formatTime` for the top bar |
 | `src/engine/finish.ts` | auto-finish (#24): `canAutoFinish`, `autoFinishAction`, `autoFinishActions`, `finishFrames`, `finishGame` |
 | `src/results.ts` | a finished game's data (#24, for #27): `readResultRecord`, `scoreBreakdown`, `bucketOf`, `currentStreak`, `bestScore`, `recapResult` |
-| `src/view/` | the board (#22): `layout.ts` (pure geometry), `Card.tsx` (card art), `Board.tsx` (the piles), `SolitaireView.tsx` (bars, hint, menu, Finish), `Results.tsx` (the celebration and the results screen, #24), `appearance.ts` (tables, backs, four-colour deck), `labels.ts` (screen-reader labels) |
+| `src/view/` | the board (#22): `layout.ts` (pure geometry), `Card.tsx` (card art), `Board.tsx` (the piles), `SolitaireView.tsx` (bars, hint, menu, Finish), `TableMenu.tsx` (the settings sheet), `Results.tsx` (the celebration and the results screen, #24), `SettingsView.tsx` (the sheet on the game's page), `controls.tsx`, `appearance.ts` (tables, backs, four-colour deck), `labels.ts` (screen-reader labels) |
 | `src/manifest.ts` | `solitaireManifest` (the SDK `GameManifest`: modes `draw-1`/`draw-3`, category `cards`, offline), `solitaireFelt` (the theme), `optionsForMode` |
 | `test/save-resume.test.ts` | save and resume on the real IndexedDB store (fake-indexeddb) through the SDK controller: OFF-03, a save after every action, a kill mid-animation, v1/v2 migrations across relaunches, the corrupt-save recovery, one game per mode, the library card (`helpers/local-save-store.ts` is the shell's save mapping, for tests) |
 | `test/` | scoring tables and the record's vectors, the save v3 and v1/v2-migration tests (`fixtures/save-v1.json`, `fixtures/save-v2.json`), active time, undo/redo, new game and restart through the SDK controller, rule tests, property tests, save tests, the deal vectors and snapshots, the scripted win (`fixtures/winning-game.json`, found by `helpers/solver.ts`; regenerate with `npx tsx games/solitaire/test/helpers/find-win.ts`) |
@@ -241,7 +242,7 @@ The library card ("Resume") reads the profile's active sessions and shows `summa
 
 **Hint.** The Hint button shows `rankHints(...)` one at a time (`nextHintIndex`), as the amber ring on the unit and a dashed amber outline on the destination, with the text in a bar and a polite live region ("Hint: …"). Any change of the game, Close or Esc clears it. With no hint, or whenever `noUsefulMoves` holds, the bar says "No more useful moves." with Undo. A hint never plays a move; each hint shown dispatches `{ type: 'hint' }` (`hintsUsed` + 1). A hint lasts while the board is the same object, so counting it does not clear it.
 
-**Appearance** (Menu → Table and cards; the settings sheet #26 edits the same keys, under `game.solitaire.`): `tableColor` (`felt` default, `ocean`, `wine`, `slate`), `cardBack` (`felt` default, `navy`, `ruby`, `amber`), `fourColorDeck` (A3, off), `leftHanded` (4.4, off). `readAppearance(settings)` falls back to the default for a missing or unknown value. Every table keeps Text and Muted at 4.5:1 on the table and its bar, and Token and the Card face outline at 3:1 on the table (`test/view/appearance.test.ts`).
+**Appearance** (Menu → Solitaire settings → Table and cards, under `game.solitaire.`): `tableColor` (`felt` default, `ocean`, `wine`, `slate`), `cardBack` (`felt` default, `navy`, `ruby`, `amber`), `fourColorDeck` (A3, off), `leftHanded` (4.4, off). `readAppearance(settings)` falls back to the default for a missing or unknown value. Every table keeps Text and Muted at 4.5:1 on the table and its bar, and Token and the Card face outline at 3:1 on the table (`test/view/appearance.test.ts`).
 
 **Screen readers** (A7). Each pile is a group named by `pileLabel(state, pile)`: "Column 3: 2 face-down cards, face up Nine of spades, Eight of hearts", "Stock, 18 cards", "Stock, empty, no more passes", "Waste, 5 cards, top Queen of diamonds", "Hearts foundation, up to Four". Every move, undo and redo is announced (#23, below).
 
@@ -278,7 +279,7 @@ Motion (travel, refuse, finishAll), usePrefersReducedMotion(), readInteraction(s
 
 **Motion (A8, I7).** A card that changed place travels 200 ms ease-out from where it was (a dropped card from where it was dropped); a resize never animates. With reduced motion, the OS's `prefers-reduced-motion` or the game's `reducedMotion` switch, a card fades in at its new place for 120 ms instead, and a refused card flashes its outline twice instead of shaking: no card travels. Animations are the Web Animations API on the card elements; the state is committed before one starts, a new change finishes every running one at once, and no input waits for one.
 
-**Settings** (`INTERACTION_KEYS`, under `game.solitaire.`; the menu shows Reduce motion, Sound and Vibration, #26 the rest): `tapToMove` (on), `reducedMotion` (off), `sound` (off), `haptics` (off), `letterShortcuts` (on). Sound and vibration call the SDK's `services.playSound('solitaire.move' | 'solitaire.undo' | 'solitaire.refuse')` and `services.vibrate(...)`, which also respect the app's own switches; nothing is fetched.
+**Settings** (`INTERACTION_KEYS`, under `game.solitaire.`; the settings sheet below shows them all): `tapToMove` (on), `reducedMotion` (off), `sound` (off), `haptics` (off), `letterShortcuts` (on). Sound and vibration call the SDK's `services.playSound('solitaire.move' | 'solitaire.undo' | 'solitaire.refuse')` and `services.vibrate(...)`, which also respect the app's own switches; nothing is fetched.
 
 **Tests.** `test/view/moves.test.ts` (4.2 tiers and ties, units, the stock, drop targets and hit regions), `test/view/focus-announce.test.ts` (4.3 focus, left-handed, announcements), `test/view/interaction.test.tsx` (jsdom: reduced motion, OS and setting, fades and never travels, the refusal flash; the keyboard picks up and places, shortcuts, letter keys off; taps by 4.2, the ignored second tap, 30 fast stock taps), `test/hint-action.test.ts`. `apps/web/e2e/solitaire-play.e2e.mjs` is the headful run (`apps/web/README.md`).
 
@@ -300,7 +301,7 @@ finishGame(game): SolitaireGame                   // = the last frame
 
 Only the strict rule is used, so a position where Finish is offered is always won, in every mode (a Vegas game with cards in the stock and no pass left is never offered it). `test/finish.test.ts` proves it with fast-check over every all-face-up endgame built backwards from the won position (all modes) and along random legal walks, and checks that the score is the same played one by one or at once (Standard, Timed, Vegas, None).
 
-The view offers **Finish** in place of Hint (announced with the move that made it possible: "… You can finish automatically."). The setting `autoFinish` (`INTERACTION_KEYS.autoFinish`, under `game.solitaire.`): `ask` (default), `always` (finishes by itself as soon as it can), `off` (hidden); #26's sheet edits it. **Finish dispatches every move at once**, one action per card, so the game is won, the SDK controller's clock stopped and the result recorded before anything moves; the board then plays `frames` back, one card every 80 ms (`AUTO_FINISH_STEP_MS`; fades with reduced motion). A tap on the table, Skip, Enter, Space or Esc shows the last frame. Because the state reached the win at the press, the final state, active time and score never depend on the animation.
+The view offers **Finish** in place of Hint (announced with the move that made it possible: "… You can finish automatically."). The preference `autoFinish` (#26, `src/settings.ts`, under `game.solitaire.`; the settings sheet edits it) decides through `finishPolicy(prefs, canAutoFinish(board))`: `ask` (default) gives `offer` (the Finish button), `always` gives `auto` (finishes by itself as soon as it can), `off` gives `none` (hidden). **Finish dispatches every move at once**, one action per card, so the game is won, the SDK controller's clock stopped and the result recorded before anything moves; the board then plays `frames` back, one card every 80 ms (`AUTO_FINISH_STEP_MS`; fades with reduced motion). A tap on the table, Skip, Enter, Space or Esc shows the last frame. Because the state reached the win at the press, the final state, active time and score never depend on the animation.
 
 **The win.** The controller records the result at the winning action (the SDK's `finish`, idempotent by session), before the celebration, so closing the app during it loses nothing and records nothing twice; on the next launch the session is no longer active and a new deal starts. The view says "You won! Score 605. 116 moves in 1:23." in an assertive live region, then shows a 1.6 s celebration (the headline rises, suit shapes float; a tap, Enter, Space, Esc or Skip ends it; never shown with reduced motion), then the results dialog. A game opened already won goes straight to the results.
 
@@ -327,3 +328,40 @@ recapResult(current, past, achievements?): SolitaireRecap   // { result, bucket,
 The SDK also emits `{ type: 'finished', result, recorded }` to the controller's `onEvent`. Note that local storage's own `score` column stays empty for Solitaire (the engine's result holds `moveScore`; the final score needs the active time): read the score from `readResultRecord(...).score`.
 
 **Tests.** `test/finish.test.ts` (the offer, the order, the never-lost property, the same score skipped or watched, auto-flip), `test/results.test.ts` (reading a record, breakdowns, buckets, streaks, bests, recaps), `test/view/results.test.tsx` (jsdom: Finish only when certain, one action per card dispatched at once, the playback, skip equals watch, off and always, the announcements, the celebration and its skip, reduced motion, the results dialog's rows and actions). The shell's `apps/web/src/__tests__/solitaireResults.test.tsx` runs it on the real play route over fake-indexeddb (recorded once, also when the app is closed during the celebration; restart; a lost game recorded once with its line), and `apps/web/e2e/solitaire-play.e2e.mjs` headful at 360, 390 and 1440 px.
+
+## Settings (#26)
+
+Design record R14, 3.2, 4.4, 5.2, 5.4, A3, A8; VISION §6.1. Defaults need no setup. One sheet, `TableMenu` (`src/view/TableMenu.tsx`): the game's **Menu** opens it over the table, and the game's page opens the same sheet in a modal (`solitaireModule.loadSettingsView`, `SolitaireSettingsView`). Every value is a setting of the profile under `game.solitaire.<key>` in local storage (the game scope of `@ludexa/local-storage`), so it survives a relaunch, belongs to one profile, and goes into the profile's export and backup sync like any setting. A missing or unknown value reads as the default; nothing is fetched.
+
+| Group | Setting | Key | Values (default first) | What it changes |
+|---|---|---|---|---|
+| New games | Draw | `drawMode` | `draw-1`, `draw-3` | The mode a new game opens in (the library's Play; `defaultMode`) |
+| | Scoring | `scoring` | `standard`, `vegas`, `none` | The next deal's scoring (`defaultOptions`) |
+| | Timed scoring | `timed` | `false`, `true` | The next Standard deal is Timed (3.2); ignored with Vegas and None |
+| Play | Show timer | `showTimer` | `true`, `false` | The Time in the status strip (active time and Timed scoring still count) |
+| | Tap to move | `tapToMove` | `true`, `false` | I1 / I5 |
+| | Hints | `hints` | `true`, `false` | The Hint button and the H key |
+| | Letter shortcuts | `letterShortcuts` | `true`, `false` | 4.3 single-letter keys |
+| | Auto-finish | `autoFinish` | `ask`, `always`, `off` | 5.4: `finishPolicy(prefs, finishable)` is `offer`, `auto` or `none` |
+| Table and cards | Table colour, Card back, Four-colour deck, Left-handed layout | `tableColor`, `cardBack`, `fourColorDeck`, `leftHanded` | see "The board" | |
+| Sound and motion | Sound, Vibration, Reduce motion | `sound`, `haptics`, `reducedMotion` | `false` | see "Input and motion" |
+
+**A new deal, never the game in progress (R14).** Draw, Scoring and Timed apply when a game is dealt: the host calls the SDK's `newGameSetup(solitaireModule, settings, requestedMode)`, which uses `preferredMode` and `preferredOptions`. A resumed game keeps its own. Changed in a game's menu, the sheet compares them with the game on the table (`pendingChanges`) and says the change applies to the next game, with one button: **Play Draw 3 now** for another draw mode (the host opens that mode; this game stays saved, one game in progress per draw mode) or **Start a new game now** for scoring (this game ends, counted as a loss after an action, and the sheet says so first). Changing a choice back leaves nothing pending.
+
+**Keyboard and 360 px.** Every control is a native radio (a group per choice: Tab between groups, arrows inside) or checkbox (Space), at least 48 px tall, with a Token focus ring; focus starts on Close, Esc closes, and focus goes back to Menu (or to the page's button). The sheet wraps and scrolls inside 360 px.
+
+```ts
+// src/settings.ts
+PREFERENCE_KEYS = { drawMode, scoring, timed, showTimer, hints, autoFinish }
+readPreferences(settings): Preferences          // DEFAULT_PREFERENCES for a missing or unknown value
+preferredMode(settings): 'draw-1' | 'draw-3'      // GameModule.defaultMode
+preferredOptions(mode, settings): SolitaireOptions // GameModule.defaultOptions
+nextGame(prefs): { drawMode: 1 | 3; scoring; timed }
+pendingChanges(current: NextGame, prefs): { drawMode: boolean; scoring: boolean }
+finishPolicy(prefs, finishable: boolean): 'offer' | 'auto' | 'none'   // for the Finish offer (#24)
+// src/view/TableMenu.tsx
+TableMenu({ appearance, interaction?, preferences?, current?, loss?, onNewGame?, onChange(key, value), onClose, placement? })
+settingStoreKey(key: MenuSettingKey): string
+```
+
+**Tests.** `test/settings.test.ts` (defaults; unknown values; draw mode, scoring, Timed into a new deal; auto-finish; pending changes), `test/view/settings.test.tsx` (jsdom: each setting changed through the sheet, then the behaviour it names on the table, one test each; draw and scoring leave the game alone and the sheet's button asks the host; the keyboard; the page sheet), the web app's `src/__tests__/solitaireSettings.test.tsx` (the game page's sheet, the next game, a relaunch, two profiles, mid-game changes) and `apps/web/e2e/solitaire-settings.e2e.mjs` (headful, 360 px, keyboard only; `apps/web/README.md`).

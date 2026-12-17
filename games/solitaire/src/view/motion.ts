@@ -30,13 +30,7 @@ export const INTERACTION_KEYS = {
   haptics: 'haptics',
   /** 4.3, WCAG 2.1.4: single-letter shortcuts (on by default). */
   letterShortcuts: 'letterShortcuts',
-  /** 5.4: the Finish offer: `ask` (default, a Finish button), `always` (finishes by itself), `off` (hidden). */
-  autoFinish: 'autoFinish',
 } as const;
-
-/** 5.4: how auto-finish is offered. */
-export type AutoFinishSetting = 'ask' | 'always' | 'off';
-export const AUTO_FINISH_CHOICES: readonly AutoFinishSetting[] = ['ask', 'always', 'off'];
 
 export interface InteractionSettings {
   readonly tapToMove: boolean;
@@ -44,25 +38,16 @@ export interface InteractionSettings {
   readonly sound: boolean;
   readonly haptics: boolean;
   readonly letterShortcuts: boolean;
-  readonly autoFinish: AutoFinishSetting;
 }
 
-export const DEFAULT_INTERACTION: InteractionSettings = { tapToMove: true, reducedMotion: false, sound: false, haptics: false, letterShortcuts: true, autoFinish: 'ask' };
+export const DEFAULT_INTERACTION: InteractionSettings = { tapToMove: true, reducedMotion: false, sound: false, haptics: false, letterShortcuts: true };
 
 export function readInteraction(settings: Pick<GameSettings, 'get'>): InteractionSettings {
-  const flag = (key: Exclude<keyof InteractionSettings, 'autoFinish'>) => {
+  const flag = (key: keyof InteractionSettings) => {
     const v = settings.get<unknown>(INTERACTION_KEYS[key], DEFAULT_INTERACTION[key]);
     return typeof v === 'boolean' ? v : DEFAULT_INTERACTION[key];
   };
-  const autoFinish = settings.get<unknown>(INTERACTION_KEYS.autoFinish, DEFAULT_INTERACTION.autoFinish);
-  return {
-    tapToMove: flag('tapToMove'),
-    reducedMotion: flag('reducedMotion'),
-    sound: flag('sound'),
-    haptics: flag('haptics'),
-    letterShortcuts: flag('letterShortcuts'),
-    autoFinish: AUTO_FINISH_CHOICES.includes(autoFinish as AutoFinishSetting) ? (autoFinish as AutoFinishSetting) : DEFAULT_INTERACTION.autoFinish,
-  };
+  return { tapToMove: flag('tapToMove'), reducedMotion: flag('reducedMotion'), sound: flag('sound'), haptics: flag('haptics'), letterShortcuts: flag('letterShortcuts') };
 }
 
 const QUERY = '(prefers-reduced-motion: reduce)';
