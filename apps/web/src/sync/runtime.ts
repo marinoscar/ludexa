@@ -8,6 +8,8 @@ import type { LocalStore } from '@ludexa/local-storage';
 
 import { api, API_BASE_URL, REFRESH_LOCK_NAME } from '../api';
 import { deviceIdOf, setBackupAccount, setBackupStatus, writeDeviceAccount, type DeviceAccount } from '../services/backup';
+import { getNativeBridge } from '../native/bridge';
+import { createNativeTransport } from './nativeTransport';
 import { createSessionTransport } from './transport';
 
 export interface SyncRuntime {
@@ -54,13 +56,20 @@ export function startSyncRuntime(options: StartSyncOptions): Promise<SyncRuntime
   const start = (async () => {
     const deviceId = await deviceIdOf(store).catch(() => crypto.randomUUID());
     let active = true;
+    // The Android app syncs through its native bridge (the device sign-in is held natively);
+    // the web and the PWA through the app's HTTP client and the refresh cookie.
+    const native = getNativeBridge();
     const client = createSyncClient({
       store,
       accountId: account.accountId,
       deviceId,
       transport:
         options.transport ??
-        createSessionTransport({ api, baseUrl: API_BASE_URL, refreshLockName: REFRESH_LOCK_NAME, accountId: account.accountId }),
+        (native
+          ? createNativeTransport(native, account.accountId)
+          : createSessionTransport({ api, baseUrl: API_BASE_URL, refreshLockName: REFRESH_LOCK_NAME, accountId: account.accountId })),
+      // A push batch stays well inside the bridge's message limit (512 KiB).
+      ...(native && !options.transport ? { batchSize: 50 } : {}),
       isSignedIn: () => active,
       onStatus: (status) => {
         if (active) setBackupStatus(status);
