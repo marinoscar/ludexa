@@ -28,9 +28,10 @@
 //     picture, and survive a reload (stored on the device); Classic gestures turns the
 //     visible controls off and the picture itself on, and back; Reset restores the
 //     defaults; a keyboard key offers to hide the touch controls, and they come back.
+//  9. The Android acceptance driver's script plays the three practice levels to the end.
 // Screenshots go to SHOTS_DIR (default e2e/results/retro-adventure/).
 import { spawn } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -446,6 +447,28 @@ try {
     await mobile.getByRole('button', { name: 'Show touch controls' }).tap();
     check((await mobile.locator('[data-touch="dpad"]').count()) === 1, 'Show touch controls brings them back');
     await phone.close();
+  }
+
+  // 9. The Practice pack plays to its end (#82, OFF-02): the Android acceptance driver's own
+  // script (apps/android/.../assets/retro-adventure-driver.js), run here in headful Chromium.
+  {
+    const driver = readFileSync(resolve(WEB, '..', 'android', 'app', 'src', 'androidTest', 'assets', 'retro-adventure-driver.js'), 'utf8');
+    const player = await browser.newContext({ viewport: { width: 915, height: 412 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
+    await player.route('**/*', (route) => {
+      const url = new URL(route.request().url());
+      if (url.origin !== origin || url.pathname.startsWith('/api')) {
+        offsite.push(route.request().url());
+        return route.abort();
+      }
+      return route.continue();
+    });
+    const game = await player.newPage();
+    game.on('pageerror', (e) => errors.push(String(e)));
+    await game.goto(`${server.base}/play/retro-adventure`);
+    const outcome = await game.evaluate(driver).catch((e) => `failed: ${String(e).slice(0, 300)}`);
+    check(outcome.endsWith('won'), `the Android driver plays the three practice levels to the end (${outcome})`);
+    await game.screenshot({ path: join(SHOTS, 'practice-finished.png') });
+    await player.close();
   }
 
   check(errors.length === 0, `no page error (${errors.join(' | ') || 'none'})`);

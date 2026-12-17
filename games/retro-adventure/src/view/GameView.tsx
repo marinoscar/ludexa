@@ -135,14 +135,18 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
 
   // The touch buttons' labels follow the hero (Jump, Climb or Block; Action, Grab or Strike).
   const live = phase.kind === 'playing' && !paused && !finished;
+  // Where the hero is (level, room, block, action) is also written on the stage as data
+  // attributes, for the browser and Android checks that play the game; never a secret.
   useEffect(() => {
-    if (!touch || !live) return;
+    if (!live) return;
     const timer = window.setInterval(() => {
-      const action = control.current?.runtime.snapshot()?.probe?.action;
-      setContext(heroContext(action));
-      // What the hero is doing, for assistive tests and the browser checks; never a secret.
-      host.current?.setAttribute('data-hero-action', action ?? '');
-    }, 250);
+      const probe = control.current?.runtime.snapshot()?.probe ?? null;
+      if (touch) setContext(heroContext(probe?.action));
+      const el = host.current;
+      if (!el) return;
+      el.setAttribute('data-hero-action', probe?.action ?? '');
+      el.setAttribute('data-hero', probe ? JSON.stringify({ level: probe.level, room: probe.room, x: probe.blockX, alive: probe.alive }) : '');
+    }, 100);
     return () => window.clearInterval(timer);
   }, [touch, live]);
 
