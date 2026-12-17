@@ -46,6 +46,7 @@ any restricted file.
 | `apps/web/e2e/retro-adventure.e2e.mjs`, section 11 | TIME-01: the clock runs one second per second of play with frames paced at 30 Hz and as fast as the browser renders, stops while the page is hidden, and a pause and reload resume it where it was. |
 | `test/fixtures/saves/`, `test/saves.test.ts`, `src/runtime/engine-version.ts` | Saves (#91): a fixture for every save version (and a newer and a broken one), the level-start checkpoint bound to its content pack and engine build, coalesced writes, set-aside without deletion, storage failure reported and retried; the pause menu's Saved / Saving… / Not saved and Save and exit. Decision record §11. |
 | `apps/web/e2e/retro-adventure.e2e.mjs`, section 12 | SAVE-01/SAVE-03 in the browser: 2 writes in 10 s of play, a reload after level 1 resumes at level 2, Saved, Save and exit, the library's "Resume from start of level" line, and a campaign made with other files kept and not played. Android OFF-03/OFF-04 (`OfflineResumeTest`) seed and verify a campaign across a force-stop and a reboot. |
+| `e2e/resume-spike.e2e.mjs`, `e2e/resume-spike-harness.ts` | The #92 spike: is a level start deterministic, and does a restore at a room boundary or mid-room reproduce the original run? Level start: yes. Room-safe: engine timers are lost. Exact: the engine stops. Continue therefore stays at the start of the level (decision record §12). |
 | `e2e/keyboard.e2e.mjs` | IN-01: real key presses through the keyboard source and the input core reach the hero (run, jump, running jump, careful step with either Shift, taps, remap, pause, focus loss), and a text field, Tab or a Ctrl shortcut never does. |
 
 ## Commands
@@ -59,6 +60,7 @@ xvfb-run -a node games/retro-adventure/e2e/disposal.e2e.mjs    # NODE_PATH must 
 xvfb-run -a node games/retro-adventure/e2e/play.e2e.mjs        # screenshots in e2e/results/
 xvfb-run -a node games/retro-adventure/e2e/keyboard.e2e.mjs    # IN-01
 xvfb-run -a node games/retro-adventure/e2e/touch.e2e.mjs       # IN-02
+xvfb-run -a node games/retro-adventure/e2e/resume-spike.e2e.mjs # #92 resume spike, report in e2e/results/
 ```
 
 ## The Practice pack

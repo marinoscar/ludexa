@@ -207,3 +207,33 @@ A game that ignores them is unchanged.
 - Android: OFF-03 (force-stop) and OFF-04 (reboot) seed a Classic campaign, Save and exit, and verify that it comes back on the same level with at least its time (`OfflineResumeTest`).
 - A signed in-place upgrade (OFF-07) is #97's.
 
+
+## 12. Resume finer than a level start: spike result (#92)
+
+**Decision: Continue stays at the start of the level.** Room-safe and exact resume are not offered. The saved checkpoint kind stays `level-start` (`CHECKPOINT_KINDS`), and the library and pause-menu copy stays *Resume from start of level*. Offering more needs a follow-up issue and the owner's approval after the work listed below.
+
+**What the spike did.** `games/retro-adventure/e2e/resume-spike.e2e.mjs`, with its harness `e2e/resume-spike-harness.ts`, runs headful under `xvfb-run -a` on the fixture pack's level 1. The script is: hold right from tick 5 to tick 70; 140 world steps of 80 ms.
+- **A. Level start.** It plays the level twice from a fresh start with the same input and compares the whole primitive world at every step: the hero, the enemies, every tile, the level, the game state and the pending engine timers.
+- **B. Room-safe.** It snapshots that world at the step where the hero enters room 2, starts a fresh session, writes the snapshot's fields back, then plays on with the same input.
+- **C. Exact.** The same restore, at step 30, in the middle of a room.
+
+**Results** (`e2e/results/resume-spike.json`, not committed):
+
+| Case | Result |
+|---|---|
+| A. Level start | Identical at all 141 steps. The inventory is 92 hero fields, 0 enemies, 60 tiles with 670 fields, 4 level fields and 12 game fields. One field is left out of the comparison: a torch's flame frame. It starts from Phaser's random generator, which is seeded from the clock, and it is drawing only. |
+| B. Room-safe | Differs at once. The original had 2 engine timers pending; the restore has 0. Those are upstream `Utils.delayed` and `Utils.perform` closures, which cannot be written to a save. With timers set aside, the primitive world matched the original run for the 96 steps that followed. |
+| C. Exact | The engine throws `TypeError: Cannot read properties of null (reading 'y')` 4 steps after the restore and stops stepping. The hero's action sequence and sprite state live in objects and closures that the snapshot cannot carry. |
+
+**Why level start.**
+- Level start is the one case that reproduces exactly. It is also the one that needs nothing from engine internals, so it survives an engine update (§11).
+- Room-safe looks close, but the spike does not prove it. The level had no guard. The lost timers are real game behaviour (delayed door, sound and level-end steps). Sprite, animation and camera objects were not compared. A save that restores slightly wrong would break the "durable progress" promise worse than an honest level start does.
+- Exact resume needs the engine's object graph saved and restored, which means changing upstream code throughout. That is out of scope for this epic.
+
+**What would reopen it (follow-up, not this epic):**
+- Make the upstream timers serializable: a scheduler that records named, data-only pending steps.
+- Repeat B on levels with guards, potions and gates.
+- Compare sprite and animation state.
+- Run the comparison for every room boundary of an imported campaign.
+
+Only after all of that passes can the room-safe kind be added to `CHECKPOINT_KINDS`, with a migration and its own Continue copy, and only with the owner's approval.
