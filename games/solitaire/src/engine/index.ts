@@ -58,7 +58,7 @@ export {
   migrateGame,
   saveShapeVersion,
 } from './game';
-export type { SolitaireGame, SolitaireGameAction, UndoRedoAction, HistoryEntry, PlayResult, SolitaireScoredResult } from './game';
+export type { SolitaireGame, SolitaireGameAction, UndoRedoAction, HintShownAction, HistoryEntry, PlayResult, SolitaireScoredResult } from './game';
 export {
   standardDelta,
   vegasDelta,
@@ -105,6 +105,7 @@ export function reduceForSdk(game: SolitaireGame, action: SolitaireGameAction): 
   const r = play(game, action);
   if ('error' in r) return r;
   if (r.undone) return { state: r.game, events: [{ type: 'undo', payload: r.undone }] };
+  if (r.hinted) return { state: r.game, events: [{ type: 'hint', payload: { hintsUsed: r.game.hintsUsed } }] };
   const events = r.records.map((record): GameEvent => ({ type: record.kind, payload: record }));
   return { state: r.game, events: r.redone ? [{ type: 'redo', payload: r.records[0] }, ...events] : events };
 }
