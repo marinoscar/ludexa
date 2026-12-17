@@ -131,7 +131,7 @@ describe('board serialize / deserialize (save schema v1 shape)', () => {
   });
 
   it('refuses another save schema version', () => {
-    refusedWith(serialize(create({ seed: 1 })), 'unsupported-version', 3);
+    refusedWith(serialize(create({ seed: 1 })), 'unsupported-version', 4);
   });
 
   it('a refused payload can be recovered by starting the same deal again', () => {
