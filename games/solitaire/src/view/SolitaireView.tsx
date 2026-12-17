@@ -45,8 +45,8 @@ export function tableSize(size: Size, chrome: Chrome): Size {
     : { width: size.width, height: Math.max(0, size.height - STATUS_HEIGHT - ACTION_HEIGHT) };
 }
 
-function useContainerSize(): [RefObject<HTMLDivElement | null>, Size | null] {
-  const ref = useRef<HTMLDivElement | null>(null);
+function useContainerSize(): [RefObject<HTMLElement | null>, Size | null] {
+  const ref = useRef<HTMLElement | null>(null);
   const [size, setSize] = useState<Size | null>(null);
   useLayoutEffect(() => {
     const el = ref.current;
@@ -320,8 +320,9 @@ export default function SolitaireView({ state: game, dispatch, services, activeM
   const railLeft = rail && appearance.leftHanded;
 
   return (
-    <div
+    <section
       ref={ref}
+      aria-label="Solitaire"
       data-solitaire
       data-chrome={chrome}
       style={{
@@ -394,6 +395,6 @@ export default function SolitaireView({ state: game, dispatch, services, activeM
           </div>
         </div>
       )}
-    </div>
+    </section>
   );
 }
