@@ -59,16 +59,23 @@ network_off() {
 }
 
 # Waits up to 60 s for airplane mode on and no active default network (the radios take a
-# few seconds to go down), then asserts it. Right after boot a network can come up after
-# airplane mode was enabled, so the network-off commands are repeated every 10 s while one
-# is still active (#62). The assertion itself is unchanged.
+# few seconds to go down), then asserts it. Right after boot the system can miss the airplane
+# mode transition: the setting reads 1 but a network stays up, and enabling it again is a
+# no-op. So every 10 s while a network is still active, airplane mode is switched off and on
+# again (a real transition) and Wi-Fi and data are switched off again (#62). The assertion
+# itself is unchanged.
 wait_offline() {
   for i in $(seq 1 60); do
     if [ "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = "1" ] &&
       ! adb shell dumpsys connectivity | grep -qE '^Active default network: [0-9]+'; then
       break
     fi
-    if [ $((i % 10)) -eq 0 ]; then network_off; fi
+    if [ $((i % 10)) -eq 0 ]; then
+      echo "a network is still active after ${i} s: switching airplane mode off and on again"
+      adb shell cmd connectivity airplane-mode disable
+      sleep 2
+      network_off
+    fi
     sleep 1
   done
   assert_offline "$1"
@@ -81,7 +88,12 @@ assert_offline() {
   active=$(adb shell dumpsys connectivity | grep -m1 -E '^Active default network: ' | tr -d '\r')
   echo "airplane_mode_on=$airplane; ${active:-Active default network: (none reported)}"
   [ "$airplane" = "1" ] || { fail "airplane mode is off ($1)"; return 1; }
-  if echo "$active" | grep -qE 'Active default network: [0-9]+'; then fail "a network is active ($1)"; return 1; fi
+  if echo "$active" | grep -qE 'Active default network: [0-9]+'; then
+    # Which network it is (transport, interface), for the next diagnosis.
+    adb shell dumpsys connectivity | sed -n '/^Current Networks:/,/^Status for known UIDs:/p' | grep -E 'NetworkAgentInfo|Transports|InterfaceName' | head -20 || true
+    fail "a network is active ($1)"
+    return 1
+  fi
   return 0
 }
 
