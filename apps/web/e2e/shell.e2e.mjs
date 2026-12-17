@@ -13,7 +13,7 @@
 //     the library renders, Tally is played, left, resumed once and played to the
 //     end; no horizontal overflow; no clipped text in the navigation or the status.
 //  2. Once loaded, with the browser offline: SPA navigation and a whole game work
-//     (a cold reload offline needs the PWA's precache, #9).
+//     (a cold reload offline: e2e/pwa.e2e.mjs).
 //  3. /account renders its optional sign-in offer (the only place that calls the API).
 //  4. Cold start: navigation start to the library's first interactive render
 //     (`ludexa:library-interactive`), CPU throttled 4x (a mid-range phone proxy).
