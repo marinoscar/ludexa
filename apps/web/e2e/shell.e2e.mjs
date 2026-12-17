@@ -72,6 +72,20 @@ async function startPreview() {
   throw new Error(`vite preview did not start on ${base} (did you run the build?)`);
 }
 
+/** Evidence only: a capture error retries once, then falls back to a viewport-sized shot. */
+async function shot(page, options) {
+  for (const opts of [options, options, { ...options, fullPage: false }]) {
+    try {
+      await page.screenshot(opts);
+      return;
+    } catch (error) {
+      console.warn(`screenshot retry (${opts.path}): ${error.message.split('\n')[0]}`);
+      await page.waitForTimeout(250);
+    }
+  }
+  console.warn(`screenshot skipped: ${options.path}`);
+}
+
 /** A context that refuses and counts every request to /api. */
 async function newContext(browser, viewport) {
   const context = await browser.newContext({ viewport, deviceScaleFactor: 1 });
@@ -130,27 +144,27 @@ async function viewportRun(browser, base, viewport) {
   await page.goto(`${base}/`);
   await page.locator('article[data-game-id="test-game"]').waitFor();
   const layout = await checkLayout(page, `${tag} library`);
-  await page.screenshot({ path: join(SHOTS, `${tag}-library.png`), fullPage: true });
+  await shot(page, { path: join(SHOTS, `${tag}-library.png`), fullPage: true });
 
   await page.getByRole('link', { name: 'Play Tally' }).click();
   await page.getByRole('button', { name: 'Take' }).click();
   await page.waitForTimeout(100);
   const total = await totalOf(page);
   await checkLayout(page, `${tag} play`);
-  await page.screenshot({ path: join(SHOTS, `${tag}-play.png`) });
+  await shot(page, { path: join(SHOTS, `${tag}-play.png`) });
 
   await page.getByRole('link', { name: 'Back to the library' }).click();
   const resume = page.getByRole('link', { name: 'Resume Tally, Classic' });
   await resume.waitFor();
   await checkLayout(page, `${tag} library with resume`);
-  await page.screenshot({ path: join(SHOTS, `${tag}-library-resume.png`), fullPage: true });
+  await shot(page, { path: join(SHOTS, `${tag}-library-resume.png`), fullPage: true });
   await resume.click();
   await tally(page).waitFor();
   await page.waitForFunction((expected) => Number(document.querySelector('[aria-label="Tally"] p[aria-live]')?.textContent) === expected, total);
   check((await totalOf(page)) === total, `${tag}: resume restores the game (total ${total})`);
 
   check(await playToEnd(page), `${tag}: Tally played to the end`);
-  await page.screenshot({ path: join(SHOTS, `${tag}-finished.png`) });
+  await shot(page, { path: join(SHOTS, `${tag}-finished.png`) });
   await page.getByRole('link', { name: 'Back to the library' }).click();
   await page.locator('article[data-game-id="test-game"]').waitFor();
   await page.waitForTimeout(200);
@@ -160,7 +174,7 @@ async function viewportRun(browser, base, viewport) {
     await page.goto(`${base}${path}`);
     await page.getByRole('heading', { level: 1 }).waitFor();
     await checkLayout(page, `${tag} ${path}`);
-    if (viewport.name === '360-portrait' || viewport.name === '1440') await page.screenshot({ path: join(SHOTS, `${tag}${path.replaceAll('/', '-')}.png`), fullPage: true });
+    if (viewport.name === '360-portrait' || viewport.name === '1440') await shot(page, { path: join(SHOTS, `${tag}${path.replaceAll('/', '-')}.png`), fullPage: true });
   }
   await page.goto(`${base}/stats`);
   const figure = page.getByText('Games finished').locator('xpath=preceding-sibling::*[1]');
@@ -193,7 +207,7 @@ async function offlineRun(browser, base) {
   await page.getByRole('link', { name: 'Play Tally' }).click();
   await page.getByRole('button', { name: 'Take' }).waitFor({ timeout: 5000 });
   const played = await playToEnd(page);
-  await page.screenshot({ path: join(SHOTS, 'offline-390-finished.png') });
+  await shot(page, { path: join(SHOTS, 'offline-390-finished.png') });
   check(played, 'offline: SPA navigation and a whole game of Tally work after the first load');
   check(failed.length === 0, `offline: no request was attempted${failed.length ? ` (${failed.join(', ')})` : ''}`);
   check(apiRequests.length === 0, 'offline: no request to /api');
@@ -212,7 +226,7 @@ async function accountRun(browser, base) {
     .waitFor({ timeout: 10000 })
     .then(() => true, () => false);
   check(offer, '/account offers optional sign-in (API unreachable: no error, no wall)');
-  await page.screenshot({ path: join(SHOTS, 'account-390.png') });
+  await shot(page, { path: join(SHOTS, 'account-390.png') });
   await page.goto(`${base}/admin`);
   await page.waitForURL((url) => !url.pathname.startsWith('/admin'), { timeout: 10000 });
   check(true, `/admin without a session leaves administration (${new URL(page.url()).pathname})`);
