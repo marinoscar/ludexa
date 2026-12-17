@@ -79,6 +79,11 @@ fun ActivityScenario<MainActivity>.tap(selector: String) {
     )
     if (rect == "null") fail("Nothing visible matches `$selector`")
     val (cssX, cssY) = rect.removeSurrounding("[", "]").split(",").map { it.trim().toDouble() }
+    tapAt(cssX, cssY, "`$selector`")
+}
+
+/** Taps the page at CSS pixel ([cssX], [cssY]) of the WebView's viewport with a real touch (UiAutomator). */
+fun ActivityScenario<MainActivity>.tapAt(cssX: Double, cssY: Double, what: String = "the page") {
     val origin = IntArray(2)
     var density = 1f
     onActivity { activity ->
@@ -88,6 +93,6 @@ fun ActivityScenario<MainActivity>.tap(selector: String) {
     val x = origin[0] + (cssX * density).toInt()
     val y = origin[1] + (cssY * density).toInt()
     if (!androidx.test.uiautomator.UiDevice.getInstance(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()).click(x, y)) {
-        fail("The tap on `$selector` at ($x, $y) was not delivered")
+        fail("The tap on $what at ($x, $y) was not delivered")
     }
 }
