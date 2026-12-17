@@ -63,13 +63,32 @@ class OfflineResumeTest {
                 assertTrue("OFF-03/OFF-04 resume Tally, which this build must register (games: ${info.games})", game in info.games)
                 scenario.open("/play/$game")
                 scenario.awaitTrue(ShellContract.gameStarted(game), timeoutMs = 10_000)
+                // Start from a fresh deal (#54). The play page resumes the profile's Tally in progress
+                // (OFF-04's seed runs after OFF-03 left one with a number taken), and a further Take
+                // can go over the target and finish it: a finished game is not resumed after a
+                // relaunch (a new deal starts), so the marker would record a screen no relaunch shows.
+                val total = "document.querySelector('${ShellContract.GAME} section p[aria-live]').textContent.trim()"
                 if (scenario.js(ShellContract.GAME_OVER) == "true") {
                     assertEquals("true", scenario.js(ShellContract.click("Play again")))
-                    scenario.awaitTrue("!(${ShellContract.GAME_OVER}) && ${ShellContract.gameStarted(game)}", timeoutMs = 10_000)
+                } else if (jsString(scenario.js(total)) != "0") {
+                    assertEquals("the shell's New game", "true", scenario.js("(() => { const b = [...document.querySelectorAll('header button')].find(e => e.textContent.trim() === 'New game'); if (!b) return false; b.click(); return true; })()"))
+                    val confirm = "[...document.querySelectorAll('[role=dialog][aria-labelledby=\"new-game-title\"] button')].find(e => e.textContent.trim() === 'New game')"
+                    scenario.awaitTrue("!!($confirm) || $total === '0'", timeoutMs = 10_000)
+                    if (scenario.js("!!($confirm)") == "true") assertEquals("true", scenario.js("(() => { ($confirm).click(); return true; })()"))
                 }
-                // One move, so the save holds progress, not a fresh deal.
+                scenario.awaitTrue(
+                    "!(${ShellContract.GAME_OVER}) && ${ShellContract.gameStarted(game)} && $total === '0' && !document.querySelector('[role=dialog]')",
+                    timeoutMs = 10_000,
+                )
+                // One move (at most 9 of the target 15), so the save holds a game in progress, not a fresh deal.
                 assertEquals("Tally's Take button", "true", scenario.js(ShellContract.click("Take")))
+                scenario.awaitTrue("$total !== '0'", timeoutMs = 5_000)
                 SystemClock.sleep(500)
+                assertEquals(
+                    "the seeded Tally is a game in progress (Take still offered, no Game over)",
+                    "true",
+                    scenario.js("!(${ShellContract.GAME_OVER}) && [...document.querySelectorAll('${ShellContract.GAME} button')].some(b => b.textContent.trim() === 'Take')"),
+                )
                 marker.put("game", game).put("screen", jsString(scenario.js(ShellContract.GAME_SCREEN)))
                 Acceptance.screenshot("$offId-seed-game")
                 // Leave through the shell's own link: the play page saves when it unmounts.
