@@ -161,6 +161,23 @@ jobs:
           path: ${{ runner.temp }}/shots-solitaire-settings
           if-no-files-found: ignore
 
+      # Solitaire statistics (#27), headful under xvfb on the dev server: the library
+      # card's best and streak, the bests and the achievement flagged on the results
+      # screen, the statistics page at 360 px by the keyboard (mode and profile filters),
+      # a reset that asks first and deletes nothing; no request leaves the dev server.
+      - name: Solitaire statistics e2e (headful, xvfb)
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+          SHOTS_DIR: ${{ runner.temp }}/shots-solitaire-stats
+        run: npm run e2e:solitaire-stats --workspace=web
+      - name: Upload Solitaire statistics e2e evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: solitaire-stats-e2e
+          path: ${{ runner.temp }}/shots-solitaire-stats
+          if-no-files-found: ignore
+
       # The db tier: the whole app against the migrated, seeded database.
       - run: npm run prisma:migrate --workspace=api
       - run: npm run prisma:seed --workspace=api

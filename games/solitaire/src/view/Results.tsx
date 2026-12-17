@@ -223,8 +223,8 @@ export function ResultsScreen({ recap, history, details, appearance, onNewGame, 
           </section>
         )}
         <dl aria-label="This game" style={{ margin: '12px 0 0' }}>
-          <Row label="Time" value={history && recap.newFastest ? `${formatTime(r.activeTimeMs)} · fastest win (was ${formatTime(recap.previousFastestMs ?? 0)})` : formatTime(r.activeTimeMs)} strong={history && recap.newFastest} />
-          <Row label="Moves" value={history && recap.newFewestMoves ? `${r.moves} · fewest moves (was ${recap.previousFewestMoves ?? 0})` : String(r.moves)} strong={history && recap.newFewestMoves} />
+          <Row label="Time" value={history && recap.newFastest ? `${formatTime(r.activeTimeMs)} · new best (was ${formatTime(recap.previousFastestMs ?? 0)})` : formatTime(r.activeTimeMs)} strong={history && recap.newFastest} />
+          <Row label="Moves" value={history && recap.newFewestMoves ? `${r.moves} · new best (was ${recap.previousFewestMoves ?? 0})` : String(r.moves)} strong={history && recap.newFewestMoves} />
           <Row label="Hints used" value={String(r.hintsUsed)} />
           <Row label="Undos used" value={String(r.undosUsed)} />
           {best !== null && <Row label="Personal best" value={best} strong={recap.newBest} />}

@@ -271,13 +271,13 @@ describe('the results screen', () => {
     expect(dialog?.textContent).toContain('Deal 0 · Draw 1 · Standard');
     expect(dialog.querySelector('[data-result="score"]')?.textContent).toContain('400');
     // #27: 40 moves beat the earlier wins' 100; 2:05 is slower than their 1:00.
-    expect(rows(dialog)).toMatchObject({ Time: '2:05', Moves: '40 · fewest moves (was 100)', 'Hints used': '1', 'Undos used': '0', 'Personal best': '500', 'Win streak': '2 games' });
+    expect(rows(dialog)).toMatchObject({ Time: '2:05', Moves: '40 · new best (was 100)', 'Hints used': '1', 'Undos used': '0', 'Personal best': '500', 'Win streak': '2 games' });
   });
 
   it('flags a faster win (#27)', async () => {
     const slow = { ...pastRecord({}, 1), activeMs: 200_000 };
     const { dialog } = await results([slow]);
-    expect(rows(dialog).Time).toBe('2:05 · fastest win (was 3:20)');
+    expect(rows(dialog).Time).toBe('2:05 · new best (was 3:20)');
   });
 
   it('counts best and streak only since a statistics reset, and lists the achievements this game earned (#27)', async () => {
