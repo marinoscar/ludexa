@@ -166,7 +166,7 @@ async function measure(page) {
   });
 }
 
-/** Share of pixels that differ (any channel by more than 24, after a 1 px anti-aliasing tolerance) between two PNGs, compared in the page. */
+/** Share of pixels that differ (any channel by more than 24, after a 3 x 3 blur and a 1 px anti-aliasing tolerance) between two PNGs, compared in the page. */
 async function diffRatio(page, a, b) {
   return page.evaluate(
     async ([da, db]) => {
@@ -187,13 +187,44 @@ async function diffRatio(page, a, b) {
         ctx.drawImage(img, 0, 0);
         return ctx.getImageData(0, 0, img.width, img.height).data;
       };
-      const pa = pixels(ia);
-      const pb = pixels(ib);
+      const w = ia.width;
+      const h = ia.height;
+      // A 3 x 3 box blur first: text is hinted differently by another machine's font stack
+      // (CI's Chromium draws the same glyphs at the same place with different stem pixels),
+      // which no 1 px window absorbs. Blurring keeps every card, colour and position.
+      const blur = (p) => {
+        const out = new Float32Array(p.length);
+        for (let y = 0; y < h; y += 1) {
+          for (let x = 0; x < w; x += 1) {
+            let r = 0;
+            let g = 0;
+            let bl = 0;
+            let n = 0;
+            for (let dy = -1; dy <= 1; dy += 1) {
+              for (let dx = -1; dx <= 1; dx += 1) {
+                const nx = x + dx;
+                const ny = y + dy;
+                if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+                const j = (ny * w + nx) * 4;
+                r += p[j];
+                g += p[j + 1];
+                bl += p[j + 2];
+                n += 1;
+              }
+            }
+            const i = (y * w + x) * 4;
+            out[i] = r / n;
+            out[i + 1] = g / n;
+            out[i + 2] = bl / n;
+          }
+        }
+        return out;
+      };
+      const pa = blur(pixels(ia));
+      const pb = blur(pixels(ib));
       // Anti-aliasing tolerant: a pixel differs only when no pixel within 1 px of it in the
       // other image matches it, both ways. Glyph and curve edges rasterise a sub-pixel apart
       // on another machine's Chromium; a moved, missing or recoloured card still fails.
-      const w = ia.width;
-      const h = ia.height;
       const same = (p, i, q, j) => Math.abs(p[i] - q[j]) <= 24 && Math.abs(p[i + 1] - q[j + 1]) <= 24 && Math.abs(p[i + 2] - q[j + 2]) <= 24;
       const near = (p, q, x, y) => {
         const i = (y * w + x) * 4;
