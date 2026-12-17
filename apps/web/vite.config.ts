@@ -7,6 +7,8 @@ import { build as viteBuild, defineConfig, type Plugin } from 'vite';
 
 // The OAuth server's well-known documents in the dev server (build-config/oauth-well-known.ts).
 import { openIdConfigurationNotFound, wellKnownProxy } from './build-config/oauth-well-known';
+// The build stamp the Android build checks before packaging dist/ (build-config/build-info.ts).
+import { buildInfoPlugin } from './build-config/build-info';
 
 /** The identity fields the page shell and the manifest show (packages/shared/identity.json). */
 export interface WebIdentity {
@@ -151,7 +153,7 @@ export function readAppVersion(path = join(HERE, '..', '..', 'package.json')): s
 
 export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(readAppVersion()) },
-  plugins: [react(), identityPlugin(), pageCspPlugin(), serviceWorkerPlugin(), openIdConfigurationNotFound()],
+  plugins: [react(), identityPlugin(), pageCspPlugin(), serviceWorkerPlugin(), openIdConfigurationNotFound(), buildInfoPlugin(HERE)],
   build: {
     // The packaged pages are one chunk until the app splits its routes.
     chunkSizeWarningLimit: 2000,
