@@ -7,6 +7,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.intent.Intents
 import androidx.test.espresso.intent.Intents.intended
 import androidx.test.espresso.intent.Intents.intending
+import androidx.test.espresso.intent.VerificationModes.times
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasData
 import androidx.test.espresso.intent.matcher.IntentMatchers.isInternal
@@ -45,6 +46,7 @@ class NativeSignInTest {
     private var offsetMs = 0L
     private lateinit var api: FakeApi
     private lateinit var store: EncryptedSessionStore
+    private var browserOpens = 0
 
     @get:Rule
     val screenshotOnFailure = ScreenshotOnFailure()
@@ -79,7 +81,9 @@ class NativeSignInTest {
         // "Sign in", or "Sign in again" after the session ended.
         awaitTrue("${ShellContract.click("Sign in again")} || ${ShellContract.click("Sign in")}", timeoutMs = 10_000)
         awaitTrue(text("ABCD-1234"), timeoutMs = 10_000)
-        intended(allOf(hasAction(Intent.ACTION_VIEW), hasData("https://api.example.test/activate?code=ABCD-1234")))
+        // Each sign-in opens the system browser exactly once more.
+        browserOpens += 1
+        intended(allOf(hasAction(Intent.ACTION_VIEW), hasData("https://api.example.test/activate?code=ABCD-1234")), times(browserOpens))
         Acceptance.screenshot("sign-in-pending")
         api.approved = true
         awaitTrue(text("Signed in as Player A."), timeoutMs = 30_000)
