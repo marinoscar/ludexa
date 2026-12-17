@@ -1,2 +1,3 @@
 export * from './engine';
-export { solitaireManifest } from './manifest';
+export { solitaireManifest, solitaireFelt, SOLITAIRE_MODES, optionsForMode } from './manifest';
+export type { SolitaireModeId } from './manifest';

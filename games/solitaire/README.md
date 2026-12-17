@@ -17,7 +17,7 @@ npm run check:types --workspace=@ludexa/game-solitaire
 | `src/engine/rules.ts` | `reduce`, `legalMoves`, `isWon`, pass limits |
 | `src/engine/save.ts` | `serialize`, `deserialize`, `parseState`, `validate`, `SolitaireSaveError` |
 | `src/engine/index.ts` | `create`, `getResult` and the `solitaireEngine` object |
-| `src/manifest.ts` | `solitaireManifest` (id, title, save schema version) |
+| `src/manifest.ts` | `solitaireManifest` (the SDK `GameManifest`: modes `draw-1`/`draw-3`, category `cards`, offline), `solitaireFelt` (the theme), `optionsForMode` |
 | `test/` | rule tests, property tests, save tests, the deal vectors and snapshots, the scripted win (`fixtures/winning-game.json`, found by `helpers/solver.ts`; regenerate with `npx tsx games/solitaire/test/helpers/find-win.ts`) |
 
 ## State model
@@ -47,19 +47,21 @@ Modes are fixed per game (R14). A state produced by the engine never has a face-
 
 ## The engine contract
 
-`solitaireEngine` has the shape of the game SDK's `GameEngine<SolitaireState, SolitaireAction, SolitaireOptions, SolitaireResult>` (issue #8), structurally, without importing the SDK:
+`solitaireEngine` is typed as the game SDK's `GameEngine<SolitaireState, SolitaireAction, SolitaireOptions, SolitaireResult>` (`@ludexa/game-sdk`, its only dependency):
 
 ```ts
-create(options?: SolitaireOptions, rng?: { int(maxExclusive: number): number }): SolitaireState
-reduce(state, action): { state; events: MoveRecord[] } | { error: SolitaireErrorCode }
+create(options?: SolitaireOptions, rng?: Pick<Rng, 'state'>): SolitaireState
+reduce(state, action): { state; events: GameEvent[] } | { error: SolitaireErrorCode }   // event = { type: record.kind, payload: MoveRecord }
 validate(state: unknown): state is SolitaireState
 serialize(state): unknown                       // JSON-safe
-deserialize(data: unknown, saveSchemaVersion = 1): SolitaireState   // throws SolitaireSaveError
-getResult(state): SolitaireResult               // won, cardsOnFoundations, seed, modes, pass, recycles
+deserialize(data: unknown, saveSchemaVersion = 1): SolitaireState   // throws SolitaireSaveError (an SDK InvalidStateError)
+getResult(state): SolitaireResult | null        // null until won: won, cardsOnFoundations, seed, modes, pass, recycles
 isFinished(state): boolean                      // = isWon
 ```
 
-`SolitaireOptions` is `{ seed?, drawMode? = 1, scoring? = 'standard', timed? = false }`. The deal depends on the seed alone (D3, D4: the engine's own `mulberry32` and Fisher–Yates, never the SDK's RNG); without `seed`, `create` takes one from `rng.int(2^32)`.
+`SolitaireOptions` is `{ seed?, drawMode? = 1, scoring? = 'standard', timed? = false }`. The deal depends on the seed alone (D3, D4: the engine's own `mulberry32` and Fisher–Yates, never the SDK's RNG). Without `seed`, `create` uses `rng.state()`: the session controller passes a fresh `createRng(seed)`, whose state is the seed, so the deal's seed is the session's seed. The plain `reduce` export returns the `MoveRecord`s themselves; `reduceForSdk` (what `solitaireEngine.reduce` is) wraps each in a `GameEvent`.
+
+The manifest's modes are `draw-1` and `draw-3`; `optionsForMode(mode, { scoring?, timed? })` gives the engine options for a controller. Scoring and Timed are new-game options, not modes (R14). The theme `solitaireFelt` maps the brand's "Solitaire: Felt" onto the SDK roles (ground Felt, surface Deep felt, raised and divider Card back, text Text, muted Muted, primary and accent Token, onPrimary Suit black) and passes `assertThemeContrast`. The game is not registered in `@ludexa/game-registry` yet, and has no view (the board is #22).
 
 Also exported: `legalMoves(state): SolitaireAction[]`, `isWon`, `cardsOnFoundations`, `maxPasses(scoring, drawMode)`, `passesLeft(state)`, `moveError(state, from, to, count?)`, `recycleError(state)`, `fitsFoundation`, `fitsTableau`, `shuffledDeck(seed)`, `deal`, `mulberry32`, `parseState`, `cardCode`, `isRed`, `buildsOn`, `isRun`, the pile id lists and `SAVE_SCHEMA_VERSION`.
 
@@ -78,7 +80,7 @@ Playing from the waste lowers `wasteFan` by one (R10: the fan shows the cards of
 
 A refused action returns `{ error }` and the state is untouched. Codes: `unknown-action`, `unknown-pile`, `stock-empty`, `stock-not-empty`, `waste-empty`, `no-passes-left`, `same-pile`, `bad-source` (from the stock), `bad-target` (to the stock or the waste), `bad-count`, `source-empty`, `face-down-card`, `not-a-run`, `king-only`, `no-build`, `foundation-mismatch`, `foundation-to-foundation`, `nothing-to-flip`.
 
-`deserialize` throws `SolitaireSaveError` with `code`: `unsupported-version`, `not-an-object`, `bad-deal-algorithm`, `bad-seed`, `bad-mode`, `bad-pile`, `bad-card`, `card-count`, `duplicate-card`, `face-down-misplaced`, `face-up-misplaced`, `bad-foundation`, `bad-run`, `bad-waste-fan`, `bad-pass`. It checks everything section 10 asks: 52 unique cards, the stock face down, the waste and foundations face up, foundations Ace-up in one suit, face-down tableau cards only below face-up ones, face-up runs valid, `wasteFan` within the draw, `pass` within the mode's limit and `recycles = pass - 1`.
+`deserialize` throws `SolitaireSaveError`, a subclass of the SDK's `InvalidStateError` (so the controller sets such a save aside and deals a new game), with `reason`: `unsupported-version`, `not-an-object`, `bad-deal-algorithm`, `bad-seed`, `bad-mode`, `bad-pile`, `bad-card`, `card-count`, `duplicate-card`, `face-down-misplaced`, `face-up-misplaced`, `bad-foundation`, `bad-run`, `bad-waste-fan`, `bad-pass`. It checks everything section 10 asks: 52 unique cards, the stock face down, the waste and foundations face up, foundations Ace-up in one suit, face-down tableau cards only below face-up ones, face-up runs valid, `wasteFan` within the draw, `pass` within the mode's limit and `recycles = pass - 1`.
 
 ## MoveRecord
 

@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- these tests corrupt untyped save payloads on purpose */
+import { InvalidStateError } from '@ludexa/game-sdk';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
@@ -31,7 +32,8 @@ function refusedWith(data: unknown, code: SaveErrorCode, version = 1): void {
     deserialize(data, version);
   } catch (e) {
     expect(e).toBeInstanceOf(SolitaireSaveError);
-    expect((e as SolitaireSaveError).code).toBe(code);
+    expect((e as SolitaireSaveError).reason).toBe(code);
+    expect(e).toBeInstanceOf(InvalidStateError);
     return;
   }
   throw new Error('accepted an invalid payload');

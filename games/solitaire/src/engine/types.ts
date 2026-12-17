@@ -150,9 +150,9 @@ export type ReduceResult =
   | { readonly state: SolitaireState; readonly events: readonly MoveRecord[] }
   | { readonly error: SolitaireErrorCode };
 
-/** `getResult`: the outcome facts the engine knows (scores and time come from #19). */
+/** `getResult` of a won game: the outcome facts the engine knows (scores and time come from #19). */
 export interface SolitaireResult {
-  readonly won: boolean;
+  readonly won: true;
   readonly cardsOnFoundations: number;
   readonly seed: number;
   readonly dealAlgorithm: 1;

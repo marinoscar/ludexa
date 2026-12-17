@@ -1,3 +1,4 @@
+import { createRng } from '@ludexa/game-sdk';
 import { describe, expect, it } from 'vitest';
 import { cardCode, create, deal, mulberry32, shuffledDeck, solitaireEngine } from '../src/engine';
 import { codes } from './helpers/build';
@@ -57,9 +58,10 @@ describe('deal (record section 7, R2)', () => {
     }
   });
 
-  it('create takes the seed from the rng when none is given, and refuses a bad seed', () => {
-    const s = solitaireEngine.create({}, { int: (max) => max - 1 });
-    expect(s.seed).toBe(4294967295);
+  it('create takes the seed from the rng state when none is given, and refuses a bad seed', () => {
+    expect(solitaireEngine.create({}, createRng(4294967295)).seed).toBe(4294967295);
+    expect(solitaireEngine.create({}, createRng(42))).toEqual(create({ seed: 42 }));
+    expect(solitaireEngine.create({ seed: 7 }, createRng(42)).seed).toBe(7);
     expect(() => create({ seed: -1 })).toThrow(RangeError);
     expect(() => create({ seed: 1.5 })).toThrow(RangeError);
     expect(() => create({})).toThrow(RangeError);

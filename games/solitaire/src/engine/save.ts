@@ -1,3 +1,4 @@
+import { InvalidStateError } from '@ludexa/game-sdk';
 import { RANKS, SUITS, cardIndex, isRun } from './cards';
 import { isValidSeed } from './deal';
 import { maxPasses } from './rules';
@@ -23,13 +24,17 @@ export type SaveErrorCode =
   | 'bad-waste-fan'
   | 'bad-pass';
 
-/** Thrown by `deserialize` for a payload that is not a valid Solitaire save. */
-export class SolitaireSaveError extends Error {
-  readonly code: SaveErrorCode;
-  constructor(code: SaveErrorCode, detail: string) {
-    super(`Invalid Solitaire save (${code}): ${detail}`);
+/**
+ * Thrown by `deserialize` for a payload that is not a valid Solitaire save. It is the
+ * SDK's `InvalidStateError` (`code: 'invalid_state'`), so the session controller sets
+ * the save aside; `reason` says what is wrong.
+ */
+export class SolitaireSaveError extends InvalidStateError {
+  readonly reason: SaveErrorCode;
+  constructor(reason: SaveErrorCode, detail: string) {
+    super(`Invalid Solitaire save (${reason}): ${detail}`, 'solitaire');
     this.name = 'SolitaireSaveError';
-    this.code = code;
+    this.reason = reason;
   }
 }
 
