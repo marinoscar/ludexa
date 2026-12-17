@@ -4,6 +4,7 @@ import { List, ListItemButton, ListItemText, Paper, Stack, Typography } from '@m
 import type { ReactElement, ReactNode } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 
+import { backupSummary, useBackupView } from '../../services/backup';
 import { useActiveProfile } from '../../services/profiles';
 import { ThemeModeSetting } from '../../theme';
 
@@ -28,6 +29,7 @@ function Section({ id, title, children }: { id: string; title: string; children:
  */
 export function SettingsPage(): ReactElement {
   const profile = useActiveProfile();
+  const backup = useBackupView();
   return (
     <Stack spacing={2}>
       <Typography variant="h4" component="h1">
@@ -47,7 +49,8 @@ export function SettingsPage(): ReactElement {
       <Section id="settings-account" title="Account">
         <List disablePadding>
           <ListItemButton component={RouterLink} to="/account" sx={{ minHeight: 48, borderRadius: 1 }}>
-            <ListItemText primary="Account" secondary="Sign in to back up your progress (optional)" />
+            {/* The only place backup speaks up ("Sign in again"): never in front of a game. */}
+            <ListItemText primary="Account" secondary={backupSummary(backup)} />
             <ChevronRightRounded aria-hidden />
           </ListItemButton>
         </List>

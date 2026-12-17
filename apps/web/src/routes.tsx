@@ -12,6 +12,7 @@ import { SettingsPage } from './pages/consumer/SettingsPage';
 import { StatsPage } from './pages/consumer/StatsPage';
 import { ProfilesProvider } from './services/profiles';
 import { ConsumerShell } from './shell/ConsumerShell';
+import { SyncBoot } from './sync/SyncBoot';
 
 const opening = (
   <Box sx={{ display: 'grid', placeItems: 'center', minHeight: '100dvh' }}>
@@ -19,10 +20,11 @@ const opening = (
   </Box>
 );
 
-/** The local store and the active profile around every consumer page. */
+/** The local store and the active profile around every consumer page, and backup sync in the background. */
 function ConsumerRoot(): ReactElement {
   return (
     <ProfilesProvider fallback={opening}>
+      <SyncBoot />
       <Outlet />
     </ProfilesProvider>
   );
