@@ -44,7 +44,7 @@ You write and change code in `apps/web/src` (React 19, TypeScript, MUI, react-ro
 - **A new page is a card, never a tab** on another settings page.
 - **The card `permission` is the exact string the API route enforces**; read it off the controller's `@Auth(...)`. Never invent one. Writes are gated inside the page.
 - **Reuse the packaged `SettingsHub`** from `@marinoscar/platform-web/settings/ui`; never fork or copy it.
-- **Routes** live in `apps/web/src/App.tsx`, navigation in `apps/web/src/config/navigation.ts`, pages in `apps/web/src/pages/` (sample: `NotesPage.tsx`), the theme in `apps/web/src/theme.ts`, the API client in `apps/web/src/api.ts`.
+- **Routes** live in `apps/web/src/routes.tsx` (consumer) and `apps/web/src/account/AccountApp.tsx` (account and admin, lazy; see `apps/web/README.md`), navigation in `apps/web/src/config/navigation.ts`, pages in `apps/web/src/pages/` (sample: `NotesPage.tsx`), the theme in `apps/web/src/theme.ts`, the API client in `apps/web/src/api.ts`.
 - **The browser never calls an AI provider or holds a key**; AI surfaces use the `@marinoscar/platform-web/ai` hooks and cards declare `feature: 'ai'`.
 - UI permission checks only hide controls; the API enforces. Build mobile-first and check phone width and desktop.
 

@@ -1,8 +1,19 @@
 import { deal, isValidSeed } from './deal';
-import { cardsOnFoundations, isWon, reduce } from './rules';
-import { SAVE_SCHEMA_VERSION, deserialize, serialize, validate } from './save';
+import { isWon } from './rules';
+import {
+  type SolitaireGame,
+  type SolitaireGameAction,
+  SAVE_SCHEMA_VERSION,
+  createGame,
+  deserializeGame,
+  gameResult,
+  migrateGame,
+  play,
+  serializeGame,
+  validateGame,
+} from './game';
 import type { GameEngine, GameEvent, ReduceResult as SdkReduceResult, Rng } from '@ludexa/game-sdk';
-import type { SolitaireAction, SolitaireOptions, SolitaireResult, SolitaireState } from './types';
+import type { SolitaireOptions, SolitaireResult, SolitaireState } from './types';
 
 export * from './types';
 export { SUITS, RANKS, FOUNDATION_IDS, TABLEAU_IDS, PILE_IDS, cardCode, isRed, buildsOn, isRun } from './cards';
@@ -21,7 +32,45 @@ export {
   fitsFoundation,
   fitsTableau,
 } from './rules';
-export { SAVE_SCHEMA_VERSION, SolitaireSaveError, parseState, validate, serialize, deserialize } from './save';
+export { BOARD_SCHEMA_VERSION, SolitaireSaveError, parseState, validate, serializeBoard, deserializeBoard } from './save';
+export {
+  SAVE_SCHEMA_VERSION,
+  newGame,
+  createGame,
+  gameFromBoard,
+  gameOptions,
+  restartDeal,
+  lastAction,
+  canUndo,
+  canRedo,
+  needsConfirmation,
+  attemptOutcomeOnAbandon,
+  abandonResult,
+  play,
+  moveCount,
+  displayScore,
+  gameResult,
+  scoreResult,
+  serializeGame,
+  deserializeGame,
+  parseGame,
+  validateGame,
+  migrateGame,
+} from './game';
+export type { SolitaireGame, SolitaireGameAction, UndoRedoAction, HistoryEntry, PlayResult, SolitaireScoredResult } from './game';
+export {
+  standardDelta,
+  vegasDelta,
+  vegasScore,
+  initialScore,
+  nextScore,
+  scoreOf,
+  activeSeconds,
+  timePenalty,
+  timeBonus,
+  standardDisplay,
+  scoreToShow,
+} from './scoring';
 export type { SaveErrorCode } from './save';
 
 /**
@@ -41,41 +90,34 @@ export function create(options: SolitaireOptions = {}, rng?: Pick<Rng, 'state'>)
   });
 }
 
-/** The result of a won game; null while the game is not won (Klondike has no forced loss, R13). */
-export function getResult(state: SolitaireState): SolitaireResult | null {
-  if (!isWon(state)) return null;
-  return {
-    won: true,
-    cardsOnFoundations: cardsOnFoundations(state),
-    seed: state.seed,
-    dealAlgorithm: state.dealAlgorithm,
-    drawMode: state.drawMode,
-    scoring: state.scoring,
-    timed: state.timed,
-    pass: state.pass,
-    recycles: state.recycles,
-  };
-}
+/** `getResult` of the SDK engine (`gameResult`): null until the game is won. */
+export const getResult = gameResult;
+/** The SDK engine's `serialize` / `deserialize`: the game, save schema v2 (v1 is migrated). */
+export const serialize = serializeGame;
+export const deserialize = deserializeGame;
 
 /**
- * `reduce` for the SDK: each `MoveRecord` becomes a `GameEvent` whose `type` is the
+ * `play` for the SDK: each `MoveRecord` becomes a `GameEvent` whose `type` is the
  * record's `kind` (for a sound or an animation) and whose `payload` is the record.
  */
-export function reduceForSdk(state: SolitaireState, action: SolitaireAction): SdkReduceResult<SolitaireState> {
-  const r = reduce(state, action);
+export function reduceForSdk(game: SolitaireGame, action: SolitaireGameAction): SdkReduceResult<SolitaireGame> {
+  const r = play(game, action);
   if ('error' in r) return r;
-  return { state: r.state, events: r.events.map((record): GameEvent => ({ type: record.kind, payload: record })) };
+  if (r.undone) return { state: r.game, events: [{ type: 'undo', payload: r.undone }] };
+  const events = r.records.map((record): GameEvent => ({ type: record.kind, payload: record }));
+  return { state: r.game, events: r.redone ? [{ type: 'redo', payload: r.records[0] }, ...events] : events };
 }
 
-/** The SDK engine: `GameEngine<SolitaireState, SolitaireAction, SolitaireOptions, SolitaireResult>`. */
-export const solitaireEngine: GameEngine<SolitaireState, SolitaireAction, SolitaireOptions, SolitaireResult> = {
-  create,
+/** The SDK engine: `GameEngine<SolitaireGame, SolitaireGameAction, SolitaireOptions, SolitaireResult>`. */
+export const solitaireEngine: GameEngine<SolitaireGame, SolitaireGameAction, SolitaireOptions, SolitaireResult> = {
+  create: createGame,
   reduce: reduceForSdk,
-  validate,
-  serialize,
-  deserialize,
-  getResult,
-  isFinished: isWon,
+  validate: validateGame,
+  serialize: serializeGame,
+  deserialize: deserializeGame,
+  getResult: gameResult,
+  isFinished: (game) => isWon(game.board),
+  migrate: migrateGame,
 };
 
 export { SAVE_SCHEMA_VERSION as SOLITAIRE_SAVE_SCHEMA_VERSION };

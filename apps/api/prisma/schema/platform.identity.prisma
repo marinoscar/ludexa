@@ -130,6 +130,13 @@ model User {
   // composed from app:notes.prisma
   notes Note[]
 
+  // composed from app:sync.prisma
+  syncResults      SyncResult[]      @relation("SyncResultUser")
+  syncAchievements SyncAchievement[] @relation("SyncAchievementUser")
+  syncSettings     SyncSetting[]     @relation("SyncSettingUser")
+  syncOperations   SyncOperation[]   @relation("SyncOperationUser")
+  syncCursor       SyncCursor?       @relation("SyncCursorUser")
+
   @@map("users")
 }
 

@@ -1,0 +1,504 @@
+{
+  "$comment": "Merge-rule scenarios shared by the fake server (packages/cloud-sync/test/contract.test.ts) and the real API (apps/api/test/sync.db.spec.ts). Each scenario runs on a fresh account: push each batch in order, then pull everything and compare. A result with id null matches any id. Invented data only. Expected results are sorted by score, achievements by achievementId, settings by key.",
+  "profileKey": "6ef075ab-01ea-4649-b161-498468b8da36",
+  "scenarios": [
+    {
+      "name": "a repeated or replayed result is stored once, first copy kept",
+      "pushes": [
+        [
+          {
+            "opId": "811cf277-bc7d-4fd4-933a-8aec102cb4a7",
+            "profileKey": "6ef075ab-01ea-4649-b161-498468b8da36",
+            "entity": "result",
+            "entityId": "080fabcf-cec2-4863-809e-c597d6769bc5",
+            "payloadVersion": 1,
+            "payload": {
+              "id": "080fabcf-cec2-4863-809e-c597d6769bc5",
+              "profileId": "6ef075ab-01ea-4649-b161-498468b8da36",
+              "gameId": "solitaire",
+              "sessionId": "e671776d-2ab5-486c-947e-535383b04a2f",
+              "mode": "klondike",
+              "seed": 11,
+              "outcome": "won",
+              "score": 120,
+              "data": null,
+              "finishedAt": "2026-12-01T10:00:00.000Z"
+            }
+          }
+        ],
+        [
+          {
+            "opId": "811cf277-bc7d-4fd4-933a-8aec102cb4a7",
+            "profileKey": "6ef075ab-01ea-4649-b161-498468b8da36",
+            "entity": "result",
+            "entityId": "080fabcf-cec2-4863-809e-c597d6769bc5",
+            "payloadVersion": 1,
+            "payload": {
+              "id": "080fabcf-cec2-4863-809e-c597d6769bc5",
+              "profileId": "6ef075ab-01ea-4649-b161-498468b8da36",
+              "gameId": "solitaire",
+              "sessionId": "e671776d-2ab5-486c-947e-535383b04a2f",
+              "mode": "klondike",
+              "seed": 11,
+              "outcome": "won",
+              "score": 120,
+              "data": null,
+              "finishedAt": "2026-12-01T10:00:00.000Z"
+            }
+          }
+        ],
+        [
+          {
+            "opId": "9c1a285b-6567-4e20-8432-ff1feecec0e2",
+            "profileKey": "6ef075ab-01ea-4649-b161-498468b8da36",
+            "entity": "result",
+            "entityId": "080fabcf-cec2-4863-809e-c597d6769bc5",
+            "payloadVersion": 1,
+            "payload": {
+              "id": "080fabcf-cec2-4863-809e-c597d6769bc5",
+              "profileId": "6ef075ab-01ea-4649-b161-498468b8da36",
+              "gameId": "solitaire",
+              "sessionId": "e671776d-2ab5-486c-947e-535383b04a2f",
+              "mode": "klondike",
+              "seed": 11,
+              "outcome": "won",
+              "score": 999,
+              "data": null,
+              "finishedAt": "2026-12-01T10:00:00.000Z"
+            }
+          }
+        ],
+        [
+          {
+            "opId": "811cf277-bc7d-4fd4-933a-8aec102cb4a7",
+            "profileKey": "6ef075ab-01ea-4649-b161-498468b8da36",
+            "entity": "result",
+            "entityId": "080fabcf-cec2-4863-809e-c597d6769bc5",
+            "payloadVersion": 1,
+            "payload": {
+              "id": "080fabcf-cec2-4863-809e-c597d6769bc5",
+              "profileId": "6ef075ab-01ea-4649-b161-498468b8da36",
+              "gameId": "solitaire",
+              "sessionId": "e671776d-2ab5-486c-947e-535383b04a2f",
+              "mode": "klondike",
+              "seed": 11,
+              "outcome": "won",
+              "score": 120,
+              "data": null,
+              "finishedAt": "2026-12-01T10:00:00.000Z"
+            }
+          },
+          {
+            "opId": "4b1a7b3d-43ad-49ab-89f0-0d3dbfd09bd9",
+            "profileKey": "6ef075ab-01ea-4649-b161-498468b8da36",
+            "entity": "result",
+            "entityId": "ff52d5f7-2293-4171-b5ad-fd4ddb36f06a",
+            "payloadVersion": 1,
+            "payload": {
+              "id": "ff52d5f7-2293-4171-b5ad-fd4ddb36f06a",
+              "profileId": "6ef075ab-01ea-4649-b161-498468b8da36",
+              "gameId": "solitaire",
+              "sessionId": "115a5386-0af8-4513-9bfc-0c66ac401634",
+              "mode": "klondike",
+              "seed": 11,
+              "outcome": "won",
+              "score": 40,
+              "data": null,
+              "finishedAt": "2026-12-01T10:00:00.000Z"
+            }
+          }
+        ]
+      ],
+      "expect": {
+        "results": [
+          {
+            "id": null,
+            "score": 40
+          },
+          {
+            "id": "080fabcf-cec2-4863-809e-c597d6769bc5",
+            "score": 120
+          }
+        ],
+        "achievements": [],
+        "settings": []
+      }
+    },
+    {
+      "name": "achievement unlocks merge as a set, earliest kept",
+      "pushes": [
+        [
+          {
+            "opId": "dfa56ab1-325d-4eee-a78a-d5542d5196c8",
+            "profileKey": "6ef075ab-01ea-4649-b161-498468b8da36",
+            "entity": "achievement",
+            "entityId": "32deb812-d792-4738-b319-14370d95ecb3",
+            "payloadVersion": 1,
+            "payload": {
+              "id": "32deb812-d792-4738-b319-14370d95ecb3",
+              "profileId": "6ef075ab-01ea-4649-b161-498468b8da36",
+              "gameId": "solitaire",
+              "achievementId": "first-win",
+              "unlockedAt": "2026-12-05T00:00:00.000Z"
+            }
+          }
+        ],
+        [
+          {
+            "opId": "9eea5daf-fcba-43db-9eaf-6c9aa98d0983",
+            "profileKey": "6ef075ab-01ea-4649-b161-498468b8da36",
+            "entity": "achievement",
+            "entityId": "2e47a45b-7b2f-490f-85b5-a7531088cce7",
+            "payloadVersion": 1,
+            "payload": {
+              "id": "2e47a45b-7b2f-490f-85b5-a7531088cce7",
+              "profileId": "6ef075ab-01ea-4649-b161-498468b8da36",
+              "gameId": "solitaire",
+              "achievementId": "first-win",
+              "unlockedAt": "2026-12-03T00:00:00.000Z"
+            }
+          },
+          {
+            "opId": "7a397b40-c164-4a99-93e7-f45fb40d23bd",
+            "profileKey": "6ef075ab-01ea-4649-b161-498468b8da36",
+            "entity": "achievement",
+            "entityId": "b46b58ae-062c-404d-9b6d-80b9dea6b197",
+            "payloadVersion": 1,
+            "payload": {
+              "id": "b46b58ae-062c-404d-9b6d-80b9dea6b197",
+              "profileId": "6ef075ab-01ea-4649-b161-498468b8da36",
+              "gameId": "solitaire",
+              "achievementId": "streak-3",
+              "unlockedAt": "2026-12-04T00:00:00.000Z"
+            }
+          }
+        ],
+        [
+          {
+            "opId": "95776736-dffa-4e2b-b51b-e984e5b76d8e",
+            "profileKey": "6ef075ab-01ea-4649-b161-498468b8da36",
+            "entity": "achievement",
+            "entityId": "1b31c463-3c16-4cd1-92b9-99bf073c208b",
+            "payloadVersion": 1,
+            "payload": {
+              "id": "1b31c463-3c16-4cd1-92b9-99bf073c208b",
+              "profileId": "6ef075ab-01ea-4649-b161-498468b8da36",
+              "gameId": "solitaire",
+              "achievementId": "first-win",
+              "unlockedAt": "2026-12-04T00:00:00.000Z"
+            }
+          }
+        ]
+      ],
+      "expect": {
+        "results": [],
+        "achievements": [
+          {
+            "achievementId": "first-win",
+            "unlockedAt": "2026-12-03T00:00:00.000Z"
+          },
+          {
+            "achievementId": "streak-3",
+            "unlockedAt": "2026-12-04T00:00:00.000Z"
+          }
+        ],
+        "settings": []
+      }
+    },
+    {
+      "name": "settings: last writer by client time per key, tombstones",
+      "pushes": [
+        [
+          {
+            "opId": "84c4c10a-f875-4ec2-a733-4f413fcc4df0",
+            "profileKey": "6ef075ab-01ea-4649-b161-498468b8da36",
+            "entity": "setting",
+            "entityId": "a85508d0-c9cf-44db-a682-f27ddfdd5aa3",
+            "payloadVersion": 1,
+            "payload": {
+              "id": "a85508d0-c9cf-44db-a682-f27ddfdd5aa3",
+              "scope": {
+                "kind": "game",
+                "profileId": "6ef075ab-01ea-4649-b161-498468b8da36",
+                "gameId": "solitaire"
+              },
+              "key": "drawCount",
+              "value": 3,
+              "updatedAt": "2026-12-05T00:00:00.000Z",
+              "deleted": false
+            }
+          }
+        ],
+        [
+          {
+            "opId": "be7b3a8b-0e77-4c75-97e5-344e1d5ed4a1",
+            "profileKey": "6ef075ab-01ea-4649-b161-498468b8da36",
+            "entity": "setting",
+            "entityId": "77611146-a9e4-4bb2-8fda-c71824e54124",
+            "payloadVersion": 1,
+            "payload": {
+              "id": "77611146-a9e4-4bb2-8fda-c71824e54124",
+              "scope": {
+                "kind": "game",
+                "profileId": "6ef075ab-01ea-4649-b161-498468b8da36",
+                "gameId": "solitaire"
+              },
+              "key": "drawCount",
+              "value": 1,
+              "updatedAt": "2026-12-04T00:00:00.000Z",
+              "deleted": false
+            }
+          }
+        ],
+        [
+          {
+            "opId": "ad01cf1f-6ac1-4b42-baa5-20011cb9b7cf",
+            "profileKey": "6ef075ab-01ea-4649-b161-498468b8da36",
+            "entity": "setting",
+            "entityId": "c11a2e13-b87b-4cfa-9459-b24e115348e5",
+            "payloadVersion": 1,
+            "payload": {
+              "id": "c11a2e13-b87b-4cfa-9459-b24e115348e5",
+              "scope": {
+                "kind": "profile",
+                "profileId": "6ef075ab-01ea-4649-b161-498468b8da36"
+              },
+              "key": "sound",
+              "value": true,
+              "updatedAt": "2026-12-05T00:00:00.000Z",
+              "deleted": false
+            }
+          }
+        ],
+        [
+          {
+            "opId": "76b9c591-82df-485f-b29c-055bc029e246",
+            "profileKey": "6ef075ab-01ea-4649-b161-498468b8da36",
+            "entity": "setting",
+            "entityId": "3f3f4cee-7c7a-49ba-9320-2eed5debe6ff",
+            "payloadVersion": 1,
+            "payload": {
+              "id": "3f3f4cee-7c7a-49ba-9320-2eed5debe6ff",
+              "scope": {
+                "kind": "profile",
+                "profileId": "6ef075ab-01ea-4649-b161-498468b8da36"
+              },
+              "key": "sound",
+              "value": null,
+              "updatedAt": "2026-12-06T00:00:00.000Z",
+              "deleted": true
+            }
+          }
+        ]
+      ],
+      "expect": {
+        "results": [],
+        "achievements": [],
+        "settings": [
+          {
+            "key": "drawCount",
+            "value": 3,
+            "deleted": false
+          },
+          {
+            "key": "sound",
+            "value": null,
+            "deleted": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "settings: the same outcome whatever order the pushes arrive in",
+      "pushes": [
+        [
+          {
+            "opId": "57770460-4a08-4ae4-a8e5-dcca95a32d9f",
+            "profileKey": "6ef075ab-01ea-4649-b161-498468b8da36",
+            "entity": "setting",
+            "entityId": "be9fa11f-a5ab-498e-9ecf-2cc4ab8d4c2f",
+            "payloadVersion": 1,
+            "payload": {
+              "id": "be9fa11f-a5ab-498e-9ecf-2cc4ab8d4c2f",
+              "scope": {
+                "kind": "profile",
+                "profileId": "6ef075ab-01ea-4649-b161-498468b8da36"
+              },
+              "key": "sound",
+              "value": null,
+              "updatedAt": "2026-12-06T00:00:00.000Z",
+              "deleted": true
+            }
+          }
+        ],
+        [
+          {
+            "opId": "35b2c525-faef-4aeb-922c-9b8d019a52f9",
+            "profileKey": "6ef075ab-01ea-4649-b161-498468b8da36",
+            "entity": "setting",
+            "entityId": "2360710e-92c2-4ea8-b39f-6624779406eb",
+            "payloadVersion": 1,
+            "payload": {
+              "id": "2360710e-92c2-4ea8-b39f-6624779406eb",
+              "scope": {
+                "kind": "game",
+                "profileId": "6ef075ab-01ea-4649-b161-498468b8da36",
+                "gameId": "solitaire"
+              },
+              "key": "drawCount",
+              "value": 1,
+              "updatedAt": "2026-12-04T00:00:00.000Z",
+              "deleted": false
+            }
+          }
+        ],
+        [
+          {
+            "opId": "e2908e35-c045-41ca-a9a7-61115bffb802",
+            "profileKey": "6ef075ab-01ea-4649-b161-498468b8da36",
+            "entity": "setting",
+            "entityId": "c097d856-269e-4f55-a8ca-299deff7e890",
+            "payloadVersion": 1,
+            "payload": {
+              "id": "c097d856-269e-4f55-a8ca-299deff7e890",
+              "scope": {
+                "kind": "profile",
+                "profileId": "6ef075ab-01ea-4649-b161-498468b8da36"
+              },
+              "key": "sound",
+              "value": true,
+              "updatedAt": "2026-12-05T00:00:00.000Z",
+              "deleted": false
+            }
+          }
+        ],
+        [
+          {
+            "opId": "3ae31107-4d6e-4ddf-9acd-bd0da11e9a94",
+            "profileKey": "6ef075ab-01ea-4649-b161-498468b8da36",
+            "entity": "setting",
+            "entityId": "d49ad6d9-a359-4c64-8417-93231414985b",
+            "payloadVersion": 1,
+            "payload": {
+              "id": "d49ad6d9-a359-4c64-8417-93231414985b",
+              "scope": {
+                "kind": "game",
+                "profileId": "6ef075ab-01ea-4649-b161-498468b8da36",
+                "gameId": "solitaire"
+              },
+              "key": "drawCount",
+              "value": 3,
+              "updatedAt": "2026-12-05T00:00:00.000Z",
+              "deleted": false
+            }
+          }
+        ]
+      ],
+      "expect": {
+        "results": [],
+        "achievements": [],
+        "settings": [
+          {
+            "key": "drawCount",
+            "value": 3,
+            "deleted": false
+          },
+          {
+            "key": "sound",
+            "value": null,
+            "deleted": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "a bad operation is rejected with a code, the rest applied",
+      "pushes": [
+        [
+          {
+            "opId": "47506edb-89ea-4c1d-b790-c984ae729e3d",
+            "profileKey": "6ef075ab-01ea-4649-b161-498468b8da36",
+            "entity": "result",
+            "entityId": "2f1e00e3-5eec-4fa4-8d72-073edc263e35",
+            "payloadVersion": 1,
+            "payload": {
+              "id": "2f1e00e3-5eec-4fa4-8d72-073edc263e35",
+              "profileId": "6ef075ab-01ea-4649-b161-498468b8da36",
+              "gameId": "solitaire",
+              "sessionId": "7224797f-2303-4b56-ae4f-c9b0916a408e",
+              "mode": "klondike",
+              "seed": 11,
+              "outcome": "won",
+              "score": 5,
+              "data": null,
+              "finishedAt": "2026-12-01T10:00:00.000Z"
+            }
+          },
+          {
+            "opId": "12e2ac82-c496-4f7f-bafb-4260a30ad041",
+            "profileKey": "6ef075ab-01ea-4649-b161-498468b8da36",
+            "entity": "result",
+            "entityId": "74a7f921-5242-4df6-9a98-1e1af43213a0",
+            "payloadVersion": 99,
+            "payload": {
+              "id": "74a7f921-5242-4df6-9a98-1e1af43213a0",
+              "profileId": "6ef075ab-01ea-4649-b161-498468b8da36",
+              "gameId": "solitaire",
+              "sessionId": "e8a2c244-f7d3-4289-852a-436cee60e5aa",
+              "mode": "klondike",
+              "seed": 11,
+              "outcome": "won",
+              "score": 1,
+              "data": null,
+              "finishedAt": "2026-12-01T10:00:00.000Z"
+            }
+          },
+          {
+            "opId": "7c4b917c-f785-4431-b727-463fc7df1915",
+            "profileKey": "6ef075ab-01ea-4649-b161-498468b8da36",
+            "entity": "session",
+            "entityId": "34da7e6a-669b-4b11-96fb-534439d7fd12",
+            "payloadVersion": 1,
+            "payload": {
+              "id": "34da7e6a-669b-4b11-96fb-534439d7fd12",
+              "profileId": "6ef075ab-01ea-4649-b161-498468b8da36",
+              "gameId": "solitaire",
+              "sessionId": "d5cb05a4-25f0-4396-bf60-b7136d2552d0",
+              "mode": "klondike",
+              "seed": 11,
+              "outcome": "won",
+              "score": 1,
+              "data": null,
+              "finishedAt": "2026-12-01T10:00:00.000Z"
+            }
+          },
+          {
+            "opId": "53de4e19-b03e-415a-9d0a-528bec5e5ba1",
+            "profileKey": "6ef075ab-01ea-4649-b161-498468b8da36",
+            "entity": "result",
+            "entityId": "742eeda4-2422-43ef-a14c-9d21ed8a3593",
+            "payloadVersion": 1,
+            "payload": {
+              "nope": true
+            }
+          }
+        ]
+      ],
+      "expect": {
+        "results": [
+          {
+            "id": "2f1e00e3-5eec-4fa4-8d72-073edc263e35",
+            "score": 5
+          }
+        ],
+        "achievements": [],
+        "settings": [],
+        "rejected": {
+          "12e2ac82-c496-4f7f-bafb-4260a30ad041": "unsupported_payload_version",
+          "7c4b917c-f785-4431-b727-463fc7df1915": "invalid_op",
+          "53de4e19-b03e-415a-9d0a-528bec5e5ba1": "invalid_payload"
+        }
+      }
+    }
+  ]
+}

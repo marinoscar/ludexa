@@ -81,6 +81,27 @@ jobs:
       # The production web build loads nothing from the network (fonts, scripts, styles).
       - run: npm run check:offline-assets --workspace=web
 
+      # The game-first shell in real, headful Chromium under a virtual display:
+      # the library, play, resume and every layout width, with every /api request
+      # refused and counted (must be zero). Playwright lives outside the
+      # workspace so the app's lockfile never pins a browser.
+      - name: Install Playwright and Chromium (headful)
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pw" --no-save --no-package-lock playwright@1.63.0
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps --no-shell chromium
+      - name: Shell e2e (headful, xvfb)
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+          SHOTS_DIR: ${{ runner.temp }}/shots
+        run: npm run e2e:shell --workspace=web
+      - name: Upload shell e2e evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shell-e2e
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore
+
       # The db tier: the whole app against the migrated, seeded database.
       - run: npm run prisma:migrate --workspace=api
       - run: npm run prisma:seed --workspace=api

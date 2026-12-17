@@ -4,6 +4,7 @@
  */
 import type {
   AchievementUnlock,
+  ApplyRemoteSummary,
   CorruptSessionInfo,
   GameResult,
   GameSession,
@@ -21,6 +22,7 @@ import type {
   Profile,
   ProfilePatch,
   RecordResultOutcome,
+  RemoteChanges,
   SessionFilter,
   SessionList,
   SessionUpdate,
@@ -731,6 +733,104 @@ export function createLocalStore(backend: Backend, options: StoreOptions = {}): 
         }
 
         await normaliseDefault(tx, before);
+        return counts;
+      });
+    },
+
+    applyRemote(changes: RemoteChanges): Promise<ApplyRemoteSummary> {
+      return run('rw', ['profiles', 'results', 'achievements', 'settings', 'outbox'], async (tx) => {
+        const counts = { profiles: 0, results: 0, achievements: 0, settings: 0, skipped: 0 };
+        for (const remote of changes.profiles ?? []) {
+          if (await tx.get('profiles', remote.id)) continue;
+          const profiles = (await tx.all('profiles')) as Profile[];
+          const at = now();
+          await tx.put('profiles', {
+            id: requireText(remote.id, 'Profile id'),
+            name: requireText(remote.name, 'Profile name').trim(),
+            createdAt: at,
+            updatedAt: at,
+            isDefault: !profiles.some((p) => p.isDefault),
+          });
+          counts.profiles += 1;
+        }
+        const hasProfile = async (id: string) => (await tx.get('profiles', id)) !== undefined;
+
+        for (const result of changes.results ?? []) {
+          const byId = await tx.get('results', result.id);
+          const bySession = await tx.where('results', 'sessionId', result.sessionId);
+          if (byId || bySession.length > 0 || !(await hasProfile(result.profileId))) {
+            counts.skipped += 1;
+            continue;
+          }
+          await tx.put('results', omitUndefined({ ...result, data: toJson(result.data ?? null, 'Result data') }));
+          counts.results += 1;
+        }
+
+        for (const unlock of changes.achievements ?? []) {
+          if (!(await hasProfile(unlock.profileId))) {
+            counts.skipped += 1;
+            continue;
+          }
+          const [existing] = (await tx.where('achievements', '[profileId+gameId+achievementId]', [
+            unlock.profileId,
+            unlock.gameId,
+            unlock.achievementId,
+          ])) as AchievementUnlock[];
+          if (existing) {
+            if (unlock.unlockedAt < existing.unlockedAt) {
+              await tx.put('achievements', { ...existing, unlockedAt: unlock.unlockedAt });
+              counts.achievements += 1;
+            } else counts.skipped += 1;
+            continue;
+          }
+          if (await tx.get('achievements', unlock.id)) {
+            counts.skipped += 1;
+            continue;
+          }
+          await tx.put('achievements', { id: unlock.id, profileId: unlock.profileId, gameId: unlock.gameId, achievementId: unlock.achievementId, unlockedAt: unlock.unlockedAt });
+          counts.achievements += 1;
+        }
+
+        for (const remote of changes.settings ?? []) {
+          if ((remote.scope.kind as string) === 'global' || !(await hasProfile(remote.scope.profileId))) {
+            counts.skipped += 1;
+            continue;
+          }
+          const sk = scopeKey(remote.scope);
+          const existing = await findSetting(tx, sk, remote.key);
+          const same = existing !== undefined && !remote.deleted && existing.updatedAt === remote.updatedAt && JSON.stringify(existing.value) === JSON.stringify(remote.value ?? null);
+          if ((existing && existing.updatedAt > remote.updatedAt) || same) {
+            counts.skipped += 1;
+            continue;
+          }
+          if (!existing) {
+            // A newer local deletion still waiting to be pushed wins over an older remote value.
+            const pending = (await tx.where('outbox', 'profileId', remote.scope.profileId)) as OutboxEntry[];
+            const newerDeletion = pending.some((e) => {
+              const p = e.payload as { scope?: SettingScope; key?: string; updatedAt?: string; deleted?: boolean } | null;
+              return e.entity === 'setting' && p?.deleted === true && p.key === remote.key && p.scope !== undefined && scopeKey(p.scope) === sk && (p.updatedAt ?? '') > remote.updatedAt;
+            });
+            if (newerDeletion || remote.deleted) {
+              counts.skipped += 1;
+              continue;
+            }
+          }
+          if (remote.deleted) {
+            await tx.delete('settings', (existing as StoredSetting).id);
+          } else {
+            await tx.put('settings', omitUndefined({
+              id: existing?.id ?? uuid(),
+              scopeKey: sk,
+              kind: remote.scope.kind,
+              profileId: remote.scope.profileId,
+              gameId: remote.scope.kind === 'game' ? remote.scope.gameId : undefined,
+              key: requireText(remote.key, 'Setting key'),
+              value: toJson(remote.value ?? null, 'Setting value'),
+              updatedAt: remote.updatedAt,
+            }));
+          }
+          counts.settings += 1;
+        }
         return counts;
       });
     },

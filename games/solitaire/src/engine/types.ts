@@ -144,15 +144,18 @@ export type SolitaireErrorCode =
   | 'no-build'
   | 'foundation-mismatch'
   | 'foundation-to-foundation'
-  | 'nothing-to-flip';
+  | 'nothing-to-flip'
+  /** R15: undo with an empty history, redo with an empty redo stack. */
+  | 'nothing-to-undo'
+  | 'nothing-to-redo';
 
 export type ReduceResult =
   | { readonly state: SolitaireState; readonly events: readonly MoveRecord[] }
   | { readonly error: SolitaireErrorCode };
 
-/** `getResult` of a won game: the outcome facts the engine knows (scores and time come from #19). */
+/** A game's result: the outcome facts the engine knows (the time-dependent score: `scoreResult`). */
 export interface SolitaireResult {
-  readonly won: true;
+  readonly won: boolean;
   readonly cardsOnFoundations: number;
   readonly seed: number;
   readonly dealAlgorithm: 1;
@@ -161,4 +164,18 @@ export interface SolitaireResult {
   readonly timed: boolean;
   readonly pass: number;
   readonly recycles: number;
+  /**
+   * `won` at the win (the SDK's `getResult`); `lost` for a played attempt ended without
+   * a win (`abandonResult`: new game, restart, deleted save; S4–S6).
+   */
+  readonly outcome: 'won' | 'lost';
+  /** Section 1: actions on the undo stack at the win. */
+  readonly moves: number;
+  /** The running score at the win (Standard move-score, Vegas score, 0 for None), before any time rule. */
+  readonly moveScore: number;
+  /** Hints shown in the game (#21). */
+  readonly hintsUsed: number;
+  /** S9: undos and redos used (achievements only; statistics ignore them). */
+  readonly undosUsed: number;
+  readonly redosUsed: number;
 }

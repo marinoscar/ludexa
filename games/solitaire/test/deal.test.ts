@@ -59,9 +59,9 @@ describe('deal (record section 7, R2)', () => {
   });
 
   it('create takes the seed from the rng state when none is given, and refuses a bad seed', () => {
-    expect(solitaireEngine.create({}, createRng(4294967295)).seed).toBe(4294967295);
-    expect(solitaireEngine.create({}, createRng(42))).toEqual(create({ seed: 42 }));
-    expect(solitaireEngine.create({ seed: 7 }, createRng(42)).seed).toBe(7);
+    expect(solitaireEngine.create({}, createRng(4294967295)).board.seed).toBe(4294967295);
+    expect(solitaireEngine.create({}, createRng(42)).board).toEqual(create({ seed: 42 }));
+    expect(solitaireEngine.create({ seed: 7 }, createRng(42)).board.seed).toBe(7);
     expect(() => create({ seed: -1 })).toThrow(RangeError);
     expect(() => create({ seed: 1.5 })).toThrow(RangeError);
     expect(() => create({})).toThrow(RangeError);

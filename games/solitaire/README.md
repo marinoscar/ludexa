@@ -15,10 +15,13 @@ npm run check:types --workspace=@ludexa/game-solitaire
 | `src/engine/rng.ts` | `mulberry32`, exactly as D3 |
 | `src/engine/deal.ts` | `shuffledDeck` (D2 + D4) and `deal` (R2) |
 | `src/engine/rules.ts` | `reduce`, `legalMoves`, `isWon`, pass limits |
-| `src/engine/save.ts` | `serialize`, `deserialize`, `parseState`, `validate`, `SolitaireSaveError` |
-| `src/engine/index.ts` | `create`, `getResult` and the `solitaireEngine` object |
+| `src/engine/save.ts` | the board's format: `serializeBoard`, `deserializeBoard`, `parseState`, `validate`, `SolitaireSaveError` |
+| `src/engine/scoring.ts` | section 3: `standardDelta`, `vegasDelta`, `nextScore`, `scoreOf`, the time rules, `scoreToShow` |
+| `src/engine/game.ts` | the game (board + history + score + counters): `createGame`, `play`, `moveCount`, `displayScore`, `gameResult`, `scoreResult`, undo/redo, `restartDeal`, `needsConfirmation`, `abandonResult`, save schema v3 and the v1/v2 migrations |
+| `src/engine/index.ts` | `create` (a board), `getResult`, `serialize`, `deserialize` and the `solitaireEngine` object |
+| `src/format.ts` | `formatScore`, `formatTime` for the top bar |
 | `src/manifest.ts` | `solitaireManifest` (the SDK `GameManifest`: modes `draw-1`/`draw-3`, category `cards`, offline), `solitaireFelt` (the theme), `optionsForMode` |
-| `test/` | rule tests, property tests, save tests, the deal vectors and snapshots, the scripted win (`fixtures/winning-game.json`, found by `helpers/solver.ts`; regenerate with `npx tsx games/solitaire/test/helpers/find-win.ts`) |
+| `test/` | scoring tables and the record's vectors, the save v3 and v1/v2-migration tests (`fixtures/save-v1.json`, `fixtures/save-v2.json`), active time, undo/redo, new game and restart through the SDK controller, rule tests, property tests, save tests, the deal vectors and snapshots, the scripted win (`fixtures/winning-game.json`, found by `helpers/solver.ts`; regenerate with `npx tsx games/solitaire/test/helpers/find-win.ts`) |
 
 ## State model
 
@@ -45,25 +48,59 @@ Every pile array is bottom first: the **last element is the top**. The next card
 
 Modes are fixed per game (R14). A state produced by the engine never has a face-down card on top of a column (R8, auto-flip).
 
-## The engine contract
-
-`solitaireEngine` is typed as the game SDK's `GameEngine<SolitaireState, SolitaireAction, SolitaireOptions, SolitaireResult>` (`@ludexa/game-sdk`, its only dependency):
+## The game (what the SDK runs)
 
 ```ts
-create(options?: SolitaireOptions, rng?: Pick<Rng, 'state'>): SolitaireState
-reduce(state, action): { state; events: GameEvent[] } | { error: SolitaireErrorCode }   // event = { type: record.kind, payload: MoveRecord }
-validate(state: unknown): state is SolitaireState
-serialize(state): unknown                       // JSON-safe
-deserialize(data: unknown, saveSchemaVersion = 1): SolitaireState   // throws SolitaireSaveError (an SDK InvalidStateError)
-getResult(state): SolitaireResult | null        // null until won: won, cardsOnFoundations, seed, modes, pass, recycles
-isFinished(state): boolean                      // = isWon
+interface SolitaireGame {
+  board: SolitaireState;            // the position
+  start: SolitaireState;            // where the history starts: the deal (or a migrated v1 board)
+  history: { action; record: MoveRecord; scoreBefore: number }[];   // the undo stack, oldest first; its length is the move count
+  redo: HistoryEntry[];             // the redo stack, next to redo last; a new action clears it
+  score: number;                    // running score: Standard move-score (floored at 0), Vegas score, 0 for None
+  everActed: boolean;               // S2: stays true after undoing back to the deal
+  hintsUsed: number;                // #21 increments it
+  undosUsed: number;                // S9, achievements only
+  redosUsed: number;
+}
 ```
 
-`SolitaireOptions` is `{ seed?, drawMode? = 1, scoring? = 'standard', timed? = false }`. The deal depends on the seed alone (D3, D4: the engine's own `mulberry32` and Fisher–Yates, never the SDK's RNG). Without `seed`, `create` uses `rng.state()`: the session controller passes a fresh `createRng(seed)`, whose state is the seed, so the deal's seed is the session's seed. The plain `reduce` export returns the `MoveRecord`s themselves; `reduceForSdk` (what `solitaireEngine.reduce` is) wraps each in a `GameEvent`.
+`play(game, action)` runs the board's `reduce`, appends the entry and applies `nextScore`; a refused action returns `{ error }` and changes nothing. The score is a fold of the records (`scoreOf`), so a property test checks `game.score === scoreOf(scoring, drawMode, records)` after every action, and Vegas equals `-52 + 5 * cardsOnFoundations`. An explicit `flip` scores +5 in Standard, 0 in Vegas (the design record, 3.1).
+
+**Undo and redo (R15).** `{ type: 'undo' }` and `{ type: 'redo' }` go through the same `play` / SDK `reduce` as every action, so the controller saves after each one. Undo is unlimited: it moves the last history entry to the redo stack, rebuilds the board by replaying the rest of the history from `start` (exact: piles, face-up state, waste fan, pass, recycles) and restores `score` to that entry's `scoreBefore` (no penalty, section 3.1). Redo replays the last undone action. A new action clears the redo stack. Refusals: `nothing-to-undo`, `nothing-to-redo`. Undo and redo are not actions: they never enter the history, and only `undosUsed`/`redosUsed` count them. As SDK events, an undo is `{ type: 'undo', payload: <undone record> }`, a redo is `{ type: 'redo', payload: <record> }` followed by the record's own event. `lastAction(game)` is the last action still on the undo stack (after an undo, the one before the undone one): hints' "previous action" (P3) reads it. `canUndo`, `canRedo` drive the buttons.
+
+**New game and restart this deal (S2, S4–S6).** Pure helpers: `newGame(options)` (= `createGame`), `restartDeal(game)` (the same seed and modes, nothing carried over), `gameOptions(game)`, `needsConfirmation(game)` (= `everActed`: ask only when an action was ever accepted, even if undone), `attemptOutcomeOnAbandon(game)` (`'lost'` for a played game that is not won, else `null`), `abandonResult(game)` (the `outcome: 'lost'` result, or null). The UI does it through the SDK controller:
+
+1. If `needsConfirmation(game)`, ask ("This game counts as a loss"); otherwise go on at once.
+2. If `abandonResult(game)` is not null, record it with the store port: `store.recordResult({ id: resultIdFor(sessionId), sessionId, profileId, gameId, gameVersion, mode, seed, result, activeMs: controller.activeMs(), finishedAt })` (the SDK's `abandon()` records no result).
+3. `await controller.abandon()`.
+4. Open a controller for the chosen mode (keep the draw mode, or change it: `draw-1` / `draw-3`) and `start({ seed })`: the same seed (`gameOptions(game).seed`) to restart, a new one (`randomSeed()`) for a new game.
+
+`test/undo-controller.test.ts` runs exactly this. Keyboard shortcuts (Z, Ctrl+Z, Y, Ctrl+Y, Shift+Z, N, R) and the placement of Undo, Redo, New and Restart are the UI's (#22, #23).
+
+**Time.** The engine never reads a clock. Active time is the SDK controller's (`ActiveClock`: from the first action, foreground and unpaused only, saved as `activeMs`). The score to show is `displayScore(game, activeMs)` (Standard Timed: penalty, and the bonus on a win; Vegas as is; None `null`). The engine's result holds the running score (`moveScore`), `moves`, `hintsUsed`, `undosUsed`, `redosUsed`, `outcome` (`won` from `getResult`, `lost` from `abandonResult`), seed and modes; the SDK's `GameResultRecord` keeps `activeMs` beside it, and `scoreResult(result, activeMs)` adds `activeTimeMs`, `seconds` and the final `score`. Formatters: `formatScore(mode, score)` (`"35"`, `"−52 points"`, `"+208 points"`, `""` for None) and `formatTime(ms)` (`m:ss`, `h:mm:ss`).
+
+**Saves.** `SAVE_SCHEMA_VERSION` is 3: `serializeGame` writes `{ board, start, history, redo, score, everActed, hintsUsed, undosUsed, redosUsed }`. `deserializeGame` replays the history from `start` and refuses the save unless every action is legal, every stored record and `scoreBefore` equals the replay's, the replay ends on `board` and the score matches; then it replays the redo stack from `board` (next entry first) with the same checks. A v2 save (no redo stack) migrates with an empty redo stack and both counters 0. A v1 save (a bare board) is migrated by `migrateGame` (the SDK's `migrate`): it becomes `start` and `board` with an empty history, the position's score (Standard 0, Vegas from its foundations), and `everActed` unless it is still the plain deal.
+
+## The engine contract
+
+`solitaireEngine` is typed as the game SDK's `GameEngine<SolitaireGame, SolitaireGameAction, SolitaireOptions, SolitaireResult>` (`@ludexa/game-sdk`, its only dependency):
+
+```ts
+create(options?: SolitaireOptions, rng?: Pick<Rng, 'state'>): SolitaireGame       // createGame
+reduce(game, action | undo | redo): { state: SolitaireGame; events: GameEvent[] } | { error }   // event = { type: record.kind, payload: MoveRecord }
+validate(value: unknown): value is SolitaireGame                                   // validateGame
+serialize(game): unknown                                                           // save schema v3
+deserialize(data: unknown, saveSchemaVersion = 3): SolitaireGame                   // v1 and v2 are migrated; throws SolitaireSaveError (an SDK InvalidStateError)
+getResult(game): SolitaireResult | null                                            // null until won
+isFinished(game): boolean
+migrate(data, fromVersion): unknown                                                // v1 or v2 -> v3
+```
+
+`SolitaireOptions` is `{ seed?, drawMode? = 1, scoring? = 'standard', timed? = false }`. The deal depends on the seed alone (D3, D4: the engine's own `mulberry32` and Fisher–Yates, never the SDK's RNG). Without `seed`, `create` uses `rng.state()`: the session controller passes a fresh `createRng(seed)`, whose state is the seed, so the deal's seed is the session's seed. The board-level `reduce` export returns the `MoveRecord`s themselves; `play` works on the game; `reduceForSdk` (what `solitaireEngine.reduce` is) wraps each record in a `GameEvent`. `create(options)` still returns a bare board, for rule code and tests.
 
 The manifest's modes are `draw-1` and `draw-3`; `optionsForMode(mode, { scoring?, timed? })` gives the engine options for a controller. Scoring and Timed are new-game options, not modes (R14). The theme `solitaireFelt` maps the brand's "Solitaire: Felt" onto the SDK roles (ground Felt, surface Deep felt, raised and divider Card back, text Text, muted Muted, primary and accent Token, onPrimary Suit black) and passes `assertThemeContrast`. The game is not registered in `@ludexa/game-registry` yet, and has no view (the board is #22).
 
-Also exported: `legalMoves(state): SolitaireAction[]`, `isWon`, `cardsOnFoundations`, `maxPasses(scoring, drawMode)`, `passesLeft(state)`, `moveError(state, from, to, count?)`, `recycleError(state)`, `fitsFoundation`, `fitsTableau`, `shuffledDeck(seed)`, `deal`, `mulberry32`, `parseState`, `cardCode`, `isRed`, `buildsOn`, `isRun`, the pile id lists and `SAVE_SCHEMA_VERSION`.
+Also exported: `legalMoves(state): SolitaireAction[]`, `isWon`, `cardsOnFoundations`, `maxPasses(scoring, drawMode)`, `passesLeft(state)`, `moveError(state, from, to, count?)`, `recycleError(state)`, `fitsFoundation`, `fitsTableau`, `shuffledDeck(seed)`, `deal`, `mulberry32`, `parseState`, `cardCode`, `isRed`, `buildsOn`, `isRun`, the pile id lists, `SAVE_SCHEMA_VERSION` (3) and `BOARD_SCHEMA_VERSION` (1).
 
 ## Actions
 
@@ -78,9 +115,9 @@ Playing from the waste lowers `wasteFan` by one (R10: the fan shows the cards of
 
 ### Error codes
 
-A refused action returns `{ error }` and the state is untouched. Codes: `unknown-action`, `unknown-pile`, `stock-empty`, `stock-not-empty`, `waste-empty`, `no-passes-left`, `same-pile`, `bad-source` (from the stock), `bad-target` (to the stock or the waste), `bad-count`, `source-empty`, `face-down-card`, `not-a-run`, `king-only`, `no-build`, `foundation-mismatch`, `foundation-to-foundation`, `nothing-to-flip`.
+A refused action returns `{ error }` and the state is untouched. Codes: `unknown-action`, `unknown-pile`, `stock-empty`, `stock-not-empty`, `waste-empty`, `no-passes-left`, `same-pile`, `bad-source` (from the stock), `bad-target` (to the stock or the waste), `bad-count`, `source-empty`, `face-down-card`, `not-a-run`, `king-only`, `no-build`, `foundation-mismatch`, `foundation-to-foundation`, `nothing-to-flip`; for the game: `nothing-to-undo`, `nothing-to-redo`.
 
-`deserialize` throws `SolitaireSaveError`, a subclass of the SDK's `InvalidStateError` (so the controller sets such a save aside and deals a new game), with `reason`: `unsupported-version`, `not-an-object`, `bad-deal-algorithm`, `bad-seed`, `bad-mode`, `bad-pile`, `bad-card`, `card-count`, `duplicate-card`, `face-down-misplaced`, `face-up-misplaced`, `bad-foundation`, `bad-run`, `bad-waste-fan`, `bad-pass`. It checks everything section 10 asks: 52 unique cards, the stock face down, the waste and foundations face up, foundations Ace-up in one suit, face-down tableau cards only below face-up ones, face-up runs valid, `wasteFan` within the draw, `pass` within the mode's limit and `recycles = pass - 1`.
+`deserialize` throws `SolitaireSaveError`, a subclass of the SDK's `InvalidStateError` (so the controller sets such a save aside and deals a new game), with `reason`: `unsupported-version`, `not-an-object`, `bad-deal-algorithm`, `bad-seed`, `bad-mode`, `bad-pile`, `bad-card`, `card-count`, `duplicate-card`, `face-down-misplaced`, `face-up-misplaced`, `bad-foundation`, `bad-run`, `bad-waste-fan`, `bad-pass`, and for the game `bad-history`, `bad-score`, `bad-counter`. It checks everything section 10 asks: 52 unique cards, the stock face down, the waste and foundations face up, foundations Ace-up in one suit, face-down tableau cards only below face-up ones, face-up runs valid, `wasteFan` within the draw, `pass` within the mode's limit and `recycles = pass - 1`.
 
 ## MoveRecord
 
@@ -103,6 +140,45 @@ interface MoveRecord {
 
 ## How the next issues hook in
 
-- **Scoring (#19).** The score is a function of the game's modes and its list of `MoveRecord`s: `standardDelta(record.kind, record.flipped !== null, drawMode, record.recycleNumber)` per section 3.5 (an explicit `flip` scores like an auto-flip, +5), and Vegas is `-52 + 5 * cardsOnFoundations(state)`. The move counter and active time live beside the engine state, not in it.
-- **Undo and redo (#20).** States are immutable and every action returns a new one, so a history entry can keep the prior state (or the prior state plus the record and the prior move-score). Undo restores it exactly: piles, face-up state, `wasteFan`, `pass` and `recycles`. `create({ seed, drawMode, scoring, timed })` restarts the same deal.
+- **Scoring (#19)** is done: see "The game" above. The "readable at 360 px" top bar is the board UI's (#22); it calls `displayScore`, `formatScore` and `formatTime`.
+- **Undo and redo, new game and restart (#20)** are done: see "The game" above.
 - **Hints and auto-move (#21).** `legalMoves(state)` lists every legal action (pointless ones included, section 5.1) in a fixed order: flips, draw, recycle, waste moves, tableau moves (each column, deepest unit first), foundation moves. Rank it by section 5.2; `moveError` and `recycleError` explain a refusal, and `passesLeft` drives "no more passes" (R12) and the "drawing cannot help" check of section 5.3.
+
+## Hints
+
+Section 5 of the design record (issue #21), in `src/hints/` and exported from the package root. Pure and local: no AI, no network, no randomness, no clock; no function changes the state it is given, and none plays a move.
+
+```ts
+type HintRank = 'H1' | 'H2' | 'H3' | 'H4' | 'H5' | 'H6' | 'H7' | 'H8';
+interface Hint {
+  action: SolitaireAction;                 // reduce(state, hint.action) accepts it
+  rank: HintRank;
+  source: { pile: PileId; index: number }; // ring: the unit's head card (index bottom first)
+  target: { pile: PileId };                // outline: the destination pile
+  text: string;                            // one line: "Move Seven of hearts from column 1 onto Eight of clubs in column 4"
+}
+interface HintOptions { previous?: SolitaireAction }  // the last accepted action, for P3
+
+rankHints(state, options?): Hint[]                       // 5.2, best first; [] when "no more useful moves" holds
+noUsefulMoves(state, options?): boolean                  // 5.3; never true for a won game
+isPointless(state, action, previous?): boolean           // 5.1
+pointlessReason(state, action, previous?): 'P1'..'P5' | null
+drawingCanHelp(state): boolean                           // 5.3 condition 2, negated: the draw/recycle simulation
+nextHintIndex(current, count): number                    // cycling: -1 → 0 → 1 → … → 0; -1 when count is 0
+hintText(state, action): string; cardName(card): string  // "Seven of hearts"
+```
+
+**Ranking.** Every legal move of `legalMoves` is sorted into a tier (H1 tableau → foundation revealing a card; H2 tableau → tableau revealing a card; H3 waste → foundation; H4 tableau → foundation revealing nothing; H5 a run split whose exposed card then fits a foundation; H6 emptying a column a King (face up, not at a column bottom, or the waste top) can fill; H7 waste → tableau; H8 draw, or recycle with a pass left) or a pointless rule (P1..P5), then ordered by: inside H2, the source column with the most face-down cards; source waste before tableau; lowest source column; destination foundation before tableau; non-empty before empty destination; lowest destination index; last, the longer unit (so the order is total). A property test shows that inside a tier all sources are of one kind and all destinations of one kind, so "waste before tableau" and "foundation before tableau" never decide on their own: the tiers already do.
+
+Decisions the record leaves open:
+- **Equivalent destinations collapse** to the lowest index, as tap-to-move does (4.2): an Ace with several empty foundations, or a King-led unit with several empty columns, gives one hint, not one per pile.
+- **A tableau move that reveals nothing and is not H5 or H6 is P1**, including emptying a column no King can fill now. Section 5.3 equates "non-pointless" with "in a tier H1..H7", and this move is in none.
+- **A `flip`** (never needed in an engine-made state, R8) is neither hinted nor counted.
+- **When no H1..H7 move exists, a draw or recycle is hinted only if drawing can help**; otherwise the list is empty, and the UI shows the "No more useful moves" bar (5.3: "Hint, while this holds, shows the same bar").
+- **The draw simulation** steps `reduce` with draws and at most one recycle (only if a pass is left). After drain, recycle and drain, the waste is exactly what it was after the first drain, so more passes show no new waste top: this is the record's "one full cycle" for unlimited passes and the same answer as simulating every pass left.
+
+**The controller's part.** `rankHints` after each accepted action (or on the Hint press), passing the action just accepted as `previous` (after an undo, the action before the undone one, or none). Hint press: `index = nextHintIndex(index, hints.length)`; show `hints[index]` (ring on `source`, outline on `target`, `text` announced, prefixed "Hint: "), and **each hint shown adds 1 to `hintsUsed`** on the game's result (the field arrives with scoring #19 and statistics #24). Any action, Esc or a tap elsewhere clears the hint and resets `index` to -1. With `index === -1` after a press, or `noUsefulMoves` true after an action, show the "No more useful moves" bar with Undo, Restart this deal and New game; never call the deal unwinnable. The hints setting (off hides the Hint button and the bar's hint use) is a UI setting.
+
+**Tests.** `test/hints.test.ts`: a fixture per tier H1..H8 (including recycle and the waste-top King of H6), the tie-breaks (H2 face-down count, lowest source column, lowest destination index, equivalent empty destinations), P1..P5, the only-pointless position (`noUsefulMoves` true, no hint), P3 as the only move, limited passes with and without a recycle left, a won game, cycling and text. Fixtures are written as compact text (`test/helpers/board.ts`: one pile per line, `QD` face up, `qd` face down). `test/hints-properties.test.ts` (fast-check, random seeds and legal walks): every hint is legal and not pointless, hints never change a frozen state, the list is deterministic and tier-ordered, and an empty list means exactly "no more useful moves" or a win.
+
+**Performance.** `test/hints-bench.test.ts` times `rankHints` plus `noUsefulMoves` on 200 random mid-game positions (20 to 120 random legal actions from a random deal) and asserts a median under 5 ms and a maximum under 50 ms. On the development container (Intel Xeon 2.10 GHz, 4 cores, Node 24), three runs gave a median of 0.11 to 0.12 ms, p95 0.22 to 0.24 ms and a maximum of 0.56 to 0.80 ms. A mid-range phone is commonly 4 to 8 times slower than this machine on JavaScript, which keeps the worst case in single milliseconds; that is an estimate, and the issue's "under 50 ms on a mid-range phone" is measured again on the APK.

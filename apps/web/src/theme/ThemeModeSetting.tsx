@@ -35,7 +35,7 @@ export function ThemeModeSetting({ label = 'Theme' }: { label?: string }): React
         }}
       >
         {OPTIONS.map(({ mode: value, label: text, Icon }) => (
-          <ToggleButton key={value} value={value} sx={{ gap: 0.75, px: 1.5, textTransform: 'none' }}>
+          <ToggleButton key={value} value={value} sx={{ gap: 0.75, px: 1.5, minHeight: 48, textTransform: 'none' }}>
             <Icon fontSize="small" aria-hidden />
             {text}
           </ToggleButton>

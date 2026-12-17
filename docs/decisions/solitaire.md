@@ -66,6 +66,7 @@ Three scoring modes: **Standard** (default), **Vegas**, **None**. Standard has a
 | Waste → foundation | +10 |
 | Tableau → foundation | +10 |
 | Tableau card turned face up (auto-flip) | +5, added to the action that caused it |
+| Explicit flip (the engine's recovery action, never needed after its own moves) | +5, like an auto-flip; it is an action and counts as a move |
 | Foundation → tableau | −15 |
 | Tableau → tableau | 0 |
 | Draw | 0 |
@@ -133,7 +134,11 @@ function vegasScore(cardsOnFoundations: number): number {
 }
 ```
 
-### 3.6 Worked examples (test vectors)
+### 3.6 Where the score lives
+
+The running score (Standard's floored move-score, Vegas's score, 0 for None) is a fold of the actions' move records and is kept in the saved game with each history entry's score before it. The time rules of 3.2 are never stored: the score shown is a pure function of the game and the active milliseconds (`displayScore(game, activeMs)`), and a result stores the running score while the session runtime stores `activeMs` beside it; the final score is `scoreResult(result, activeMs)`. So the same game and active time always give the same score, after a save, a resume or a rebuild of the statistics. An explicit flip scores nothing in Vegas (no card reaches or leaves a foundation). Source: Ludexa decision (#19).
+
+### 3.7 Worked examples (test vectors)
 
 | Case | Expected |
 |---|---|
@@ -348,4 +353,4 @@ Ranks and scores use Bricolage Grotesque; other text uses DM Sans; both bundled,
 
 ## 10. Save and recovery (what the rules require of a save)
 
-Every accepted action is saved before the next input is handled. A save holds: `dealAlgorithm`, seed, draw mode, scoring mode, Timed, every pile's cards and face-up state, the waste fan, pass count, recycle count, move-score, the undo and redo stacks, move count, `everActed`, active milliseconds, `hintsUsed`, `undosUsed`, `redosUsed`. Loading checks the invariants (exactly one of each of the 52 cards, valid foundations, valid face-up runs, pass count within the mode's limit); a save that fails is kept aside and not loaded, and the player is told and offered a new game, never a silent reset. Source: [V] §3, §6.1 (OFF-03, invalid save recovery).
+Every accepted action is saved before the next input is handled. A save holds (save schema v3; v2 had no redo stack and is migrated with an empty one; v1 was the board alone and is migrated with an empty history): `dealAlgorithm`, seed, draw mode, scoring mode, Timed, every pile's cards and face-up state, the waste fan, pass count, recycle count, move-score, the undo and redo stacks, move count, `everActed`, active milliseconds, `hintsUsed`, `undosUsed`, `redosUsed`. Loading checks the invariants (exactly one of each of the 52 cards, valid foundations, valid face-up runs, pass count within the mode's limit); a save that fails is kept aside and not loaded, and the player is told and offered a new game, never a silent reset. Source: [V] §3, §6.1 (OFF-03, invalid save recovery).
