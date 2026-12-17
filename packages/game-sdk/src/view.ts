@@ -25,12 +25,38 @@ export interface GameViewProps<State, Action> {
  */
 export type ViewComponent<P> = { bivarianceHack(props: P): unknown }['bivarianceHack'];
 
+/** What the library needs to describe a saved game: a `StoredSave` fits. */
+export interface SaveSummaryInput {
+  readonly state: unknown;
+  readonly saveSchemaVersion: number;
+  readonly mode: string;
+  readonly activeMs: number;
+}
+
+/**
+ * A saved game in progress, as the library's "Resume" card shows it: the mode,
+ * the moves and the active time. A game may add fields (score, deal).
+ */
+export interface SaveSummary {
+  /** The mode's label, for example "Draw 3". */
+  readonly modeLabel: string;
+  readonly moves: number;
+  readonly activeMs: number;
+  /** One line for the card, for example "Draw 3 · 24 moves · 3:05". */
+  readonly text: string;
+}
+
 /** A game as the registry and the shell see it. */
 export interface GameModule<State = unknown, Action = unknown, Options = unknown, Result = unknown> {
   readonly manifest: GameManifest;
   readonly engine: GameEngine<State, Action, Options, Result>;
   /** Options for a new game in a mode (defaults to `{}`). */
   readonly defaultOptions?: (mode: string) => Options;
+  /**
+   * Describe a saved game for the library card, or null when the save cannot be
+   * read (the shell then sets it aside; it never deletes it). Pure: no storage.
+   */
+  readonly summarizeSave?: (save: SaveSummaryInput) => SaveSummary | null;
   /**
    * The view, loaded lazily for startup time only: every module is in the
    * bundle, the APK and the precache, never fetched from anywhere.

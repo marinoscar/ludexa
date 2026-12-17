@@ -19,9 +19,11 @@ npm run check:types --workspace=@ludexa/game-solitaire
 | `src/engine/scoring.ts` | section 3: `standardDelta`, `vegasDelta`, `nextScore`, `scoreOf`, the time rules, `scoreToShow` |
 | `src/engine/game.ts` | the game (board + history + score + counters): `createGame`, `play`, `moveCount`, `displayScore`, `gameResult`, `scoreResult`, undo/redo, `restartDeal`, `needsConfirmation`, `abandonResult`, save schema v3 and the v1/v2 migrations |
 | `src/engine/index.ts` | `create` (a board), `getResult`, `serialize`, `deserialize` and the `solitaireEngine` object |
+| `src/persistence.ts` | save and resume (#25): `readSave`, `summarizeSave` / `summarizeGame` (the library's "Resume" card), `newGameOptions` (the SDK's `defaultOptions`), `SAVE_SET_ASIDE_MESSAGE` |
 | `src/format.ts` | `formatScore`, `formatTime` for the top bar |
 | `src/view/` | the board (#22): `layout.ts` (pure geometry), `Card.tsx` (card art), `Board.tsx` (the piles), `SolitaireView.tsx` (bars, hint, menu), `appearance.ts` (tables, backs, four-colour deck), `labels.ts` (screen-reader labels) |
 | `src/manifest.ts` | `solitaireManifest` (the SDK `GameManifest`: modes `draw-1`/`draw-3`, category `cards`, offline), `solitaireFelt` (the theme), `optionsForMode` |
+| `test/save-resume.test.ts` | save and resume on the real IndexedDB store (fake-indexeddb) through the SDK controller: OFF-03, a save after every action, a kill mid-animation, v1/v2 migrations across relaunches, the corrupt-save recovery, one game per mode, the library card (`helpers/local-save-store.ts` is the shell's save mapping, for tests) |
 | `test/` | scoring tables and the record's vectors, the save v3 and v1/v2-migration tests (`fixtures/save-v1.json`, `fixtures/save-v2.json`), active time, undo/redo, new game and restart through the SDK controller, rule tests, property tests, save tests, the deal vectors and snapshots, the scripted win (`fixtures/winning-game.json`, found by `helpers/solver.ts`; regenerate with `npx tsx games/solitaire/test/helpers/find-win.ts`) |
 
 ## State model
@@ -80,7 +82,7 @@ interface SolitaireGame {
 
 **Time.** The engine never reads a clock. Active time is the SDK controller's (`ActiveClock`: from the first action, foreground and unpaused only, saved as `activeMs`). The score to show is `displayScore(game, activeMs)` (Standard Timed: penalty, and the bonus on a win; Vegas as is; None `null`). The engine's result holds the running score (`moveScore`), `moves`, `hintsUsed`, `undosUsed`, `redosUsed`, `outcome` (`won` from `getResult`, `lost` from `abandonResult`), seed and modes; the SDK's `GameResultRecord` keeps `activeMs` beside it, and `scoreResult(result, activeMs)` adds `activeTimeMs`, `seconds` and the final `score`. Formatters: `formatScore(mode, score)` (`"35"`, `"−52 points"`, `"+208 points"`, `""` for None) and `formatTime(ms)` (`m:ss`, `h:mm:ss`).
 
-**Saves.** `SAVE_SCHEMA_VERSION` is 3: `serializeGame` writes `{ board, start, history, redo, score, everActed, hintsUsed, undosUsed, redosUsed }`. `deserializeGame` replays the history from `start` and refuses the save unless every action is legal, every stored record and `scoreBefore` equals the replay's, the replay ends on `board` and the score matches; then it replays the redo stack from `board` (next entry first) with the same checks. A v2 save (no redo stack) migrates with an empty redo stack and both counters 0. A v1 save (a bare board) is migrated by `migrateGame` (the SDK's `migrate`): it becomes `start` and `board` with an empty history, the position's score (Standard 0, Vegas from its foundations), and `everActed` unless it is still the plain deal.
+**Saves.** See also "Save and resume" below. `SAVE_SCHEMA_VERSION` is 3: `serializeGame` writes `{ board, start, history, redo, score, everActed, hintsUsed, undosUsed, redosUsed }`. `deserializeGame` replays the history from `start` and refuses the save unless every action is legal, every stored record and `scoreBefore` equals the replay's, the replay ends on `board` and the score matches; then it replays the redo stack from `board` (next entry first) with the same checks. A v2 save (no redo stack) migrates with an empty redo stack and both counters 0. A v1 save (a bare board) is migrated by `migrateGame` (the SDK's `migrate`): it becomes `start` and `board` with an empty history, the position's score (Standard 0, Vegas from its foundations), and `everActed` unless it is still the plain deal. A label newer than 3 is refused; a label older than the payload's shape (`saveShapeVersion`: v3 has `redo`, v2 `history` without it, v1 is a bare board) is raised to the shape, never lowered, so a migrated save written back in v3 by a store that kept its old label still loads (and keeps its redo stack).
 
 ## The engine contract
 
@@ -183,6 +185,45 @@ Decisions the record leaves open:
 **Tests.** `test/hints.test.ts`: a fixture per tier H1..H8 (including recycle and the waste-top King of H6), the tie-breaks (H2 face-down count, lowest source column, lowest destination index, equivalent empty destinations), P1..P5, the only-pointless position (`noUsefulMoves` true, no hint), P3 as the only move, limited passes with and without a recycle left, a won game, cycling and text. Fixtures are written as compact text (`test/helpers/board.ts`: one pile per line, `QD` face up, `qd` face down). `test/hints-properties.test.ts` (fast-check, random seeds and legal walks): every hint is legal and not pointless, hints never change a frozen state, the list is deterministic and tier-ordered, and an empty list means exactly "no more useful moves" or a win.
 
 **Performance.** `test/hints-bench.test.ts` times `rankHints` plus `noUsefulMoves` on 200 random mid-game positions (20 to 120 random legal actions from a random deal) and asserts a median under 5 ms and a maximum under 50 ms. On the development container (Intel Xeon 2.10 GHz, 4 cores, Node 24), three runs gave a median of 0.11 to 0.12 ms, p95 0.22 to 0.24 ms and a maximum of 0.56 to 0.80 ms. A mid-range phone is commonly 4 to 8 times slower than this machine on JavaScript, which keeps the worst case in single milliseconds; that is an estimate, and the issue's "under 50 ms on a mid-range phone" is measured again on the APK.
+
+## Save and resume
+
+Issue #25; design record section 10; VISION §6.1, §7.1 (OFF-03). Never lose a game: every accepted action is saved and the game comes back at the exact position.
+
+**Where it happens.** The SDK session controller (`createGameController`) saves: a new deal at once, then after every accepted action (draw, recycle, move, flip, undo, redo) and on `pause()` / `background()` (the active time). The app gives it a `SaveStorePort` over `@ludexa/local-storage` (the shell's `createSaveStore`, #6). What is saved is `serializeGame` (schema v3): the deal seed, every pile with face state, the waste fan, pass and recycle counts, the undo and redo stacks, the score, the counters; the SDK keeps the active milliseconds, the mode and the seed beside it. The engine never reads storage or a clock.
+
+**Rules the board (#22, #23) and the shell follow.**
+
+- Dispatch first, animate after. `controller.dispatch(action)` changes the state synchronously and queues its save; an animation only shows a state that already holds the move. Closing the app mid-animation resumes with the move applied exactly once (saved) or not at all (the write never committed; IndexedDB writes are atomic), never twice or half. Never replay an action after a resume.
+- Call `background()` on `visibilitychange` hidden and Android `onPause`, and `flush()` on `pagehide`, so the time since the last action is saved before a force-stop.
+- One game in progress per profile and draw mode: open the controller with `mode` `draw-1` or `draw-3` and `options: newGameOptions(mode, { scoring, timed })`. The options only deal a new game; a resumed game keeps its own seed, draw mode, scoring and Timed (R14).
+- A save that cannot be read is never used and never deleted: the controller marks it `abandoned` (kept as it was), emits `save-discarded`, returns `discardedInvalidSave: true` and deals a new game; show `SAVE_SET_ASIDE_MESSAGE` calmly, outside the board. A session whose stored text is unreadable is skipped by local storage and quarantined by the shell (`corrupt`, kept). Nothing else (the other mode, other profiles, results) is touched.
+- The store must record the new `saveSchemaVersion` when the controller writes a migrated save back (`LocalStore.saveSession(..., { saveSchemaVersion })`); the engine reads a stale label correctly anyway (above).
+
+```ts
+readSave(data: unknown, saveSchemaVersion = 3):
+  { ok: true; game: SolitaireGame; migrated: boolean } | { ok: false; reason: SaveErrorCode | 'unreadable'; message: string }   // never throws
+summarizeSave(save: { state; saveSchemaVersion; mode; activeMs }): SolitaireSaveSummary | null   // the SDK's GameModule.summarizeSave; a StoredSave fits
+summarizeGame(game: SolitaireGame, activeMs: number): SolitaireSaveSummary
+interface SolitaireSaveSummary {   // extends the SDK's SaveSummary
+  mode: 'draw-1' | 'draw-3'; modeLabel: 'Draw 1' | 'Draw 3'; scoring; timed; scoringLabel;   // "Standard, timed", "Vegas", "No score"
+  moves: number; activeMs: number; time: string;            // formatTime
+  score: number | null; scoreText: string;                  // displayScore, formatScore
+  seed: number; deal: string;                               // "Deal 123456789"
+  canUndo: boolean; canRedo: boolean;
+  text: string;                                             // "Draw 3 · 24 moves · 3:05"
+}
+newGameOptions(mode: string, prefs?: { scoring?; timed? }): SolitaireOptions   // the SDK's GameModule.defaultOptions
+modeOfGame(game): SolitaireModeId; isSolitaireMode(mode): boolean
+saveShapeVersion(data): 1 | 2 | 3 | null
+SAVE_SET_ASIDE_MESSAGE   // "Your saved game could not be opened. It was kept aside, and a new game has started."
+```
+
+The library card ("Resume") reads the profile's active sessions and shows `summarizeSave(...).text` (mode, moves, time); null means the save cannot be read and is set aside.
+
+**Codec fixtures.** `test/fixtures/save-v1.json`, `save-v2.json` (earlier versions, migrated) and `save-v3.json` (frozen: written once by the v3 codec; a test checks it re-serialises byte for byte, so a format change without a new version fails). A new schema version adds a migration step, keeps every older fixture and freezes a fixture of the version it replaces.
+
+**Tests.** `test/save-resume.test.ts` runs on `@ludexa/local-storage`'s IndexedDB store over fake-indexeddb; a "force-stop" closes the database without a flush and a relaunch opens a new store, port and controller on it. A Playwright reload test in headful Chromium belongs with the board (#22): play, reload, compare the board and the top bar.
 
 ## The board (#22)
 

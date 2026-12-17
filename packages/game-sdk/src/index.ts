@@ -30,7 +30,7 @@ export type {
 export { RevisionConflictError, SETTINGS_KEYS, resultIdFor } from './ports';
 export type { CreateGameServicesOptions, GameServices, GameSettings } from './services';
 export { createGameServices } from './services';
-export type { GameModule, GameViewProps, ViewComponent } from './view';
+export type { GameModule, GameViewProps, SaveSummary, SaveSummaryInput, ViewComponent } from './view';
 export type {
   DispatchResult,
   GameController,

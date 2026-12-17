@@ -14,8 +14,10 @@
     "check:types": "tsc --noEmit -p ."
   },
   "devDependencies": {
+    "@ludexa/local-storage": "*",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "fake-indexeddb": "^6.2.9",
     "fast-check": "^4.11.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

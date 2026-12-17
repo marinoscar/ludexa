@@ -350,6 +350,9 @@ export function createLocalStore(backend: Backend, options: StoreOptions = {}): 
     saveSession(profileId, id, update: SessionUpdate) {
       const stateJson = stateToJson(update.state);
       if ((update.status as string | undefined) === 'corrupt') throw new TypeError('Use quarantineSession to mark a session corrupt');
+      if (update.saveSchemaVersion !== undefined && (!Number.isInteger(update.saveSchemaVersion) || update.saveSchemaVersion < 0)) {
+        throw new TypeError('saveSchemaVersion must be a non-negative integer');
+      }
       return run('rw', ['sessions'], async (tx) => {
         const raw = await tx.getRaw('sessions', id);
         if (!isRecord(raw) || raw.profileId !== profileId) throw notFound('Session', id);
@@ -368,6 +371,7 @@ export function createLocalStore(backend: Backend, options: StoreOptions = {}): 
         const next: StoredSession = {
           ...current,
           stateJson,
+          saveSchemaVersion: update.saveSchemaVersion ?? current.saveSchemaVersion,
           status: update.status ?? current.status,
           revision: current.revision + 1,
           updatedAt: now(),

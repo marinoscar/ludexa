@@ -119,6 +119,21 @@ export function runContractSuite(name: string, factory: HarnessFactory): void {
         expect(s3.revision).toBe(3);
       });
 
+      it('a save can move the session to a new save format version (a migrated save), and only when asked', async () => {
+        const { store } = await factory();
+        const p = await store.ensureDefaultProfile();
+        const s = await seedSession(store, p.id);
+        const v = s.saveSchemaVersion;
+        const kept = await store.saveSession(p.id, s.id, { state: { moves: [1] } });
+        expect(kept.saveSchemaVersion).toBe(v);
+        const moved = await store.saveSession(p.id, s.id, { state: { moves: [1] }, saveSchemaVersion: v + 2 });
+        expect(moved.saveSchemaVersion).toBe(v + 2);
+        expect((await store.getSession(p.id, s.id))?.saveSchemaVersion).toBe(v + 2);
+        expect((await store.listActiveSessions(p.id)).sessions[0].saveSchemaVersion).toBe(v + 2);
+        expect(() => store.saveSession(p.id, s.id, { state: {}, saveSchemaVersion: 1.5 })).toThrow(TypeError);
+        expect((await store.getSession(p.id, s.id))?.revision).toBe(3);
+      });
+
       it('lists active sessions newest first, by game, and stops offering finished ones', async () => {
         let tick = 0;
         const { store } = await factory();
