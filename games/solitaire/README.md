@@ -305,7 +305,7 @@ The view offers **Finish** in place of Hint (announced with the move that made i
 
 **The win.** The controller records the result at the winning action (the SDK's `finish`, idempotent by session), before the celebration, so closing the app during it loses nothing and records nothing twice; on the next launch the session is no longer active and a new deal starts. The view says "You won! Score 605. 116 moves in 1:23." in an assertive live region, then shows a 1.6 s celebration (the headline rises, suit shapes float; a tap, Enter, Space, Esc or Skip ends it; never shown with reduced motion), then the results dialog. A game opened already won goes straight to the results.
 
-**The results screen** (`Results.tsx`, a modal dialog over the table, focus on its heading, scrolling inside the table at 360 px): "You won", the deal and modes, the score with its breakdown (`scoreBreakdown`), time, moves, hints used, undos used, personal best (with "New best (was 650)" when beaten), the current win streak, achievements earned (`SolitaireRecap.achievements`, empty until #27 fills it), and New game, Restart this deal (`onRestart({ seed, options: gameOptions(game) })`), Back to library (`onExit`). Best and streak need the host's `pastResults()`; without it they are not shown.
+**The results screen** (`Results.tsx`, a modal dialog over the table, focus on its heading, scrolling inside the table at 360 px): "You won", the deal and modes, the score with its breakdown (`scoreBreakdown`), time, moves, hints used, undos used, personal best (with "New best (was 650)" when beaten), the current win streak, achievements earned (`SolitaireRecap.achievements`, the titles `achievementsEarnedBy` gives for this game, #27), time and moves flagged when they beat the bucket's fastest win or fewest moves (#27), and New game, Restart this deal (`onRestart({ seed, options: gameOptions(game) })`), Back to library (`onExit`). Best and streak need the host's `pastResults()`; without it they are not shown.
 
 **A lost or abandoned game.** A played game ended by New game or a restart is recorded once as `outcome: 'lost'` (`abandonResult`, which the module exports for the shell; the shell passes it to `controller.abandon({ result })`), and the shell says so in one neutral line. An unplayed deal records nothing.
 
@@ -322,7 +322,8 @@ bucketOf(result): 'draw-1/standard' | 'draw-1/standard-timed' | 'draw-1/vegas' |
 currentStreak(entries): number          // S7, by finishedAt; a loss resets
 bestScore(entries): number | null       // S8, won games only
 scoreBreakdown(scored): ScoreLine[]     // { label, value, text }; the values add up to the score
-recapResult(current, past, achievements?): SolitaireRecap   // { result, bucket, breakdown, previousBest, newBest, streak, achievements }
+recapResult(current, past, achievements?): SolitaireRecap   // { result, bucket, breakdown, previousBest, newBest, streak,
+                                                            //   previousFastestMs, newFastest, previousFewestMoves, newFewestMoves, achievements }
 ```
 
 The SDK also emits `{ type: 'finished', result, recorded }` to the controller's `onEvent`. Note that local storage's own `score` column stays empty for Solitaire (the engine's result holds `moveScore`; the final score needs the active time): read the score from `readResultRecord(...).score`.
@@ -365,3 +366,35 @@ settingStoreKey(key: MenuSettingKey): string
 ```
 
 **Tests.** `test/settings.test.ts` (defaults; unknown values; draw mode, scoring, Timed into a new deal; auto-finish; pending changes), `test/view/settings.test.tsx` (jsdom: each setting changed through the sheet, then the behaviour it names on the table, one test each; draw and scoring leave the game alone and the sheet's button asks the host; the keyboard; the page sheet), the web app's `src/__tests__/solitaireSettings.test.tsx` (the game page's sheet, the next game, a relaunch, two profiles, mid-game changes) and `apps/web/e2e/solitaire-settings.e2e.mjs` (headful, 360 px, keyboard only; `apps/web/README.md`).
+
+## Statistics, streaks, bests and achievements (#27)
+
+Design record section 6 (S1–S13). Everything is **derived from the immutable result records** (S10): nothing is added up and stored, so the numbers are the same after a relaunch, an import or a backup sync, and importing the same results again changes nothing (one result per session is read, S3). All local, per profile; no network, no account, no prompt.
+
+```ts
+// src/statistics.ts
+SOLITAIRE_BUCKETS: SolitaireBucket[]                    // the eight S1 buckets, in page order
+bucketLabel(filter: SolitaireBucket | 'all'): string    // "All modes", "Draw 3 · Standard, timed"
+readEntries(records): SolitaireResultEntry[]            // Solitaire results only, one per session, by end time
+solitaireStats(entries, filter = 'all'): SolitaireStats // { played, won, lost, winRate, currentStreak, bestStreak,
+                                                        //   bestScore, fastestWinMs, fewestMoves, averageMs, totalMs }
+winRatePercent(won, played): number | null              // whole percent, rounded half up
+solitaireStatistics(records, resetAt): GameStatistics   // GameModule.statistics: groups (combined, then 8 buckets) + achievements
+solitaireResultsSummary(records, settings): string|null // GameModule.resultsSummary: "Draw 1 · Standard: best 650 · streak 2"
+// src/achievements.ts
+SOLITAIRE_ACHIEVEMENTS                                  // id, title, description, target
+solitaireAchievements(entries): SolitaireAchievementStatus[]   // + current, earnedAt, earnedBy (session)
+achievementsEarnedBy(entries, sessionId): string[]      // titles this session's result earned (the results screen)
+```
+
+**Numbers (S8, S11).** Per bucket: played, won, lost, win rate, current and best streak, best score (not with None; Vegas the highest), fastest win (fewest whole seconds), fewest moves to win, average time (mean active time of the played games), total play time. Combined: the same without best score. Text: `—` for none yet, times as `m:ss`.
+
+**Streaks (S7).** By end time (ties by session id, compared by code units so every device orders them alike). A loss, including an abandoned played game and a restarted deal (S4–S6), resets to 0; an abandoned game with no action records nothing and changes nothing (S5).
+
+**Achievements (S13).** First win; Three at a time (a Draw 3 win); No going back (a win without undo); On your own (a win without a hint); Quick hands (a win in under five minutes of active time); Hat trick, On a roll, Unstoppable (3, 5, 10 wins in a row, the combined streak). An achievement is earned by the first result, in end-time order, that meets it, and its date is that result's end time: deterministic and idempotent. The host stores each earned one once (`unlockAchievement`, unique per profile, game and achievement), dated by that result. Ids are permanent.
+
+**Reset (S12).** The game setting `stats.resetAt` (the SDK's `STATS_RESET_KEY`, epoch ms, per profile) makes statistics count only later results. No result, save, achievement or other profile's data is deleted. The results screen's best and streak follow it; achievements do not (a reset never takes one away).
+
+**Personal bests on the results screen.** Score ("New best (was 650)"), time ("1:35 · new best (was 2:05)") and moves ("40 · new best (was 100)") are flagged when they beat the bucket's earlier results since the reset.
+
+**Tests.** `test/statistics.test.ts` (a hand-checked fixture: every figure per bucket and combined; win-rate rounding; duplicates and imports; a reset; streaks after a win, a loss, an abandoned game with and without an action, a restarted deal; each achievement once with its date; the results screen's flags; the card line) and `test/view/results.test.tsx` (the flags, the reset, the achievements earned). The web app's `src/__tests__/solitaireStats.test.tsx` and `e2e/solitaire-stats.e2e.mjs` cover the page, the reset, the card and the stored unlocks.

@@ -73,7 +73,9 @@ export function bucketOf(result: Pick<SolitaireResult, 'drawMode' | 'scoring' | 
   return `draw-${result.drawMode}/${scoring}`;
 }
 
-const byEnd = (a: SolitaireResultEntry, b: SolitaireResultEntry) => a.finishedAt - b.finishedAt || a.sessionId.localeCompare(b.sessionId);
+/** S7 order: by end time, then by session id (code units, not locale), so equal times still give one order on every device. */
+export const byEnd = (a: SolitaireResultEntry, b: SolitaireResultEntry): number =>
+  a.finishedAt - b.finishedAt || (a.sessionId < b.sessionId ? -1 : a.sessionId > b.sessionId ? 1 : 0);
 
 /** S7: consecutive wins at the end of `results` (any order; sorted by end time), a loss resets to 0. */
 export function currentStreak(results: readonly SolitaireResultEntry[]): number {
@@ -137,7 +139,15 @@ export interface SolitaireRecap {
   readonly newBest: boolean;
   /** S7: the current win streak in this bucket, this game included. */
   readonly streak: number;
-  /** Achievements this game earned (titles). Filled by statistics (#27); empty until then. */
+  /** The fastest win in this bucket before this game (active ms), or null (#27). */
+  readonly previousFastestMs: number | null;
+  /** This won game beat `previousFastestMs` (fewer whole seconds); false when there was none to beat. */
+  readonly newFastest: boolean;
+  /** The fewest moves of a win in this bucket before this game, or null (#27). */
+  readonly previousFewestMoves: number | null;
+  /** This won game beat `previousFewestMoves`; false when there was none to beat. */
+  readonly newFewestMoves: boolean;
+  /** Achievements this game earned (titles; `achievementsEarnedBy`, #27). */
   readonly achievements: readonly string[];
 }
 
@@ -150,6 +160,13 @@ export function recapResult(current: SolitaireResultEntry, past: readonly Solita
   const earlier = past.filter((r) => r.sessionId !== current.sessionId && bucketOf(r) === bucket);
   const previousBest = bestScore(earlier);
   const newBest = current.won && current.score !== null && (previousBest === null || current.score > previousBest);
+  let fastest: SolitaireResultEntry | null = null;
+  let previousFewestMoves: number | null = null;
+  for (const r of earlier) {
+    if (!r.won) continue;
+    if (fastest === null || r.seconds < fastest.seconds) fastest = r;
+    if (previousFewestMoves === null || r.moves < previousFewestMoves) previousFewestMoves = r.moves;
+  }
   return {
     result: current,
     bucket,
@@ -157,6 +174,10 @@ export function recapResult(current: SolitaireResultEntry, past: readonly Solita
     previousBest,
     newBest,
     streak: currentStreak([...earlier, current]),
+    previousFastestMs: fastest?.activeTimeMs ?? null,
+    newFastest: current.won && fastest !== null && current.seconds < fastest.seconds,
+    previousFewestMoves,
+    newFewestMoves: current.won && previousFewestMoves !== null && current.moves < previousFewestMoves,
     achievements,
   };
 }

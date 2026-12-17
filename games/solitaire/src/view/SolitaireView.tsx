@@ -8,13 +8,14 @@
  * Layout is recomputed from the container's size on every resize, rotation or fold;
  * the game state is the controller's and is never touched by a resize.
  */
-import type { GameViewProps, NewGameRequest } from '@ludexa/game-sdk';
+import { sinceReset, statsResetAt, type GameViewProps, type NewGameRequest } from '@ludexa/game-sdk';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type RefObject } from 'react';
 import { canUndo, displayScore, gameOptions, gameResult, lastAction, moveCount, needsConfirmation, scoreResult, type SolitaireGame, type SolitaireGameAction } from '../engine/game';
 import { canAutoFinish, finishFrames } from '../engine/finish';
 import { isWon } from '../engine/rules';
 import { formatScore, formatTime } from '../format';
 import { readResultRecord, recapResult, type SolitaireRecap, type SolitaireResultEntry } from '../results';
+import { achievementsEarnedBy } from '../achievements';
 import { summarizeGame } from '../persistence';
 import { nextHintIndex, noUsefulMoves, rankHints } from '../hints';
 import type { Hint } from '../hints';
@@ -266,7 +267,10 @@ export default function SolitaireView({ state: game, dispatch, services, activeM
     const result = gameResult(game);
     if (!result) return null;
     const scored = scoreResult(result, typeof activeMs === 'function' ? activeMs() : 0);
-    return recapResult({ ...scored, sessionId: 'this-game', finishedAt: Number.MAX_SAFE_INTEGER }, past ?? []);
+    const current = { ...scored, sessionId: 'this-game', finishedAt: Number.MAX_SAFE_INTEGER };
+    const all = past ?? [];
+    // #27: best and streak count the results since a statistics reset; achievements count every result.
+    return recapResult(current, sinceReset(all, statsResetAt(services.settings)), achievementsEarnedBy([...all, current], current.sessionId));
   }, [game, past]); // eslint-disable-line react-hooks/exhaustive-deps -- the time is final once won
 
   // A7: announce every change of the board (a move, an undo, a redo), whatever made it;

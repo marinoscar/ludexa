@@ -10,6 +10,7 @@ import { loadGameView } from '../../services/gameViews';
 import { openPlaySession, preferredPlayMode, type PlaySession } from '../../services/playSession';
 import { toResultRecord } from '../../services/saveStore';
 import { playPath } from '../../services/sessions';
+import { syncAchievements } from '../../services/statistics';
 import { useProfiles } from '../../services/profiles';
 import { focusStyles, SkipLink } from '../../shell/ConsumerShell';
 import { GameNotFound } from './GameDetailsPage';
@@ -140,6 +141,15 @@ function GameRunner({ game }: { game: AnyGameModule }): ReactElement {
   }, [manifest.id, store, activeProfile.id, requested, round]);
 
   const mode = requested ?? '';
+
+  // #27: once a game is finished (its result already recorded), store the achievements its
+  // results earned, once each. Local only; nothing is shown in front of the game for it.
+  const finishedSession = snapshot?.status === 'finished' ? snapshot.sessionId : null;
+  useEffect(() => {
+    if (finishedSession === null || !game.statistics) return;
+    void syncAchievements(store, activeProfile.id, game);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [finishedSession, store, activeProfile.id]);
 
   /**
    * New game. With another mode (the view's settings sheet, #26): open that mode, whose

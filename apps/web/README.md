@@ -11,6 +11,7 @@ npm run check:offline-assets --workspace=web   # dist/ loads nothing from anothe
 npm run e2e:shell --workspace=web      # headful Chromium under xvfb-run (see "End-to-end" below)
 npm run e2e:solitaire-board --workspace=web   # the Solitaire board: sizes, rotation, longest column, visual baselines
 npm run e2e:solitaire-settings --workspace=web   # the Solitaire settings sheet at 360 px, by keyboard; per profile, across a relaunch
+npm run e2e:solitaire-stats --workspace=web   # Solitaire statistics, bests, achievements and reset at 360 px, by keyboard
 npm run e2e:pwa --workspace=web        # the offline precache: OFF-09, OFF-10, update, installability
 ```
 
@@ -23,7 +24,8 @@ Path routes (`createBrowserRouter`, `src/routes.tsx`). The same build runs on th
 | `/` | Library: "Pick up where you left off" (Resume), then every game as a card in its own theme | consumer |
 | `/games/:gameId` | Game details: description, the game's settings sheet (when it has one), modes, Play or Resume per mode | consumer |
 | `/play/:gameId?mode=<mode>` | The game, full-bleed, minimal chrome (back, new game). Without a known mode, the player's preferred one (`GameModule.defaultMode` over their settings, else the first) is written into the address, so a reload returns to the same game | consumer |
-| `/stats`, `/achievements` | The active profile's results and unlocks on this device | consumer |
+| `/stats`, `/achievements` | The active profile's results and unlocks on this device; each game with statistics links to its page, and `/achievements` lists each game's achievements with progress | consumer |
+| `/stats/:gameId?profile=<id>&mode=<group>` | A game's statistics (`GameModule.statistics`): filters by profile and mode, the figures, the achievements with progress and earned date, and Reset statistics (asks first; writes only the game setting `stats.resetAt` of that profile). Linked from the game's page | consumer |
 | `/profiles` | List, add, rename and switch local profiles | consumer |
 | `/settings` | Theme, profile, Account, about/version | consumer |
 | `/account` | Settings → Account: optional sign-in; signed in: backup status, "Sync now", which profiles are backed up, sign out; after the session ended: "Sign in again" (docs/accounts.md) | account (lazy) |
@@ -57,6 +59,7 @@ Any other path goes to the library.
 | `playSession.ts` | `openPlaySession({ game, store, profileId, mode, onStorageFailure?, onSnapshot? })`: settings, save store, controller, `start()` (starts are queued, so two quick mounts resume one save instead of dealing two). |
 | `gameViews.ts` | `loadGameView(game)` (cached) and `preloadGameViews()`: the library warms every game's view and the Latin font faces when idle. |
 | `sessions.ts` | `useActiveSessions(gameId?)`: the active profile's active sessions, newest first; unreadable saves are quarantined (kept, never deleted) and reported in `setAside`. `playPath(gameId, mode?)`. |
+| `statistics.ts` | `loadStatistics(store, profileId, game)` (results, reset time and stored unlocks → `{ statistics, achievements, resetAt, results }`; a stored unlock counts as earned at the earlier of its date and the derived one), `recordAchievements(store, profileId, gameId, achievements)` (stores each earned one once, dated by its result), `syncAchievements(store, profileId, game)` (the play page calls it when a game is finished; never throws), `resetStatistics(store, profileId, gameId, now?)`, `loadResultsSummary(store, profileId, game)` (the library card's line, `GameModule.resultsSummary`). |
 | `status.ts` | `useOfflineStatus()`, `setPrecacheSource(source)`, `usePendingSync()`, `setPendingSyncSource(source)`, `createStatusSource(initial)` (below). |
 
 ### How a save maps to local storage
@@ -132,6 +135,12 @@ npm run build --workspace=web
 NODE_PATH=/path/to/node_modules npm run e2e:pwa --workspace=web
 ```
 
+**Against a deployment** (#16): `BASE_URL=https://<address>` runs steps 1 to 3 against that origin as it is served (its nginx and CSP, its `/sw.js` and precache manifest), from a clean browser profile, and skips 4 to 7, which must break or swap the server. "Offline" is then the browser context offline (the deployment stays up), and "nothing reached the network" counts every request the service worker did not answer. No `dist/` is needed. The deploy runbook ([docs/runbooks/deploy.md](../../docs/runbooks/deploy.md)) runs it after every deploy.
+
+```bash
+BASE_URL=https://<address> NODE_PATH=/path/to/node_modules npm run e2e:pwa --workspace=web
+```
+
 ## End-to-end: the Android account page (`e2e/native-account.e2e.mjs`)
 
 Headful Chromium against `vite preview` (port 5314) with a fake `ludexaNative` port whose state lives in the script (`exposeBinding`); every `/api` request is aborted and counted (must be 0). Sign in shows the code and asks the native side to open the browser; after approval Player 1 is backed up through the bridge; with the session expired, no network and the backend down, Tally plays to the end with no dialog and Settings says so in one line; Sign in again recovers; Sign out keeps every game. Screenshots and `results.json` go to `e2e/results/native-account/`.
@@ -162,6 +171,14 @@ Headful Chromium (never headless) against the Vite dev server on port 5315 (or `
 
 ```bash
 NODE_PATH=/path/to/node_modules npm run e2e:solitaire-settings --workspace=web
+```
+
+## Solitaire statistics end-to-end (`e2e/solitaire-stats.e2e.mjs`)
+
+Headful Chromium (never headless) against the Vite dev server on port 5316 (`PORT`, or `BASE_URL`), the whole app on a 360 × 740 touch phone. Every request that leaves the dev server, or goes to `/api`, is refused and counted (must be 0). After the first launch it seeds the app's own IndexedDB through the app's modules (four invented Draw 1 results, W L W W, a saved endgame, and Player B with one win). The library card shows "Draw 1 · Standard: best 650 · streak 2". Finishing the endgame shows the results screen with the faster win and the fewer moves flagged, a 3-game streak and the achievement this game earned (Hat trick); every earned achievement is stored once, dated by its result. From the game's page, by the keyboard, the statistics page fits 360 px (no horizontal overflow, every control inside the screen and at least 48 px tall, no text under 12 px) and shows the numbers; the mode and profile filters change by the keyboard; Reset statistics opens on Cancel, Esc cancels, Reset counts from zero, and no result, save, achievement or other profile's data is touched; a relaunch keeps it all. Screenshots and `results.json` go to `SHOTS_DIR` (default `e2e/results/solitaire-stats/`).
+
+```bash
+NODE_PATH=/path/to/node_modules npm run e2e:solitaire-stats --workspace=web
 ```
 
 ## End-to-end: backup with a revoked session (`e2e/backup.e2e.mjs`)

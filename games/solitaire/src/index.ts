@@ -4,6 +4,7 @@ import type { SolitaireGame, SolitaireGameAction } from './engine/game';
 import type { SolitaireOptions, SolitaireResult } from './engine/types';
 import { solitaireManifest } from './manifest';
 import { isSolitaireMode, summarizeSave } from './persistence';
+import { solitaireResultsSummary, solitaireStatistics } from './statistics';
 import { preferredMode, preferredOptions } from './settings';
 
 export * from './engine';
@@ -11,7 +12,21 @@ export { solitaireManifest, solitaireFelt, SOLITAIRE_MODES, optionsForMode } fro
 export type { SolitaireModeId } from './manifest';
 export * from './hints';
 export { formatScore, formatTime } from './format';
-export { readResultRecord, bucketOf, currentStreak, bestScore, scoreBreakdown, recapResult } from './results';
+export { readResultRecord, bucketOf, byEnd, currentStreak, bestScore, scoreBreakdown, recapResult } from './results';
+export {
+  SOLITAIRE_BUCKETS,
+  bucketLabel,
+  uniqueEntries,
+  readEntries,
+  winRatePercent,
+  solitaireStats,
+  statFigures,
+  solitaireStatistics,
+  solitaireResultsSummary,
+} from './statistics';
+export type { StatsFilter, SolitaireStats } from './statistics';
+export { SOLITAIRE_ACHIEVEMENTS, QUICK_WIN_MS, solitaireAchievements, achievementsEarnedBy } from './achievements';
+export type { SolitaireAchievementStatus } from './achievements';
 export type { SolitaireResultEntry, ResultRecordInput, SolitaireBucket, ScoreLine, SolitaireRecap } from './results';
 export {
   SAVE_SET_ASIDE_MESSAGE,
@@ -53,6 +68,9 @@ export const solitaireModule: GameModule<SolitaireGame, SolitaireGameAction, Sol
   showsResults: true,
   loadView: () => import('./view'),
   loadSettingsView: () => import('./view').then((m) => ({ default: m.SolitaireSettingsView })),
+  // #27: statistics, achievements and the library card's line, from the recorded results.
+  statistics: solitaireStatistics,
+  resultsSummary: solitaireResultsSummary,
 };
 
 export default solitaireModule;
