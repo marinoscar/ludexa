@@ -58,7 +58,9 @@ export function checkUpgradePair(previous, next, maxBytes = MAX_APK_BYTES) {
     ['previous', previous],
     ['newer', next],
   ]) {
-    if (!apk.verified || apk.sha256 === null) problems.push(`the ${label} APK (${apk.path}) is not signed: apksigner did not verify it`);
+    if (!apk.verified || apk.sha256 === null) {
+      problems.push(`the ${label} APK (${apk.path}) is not signed: apksigner did not verify it${apk.verifyError ? ` (${apk.verifyError})` : ''}`);
+    }
     else if (apk.dn !== null && DEBUG_DN.test(apk.dn)) problems.push(`the ${label} APK (${apk.path}) is signed with the SDK's debug key, not a release key`);
     if (apk.packageName === null || apk.versionCode === null) problems.push(`the ${label} APK (${apk.path}) has no readable application id or versionCode`);
     if (apk.sizeBytes > maxBytes) {
@@ -86,7 +88,9 @@ export function buildToolsDir(env = process.env) {
   const sdk = env.ANDROID_HOME || env.ANDROID_SDK_ROOT;
   if (!sdk) throw new Error('Set ANDROID_HOME (or ANDROID_SDK_ROOT) to the Android SDK.');
   const root = join(sdk, 'build-tools');
-  const versions = existsSync(root) ? readdirSync(root).filter((v) => /^\d+(\.\d+)*/.test(v)) : [];
+  const versions = existsSync(root)
+    ? readdirSync(root).filter((v) => /^\d+(\.\d+)*/.test(v) && existsSync(join(root, v, 'aapt2')) && existsSync(join(root, v, 'apksigner')))
+    : [];
   if (versions.length === 0) throw new Error(`No build-tools in ${root}.`);
   versions.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   return join(root, versions.at(-1));
@@ -97,13 +101,14 @@ export function inspectApk(path, tools = buildToolsDir()) {
   const badging = parseBadging(execFileSync(join(tools, 'aapt2'), ['dump', 'badging', path], { encoding: 'utf8' }));
   let signer = { sha256: null, dn: null };
   let verified = false;
+  let verifyError = null;
   try {
     signer = parseSigner(execFileSync(join(tools, 'apksigner'), ['verify', '--print-certs', path], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }));
     verified = true;
-  } catch {
-    verified = false;
+  } catch (error) {
+    verifyError = String(error.stderr || error.stdout || error.message).trim().split('\n').slice(0, 5).join(' | ');
   }
-  return { path, ...badging, ...signer, verified, sizeBytes: statSync(path).size };
+  return { path, ...badging, ...signer, verified, verifyError, sizeBytes: statSync(path).size };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -115,6 +120,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     process.exit(2);
   }
   const tools = buildToolsDir();
+  console.log(`build-tools: ${tools}`);
   const [previous, next] = args.map((p) => inspectApk(resolve(p), tools));
   for (const [label, apk] of [
     ['previous', previous],
