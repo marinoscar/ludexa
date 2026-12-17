@@ -21,13 +21,13 @@ class LifecycleTest {
             scenario.awaitLibrary()
             val before = AtomicReference<MainActivity>()
             scenario.onActivity { before.set(it) }
-            scenario.js("window.__inMemoryGame = 'move-42'; history.pushState({}, '', '/play/test')")
+            scenario.js("window.__inMemoryGame = 'move-42'; history.pushState({}, '', '/stats')")
 
             scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
             SystemClock.sleep(1_500)
             scenario.onActivity { assertSame("configChanges: the activity is not recreated", before.get(), it) }
             assertEquals("\"move-42\"", scenario.js("window.__inMemoryGame"))
-            assertEquals("\"/play/test\"", scenario.js("location.pathname"))
+            assertEquals("\"/stats\"", scenario.js("location.pathname"))
 
             scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
             SystemClock.sleep(1_000)
@@ -45,14 +45,14 @@ class LifecycleTest {
                     "req.onupgradeneeded = () => req.result.createObjectStore('saves');" +
                     "req.onsuccess = () => { const tx = req.result.transaction('saves', 'readwrite');" +
                     " tx.objectStore('saves').put('turn-3', 'game'); tx.oncomplete = () => { window.__idb = 'written'; req.result.close(); }; };" +
-                    "history.pushState({}, '', '/play/test')",
+                    "history.pushState({}, '', '/stats')",
             )
             scenario.awaitTrue("window.__idb === 'written'", timeoutMs = 5_000)
 
             // What Android does after process death: a new activity from the saved instance state.
             scenario.recreate()
             scenario.awaitLibrary()
-            assertEquals("\"/play/test\"", scenario.js("location.pathname"))
+            assertEquals("\"/stats\"", scenario.js("location.pathname"))
             assertEquals("\"board-7\"", scenario.js("localStorage.getItem('ludexa.test.save')"))
             scenario.js(
                 "window.__read = null; const r = indexedDB.open('ludexa-runtime-test', 1);" +
@@ -69,10 +69,14 @@ class LifecycleTest {
     fun backWalksTheWebHistoryFirst() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.awaitLibrary()
-            scenario.js("history.pushState({}, '', '/a'); history.pushState({}, '', '/b')")
+            // Two client-side navigations by real taps on the shell's navigation, as a player makes them.
+            scenario.tap("a[href=\"/stats\"]")
+            scenario.awaitTrue("location.pathname === '/stats'", timeoutMs = 5_000)
+            scenario.tap("a[href=\"/achievements\"]")
+            scenario.awaitTrue("location.pathname === '/achievements'", timeoutMs = 5_000)
             SystemClock.sleep(500)
             scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-            scenario.awaitTrue("location.pathname === '/a'", timeoutMs = 5_000)
+            scenario.awaitTrue("location.pathname === '/stats'", timeoutMs = 5_000)
             scenario.onActivity { assertFalse("still in the app", it.isFinishing) }
         }
     }

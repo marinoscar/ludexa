@@ -1,14 +1,8 @@
 package app.ludexa.android
 
-import android.content.Context
-import android.net.ConnectivityManager
-import android.os.SystemClock
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
-import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -20,28 +14,11 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class OfflineLaunchTest {
-    private val instrumentation = InstrumentationRegistry.getInstrumentation()
-
-    private fun shell(command: String) {
-        instrumentation.uiAutomation.executeShellCommand(command).close()
-    }
-
+    // The network stays off for the whole run: CI turned it off before the first launch, and
+    // no test turns it back on (a later test must not pass because of a network).
     @Before
     fun airplaneModeOn() {
-        shell("cmd connectivity airplane-mode enable")
-        shell("svc wifi disable")
-        shell("svc data disable")
-        val connectivity = instrumentation.targetContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        val deadline = SystemClock.uptimeMillis() + 15_000
-        while (connectivity.activeNetwork != null && SystemClock.uptimeMillis() < deadline) SystemClock.sleep(250)
-        assertNull("the device must be offline for this test", connectivity.activeNetwork)
-    }
-
-    @After
-    fun airplaneModeOff() {
-        shell("cmd connectivity airplane-mode disable")
-        shell("svc wifi enable")
-        shell("svc data enable")
+        Acceptance.requireOffline()
     }
 
     @Test
@@ -49,7 +26,7 @@ class OfflineLaunchTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.awaitLibrary()
             assertEquals("\"${AppOrigin.ORIGIN}\"", scenario.js("location.origin"))
-            assertEquals("\"/\"", scenario.js("location.pathname"))
+            scenario.assertNoRequestLeftTheOrigin()
         }
     }
 

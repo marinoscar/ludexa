@@ -33,13 +33,61 @@ fun ActivityScenario<MainActivity>.awaitTrue(script: String, timeoutMs: Long = 2
     fail("Timed out waiting for `$script` (last: $last)")
 }
 
-/** The library is up: the app-local index loaded and React rendered into `#root`. */
+/**
+ * The library is up: the app-local index loaded, React rendered into `#root`, and the route
+ * settled (the same path for a second: a client-side redirect, such as the starter shell's
+ * sign-in redirect, has happened before a test reads or changes the location).
+ */
 fun ActivityScenario<MainActivity>.awaitLibrary() {
     awaitTrue(
         "location.origin === '${AppOrigin.ORIGIN}' && document.readyState === 'complete' && " +
             "document.getElementById('root') && document.getElementById('root').childElementCount > 0",
     )
+    awaitSettledRoute()
 }
 
-/** JSON string literal → Kotlin string (evaluateJavascript returns `"text"` with quotes). */
-fun jsString(json: String): String = json.removeSurrounding("\"").replace("\\\"", "\"").replace("\\\\", "\\")
+/** Waits until `location.pathname` stays the same for [stableMs]. */
+fun ActivityScenario<MainActivity>.awaitSettledRoute(stableMs: Long = 1_000, timeoutMs: Long = 10_000) {
+    val deadline = SystemClock.uptimeMillis() + timeoutMs
+    var last = js("location.pathname")
+    var since = SystemClock.uptimeMillis()
+    while (SystemClock.uptimeMillis() < deadline) {
+        SystemClock.sleep(200)
+        val now = js("location.pathname")
+        if (now != last) {
+            last = now
+            since = SystemClock.uptimeMillis()
+        } else if (SystemClock.uptimeMillis() - since >= stableMs) {
+            return
+        }
+    }
+    fail("The route did not settle within ${timeoutMs}ms (last: $last)")
+}
+
+/** JSON string literal → Kotlin string (evaluateJavascript returns `"text"` JSON-encoded, escapes included). */
+fun jsString(json: String): String = org.json.JSONTokener(json).nextValue() as? String ?: json
+
+/**
+ * Taps the first visible element matching [selector] with a real touch (UiAutomator), as a
+ * player does: the page gets a user activation, which a script click does not give (Chromium
+ * skips history entries a page added without one when going Back).
+ */
+fun ActivityScenario<MainActivity>.tap(selector: String) {
+    val rect = js(
+        "(() => { const el = [...document.querySelectorAll('$selector')].find(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; });" +
+            " if (!el) return null; const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()",
+    )
+    if (rect == "null") fail("Nothing visible matches `$selector`")
+    val (cssX, cssY) = rect.removeSurrounding("[", "]").split(",").map { it.trim().toDouble() }
+    val origin = IntArray(2)
+    var density = 1f
+    onActivity { activity ->
+        activity.webView.getLocationOnScreen(origin)
+        density = activity.resources.displayMetrics.density
+    }
+    val x = origin[0] + (cssX * density).toInt()
+    val y = origin[1] + (cssY * density).toInt()
+    if (!androidx.test.uiautomator.UiDevice.getInstance(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()).click(x, y)) {
+        fail("The tap on `$selector` at ($x, $y) was not delivered")
+    }
+}

@@ -109,5 +109,5 @@ Candidates for an upstream EAB "bundled runtime" variant of platform-core (a sep
 | Merged manifest: `cr.marin.ludexa`, `INTERNET` only | `aapt2 dump permissions` on both APKs | checked locally |
 | Missing or stale web build fails the build | `copyWebBuild` | checked locally (all three failure messages) |
 | The bundle runs under the CSP, SPA fallback renders, no off-origin request | headful Chromium against a server mimicking the responder | checked locally |
-| `OfflineLaunchTest`, `NavigationSecurityTest`, `LifecycleTest` (instrumented) | emulator with KVM in CI (#11) | written and compiled; **not run** (no KVM here) |
-| A test game plays, saves and resumes after force-stop | emulator, CI (#11) | **open**: needs the game-first shell (#6) and a game; the current web app is EAB's starter shell, which shows its sign-in page offline |
+| `OfflineLaunchTest`, `NavigationSecurityTest`, `LifecycleTest` (instrumented) | emulator with KVM in CI (#11, `.github/workflows/android.yml`) | run on every change; see [docs/testing/offline-acceptance.md](../testing/offline-acceptance.md) |
+| A test game plays, saves and resumes after force-stop and reboot | emulator, CI (#11): OFF-01 to OFF-04 | run on every change ([offline acceptance](../testing/offline-acceptance.md)) |

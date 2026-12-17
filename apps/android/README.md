@@ -18,7 +18,8 @@ cd apps/android
 ./gradlew assembleDebug             # app/build/outputs/apk/debug/app-debug.apk
 ./gradlew assembleRelease           # unsigned until #12
 ./gradlew testDebugUnitTest lint    # JVM tests and lint
-./gradlew assembleDebugAndroidTest  # instrumented tests (run with connectedDebugAndroidTest on a device or emulator)
+./gradlew assembleDebugAndroidTest  # instrumented tests; on a device or emulator run them with
+                                    # scripts/ci/android-offline-acceptance.sh (docs/testing/offline-acceptance.md)
 ```
 
 The build fails when `apps/web/dist` is missing, has no `build-info.json`, or is older than a web source: rebuild the web app first.
@@ -49,5 +50,5 @@ $ANDROID_HOME/build-tools/35.0.0/aapt2 dump permissions app/build/outputs/apk/de
 |---|---|
 | `app/src/main/kotlin/app/ludexa/android/` | `MainActivity` (lifecycle), `LudexaWebView` (settings, bridge, service workers), `LudexaWebViewClient`, `AppOrigin`, `NavigationPolicy`, `BridgePolicy`, `WebAssetResponder`/`WebAssetPathHandler` |
 | `app/src/test/` | JVM tests of the policies and the asset responder |
-| `app/src/androidTest/` | `OfflineLaunchTest`, `NavigationSecurityTest`, `LifecycleTest` (emulator, CI #11) |
+| `app/src/androidTest/` | The offline acceptance tests OFF-01 to OFF-04 (`OfflineAcceptanceTest`, `OfflineResumeTest`, helpers in `Acceptance.kt`) and the runtime tests `OfflineLaunchTest`, `NavigationSecurityTest`, `LifecycleTest`; run on an emulator by `.github/workflows/android.yml` ([docs/testing/offline-acceptance.md](../../docs/testing/offline-acceptance.md)) |
 | `app/build.gradle.kts` | identity, the `copyWebBuild` gate |
