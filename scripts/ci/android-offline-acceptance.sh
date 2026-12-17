@@ -1,13 +1,19 @@
 #!/usr/bin/env bash
 # The offline acceptance run on an emulator (#11; docs/testing/offline-acceptance.md).
 #
-#   APK=<app-debug.apk> TEST_APK=<app-debug-androidTest.apk> OUT=<evidence dir> \
+#   APK=<app-debug.apk> TEST_APK=<app-debug-androidTest.apk> \
+#   RELEASE_PREVIOUS_APK=<previous signed release> RELEASE_APK=<newer signed release> \
+#   RELEASE_TEST_APK=<release androidTest APK, same key> \
+#   RELEASE_FOREIGN_APK=<the newer release re-signed with another key> OUT=<evidence dir> \
 #     bash scripts/ci/android-offline-acceptance.sh
 #
 # On a booted, clean device: the network goes off BEFORE the app is installed or launched;
 # the APK is installed fresh; OFF-01 runs alone as the app's very first launch; the rest of
 # the instrumented tests run; OFF-03 straddles a force-stop and OFF-04 a reboot (seed test,
-# outside step, verify test). Every run's raw output becomes a JUnit report in $OUT/junit;
+# outside step, verify test). OFF-07 (#12) then replaces the debug app with the PREVIOUS signed
+# release, seeds saves, statistics and settings, installs the NEWER signed release over it with
+# `adb install -r` (network still off), checks a downgrade and a differently signed APK are
+# refused, and verifies. Every run's raw output becomes a JUnit report in $OUT/junit;
 # screenshots, logcat and the device state are kept in $OUT for the CI artifact.
 # Exit code: non-zero when any step or test failed (every step still runs, so the evidence
 # is complete).
@@ -147,6 +153,58 @@ instrument off04-verify 1 -e class "$PKG.OfflineResumeTest#off04_verify_profiles
 assert_offline "at the end"
 
 pull_evidence after-reboot
+
+# OFF-07 (#12): a signed upgrade over the previous release, offline.
+# package_field <name>: the value of `<name>=` in `dumpsys package` (to the end of its line; a
+# versionCode line goes on with minSdk=..., so callers keep its first word).
+package_field() { adb shell dumpsys package "$APP_ID" | grep -m1 -E "^ *$1=" | sed -E "s/^ *$1=//" | tr -d '\r'; }
+version_code() { local v; v=$(package_field versionCode); echo "${v%% *}"; }
+# expect_refused <label> <expected PackageManager code> <apk>: the install must fail with that code.
+expect_refused() {
+  local out
+  out=$(adb install -r "$3" 2>&1)
+  echo "$out" | tail -n 2
+  if echo "$out" | grep -q "$2"; then echo "refused as expected ($1: $2)"; else fail "$1 was not refused with $2"; fi
+}
+log "OFF-07: signed upgrade"
+if [ -z "${RELEASE_PREVIOUS_APK:-}" ] || [ -z "${RELEASE_APK:-}" ] || [ -z "${RELEASE_TEST_APK:-}" ] || [ -z "${RELEASE_FOREIGN_APK:-}" ]; then
+  fail "OFF-07 needs RELEASE_PREVIOUS_APK, RELEASE_APK, RELEASE_TEST_APK and RELEASE_FOREIGN_APK (the signed release pair, its test APK, the re-signed copy)"
+else
+  # The debug build and its test APK carry the SDK debug key: they go first, with their data.
+  adb uninstall "$APP_ID" >/dev/null 2>&1 || true
+  adb uninstall "$TEST_ID" >/dev/null 2>&1 || true
+  wait_offline "before OFF-07"
+  if adb install "$RELEASE_PREVIOUS_APK" && adb install "$RELEASE_TEST_APK"; then
+    code_before=$(version_code)
+    first_before=$(package_field firstInstallTime)
+    echo "previous release installed: versionCode=$code_before firstInstallTime=$first_before"
+    instrument off07-seed 1 -e class "$PKG.OfflineUpgradeTest#off07_seed_savesStatsAndSettingsBeforeUpgrade"
+    pull_evidence off07-before-upgrade
+    adb shell am force-stop "$APP_ID"
+    assert_offline "before the upgrade"
+    log "OFF-07: adb install -r the newer signed release, offline"
+    if adb install -r "$RELEASE_APK"; then
+      code_after=$(version_code)
+      first_after=$(package_field firstInstallTime)
+      echo "newer release installed: versionCode=$code_after firstInstallTime=$first_after (lastUpdateTime=$(package_field lastUpdateTime))"
+      [ "$code_after" -gt "$code_before" ] 2>/dev/null || fail "versionCode did not increase ($code_before -> $code_after)"
+      [ "$first_after" = "$first_before" ] || fail "the upgrade reinstalled the app (firstInstallTime $first_before -> $first_after)"
+      # The failure paths: Android keeps the installed build and its data.
+      expect_refused "a downgrade to the previous release" INSTALL_FAILED_VERSION_DOWNGRADE "$RELEASE_PREVIOUS_APK"
+      # The same build and versionCode, signed with another key: refused on the signature alone.
+      expect_refused "the same release signed with another key" INSTALL_FAILED_UPDATE_INCOMPATIBLE "$RELEASE_FOREIGN_APK"
+      [ "$(version_code)" = "$code_after" ] || fail "a refused install changed the installed version"
+      assert_offline "after the upgrade"
+      instrument off07-verify 1 -e class "$PKG.OfflineUpgradeTest#off07_verify_savesStatsAndSettingsAfterUpgrade"
+    else
+      fail "adb install -r $RELEASE_APK (the signed upgrade) was refused"
+    fi
+  else
+    fail "install the previous signed release ($RELEASE_PREVIOUS_APK) and its test APK"
+  fi
+  pull_evidence off07-after-upgrade
+fi
+assert_offline "at the very end"
 adb shell dumpsys connectivity > "$OUT/connectivity.txt" 2>&1 || true
 
 log "result"

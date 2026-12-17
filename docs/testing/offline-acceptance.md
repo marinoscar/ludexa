@@ -1,6 +1,6 @@
 # Offline acceptance tests (Android)
 
-Issue #11 (E01.9), epic #2. VISION §1.1, §3.3, §9. Workflow: [`.github/workflows/android.yml`](../../.github/workflows/android.yml).
+Issue #11 (E01.9), epic #2; OFF-07 added by #12 (E01.10). VISION §1.1, §3.3, §9. Workflow: [`.github/workflows/android.yml`](../../.github/workflows/android.yml).
 
 These tests prove the offline promise on every change that reaches the APK: a clean install on an emulator whose network is turned off **before** the app is installed or launched, then the app driven through its WebView. Nothing is called offline-ready without them passing.
 
@@ -12,7 +12,7 @@ On a pull request to `main` or `epic/**`, a push to those branches, and by hand 
 
 | Job | What it does |
 |---|---|
-| `build` | `npm ci`; the CI scripts' own tests (`node --test scripts/ci/*.test.mjs`); `npm run build --workspace=web`; `./gradlew testDebugUnitTest assembleDebug assembleDebugAndroidTest lint`; **OFF-08** (`scripts/ci/check-apk-assets.mjs`); uploads the two APKs (`android-apks`) and the unit test and lint reports (`android-build-reports`) |
+| `build` | `npm ci`; the CI scripts' own tests (`node --test scripts/ci/*.test.mjs`); the version check (`scripts/ci/check-android-version.mjs`: `versionCode` never goes down); `npm run build --workspace=web`; `./gradlew testDebugUnitTest assembleDebug assembleDebugAndroidTest lint`; **OFF-08** (`scripts/ci/check-apk-assets.mjs`); then the **signed release pair** for OFF-07: a throwaway keystore generated with `keytool` in `$RUNNER_TEMP` (deleted at the end of the step, never uploaded), the previous release (`version.properties`' code) and the newer one (code + 1) with its release test APK (`-Pludexa.testBuildType=release`), and the newer one re-signed with a second throwaway key; `scripts/ci/check-upgrade-apks.mjs` (same application id and key, higher code, signed, under 150 MiB; writes `apk-report.json`); OFF-08 again on the signed release; uploads the debug APKs (`android-apks`), the release pair (`android-release-apks`) and the reports (`android-build-reports`) |
 | `offline-acceptance` | KVM on; a virtual display (Xvfb) for the emulator's window; a fresh API 34 `google_apis` x86_64 AVD (`-no-snapshot`, animations off); runs `scripts/ci/android-offline-acceptance.sh`; then `scripts/ci/check-off-gates.mjs`; uploads the evidence (`offline-acceptance-evidence`) **always**, also on failure |
 
 ### The emulator script, step by step
@@ -25,11 +25,12 @@ On a pull request to `main` or `epic/**`, a push to those branches, and by hand 
 4. Runs every other instrumented test except the phased ones (`-e notAnnotation app.ludexa.android.Phased`).
 5. **OFF-03:** `off03_seed`, then `am force-stop cr.marin.ludexa` (and checks no process is left), then `off03_verify` in a new process.
 6. **OFF-04:** `off04_seed`, then `adb reboot`, waits for boot (and checks the kernel boot id changed), checks airplane mode is still on, then `off04_verify`.
-7. Checks the device is still offline at the end; pulls screenshots and logcat (before and after the reboot).
+7. Checks the device is still offline; pulls screenshots and logcat (before and after the reboot).
+8. **OFF-07 (#12):** uninstalls the debug app and its test APK (another key), installs the **previous signed release** and the release test APK, runs `off07_seed`, force-stops, then `adb install -r` the **newer signed release** with the network still off. It checks the `versionCode` went up and `firstInstallTime` did not change (an update in place, not a reinstall), that installing the previous release again is refused with `INSTALL_FAILED_VERSION_DOWNGRADE` and the newer release signed with another key with `INSTALL_FAILED_UPDATE_INCOMPATIBLE` (and neither changed the installed version), then runs `off07_verify`. Without the four release inputs (`RELEASE_PREVIOUS_APK`, `RELEASE_APK`, `RELEASE_TEST_APK`, `RELEASE_FOREIGN_APK`) the step fails and OFF-07 counts as not run.
 
 The tests run with `adb shell am instrument -w -r`, not Gradle's `connectedDebugAndroidTest`, so the script controls the order (first launch, seed and verify around an outside step) and Gradle never uninstalls the app between phases. `scripts/ci/instrumentation-junit.mjs` turns each run's raw output into a JUnit XML report and fails on a failed or errored test, a crashed instrumentation, a test that started and never finished, or a run with fewer tests than expected.
 
-**A skipped offline gate fails the job:** `scripts/ci/check-off-gates.mjs` reads every JUnit report and fails when a test named `off0*` is skipped, ignored, failed or errored, or when one of the six OFF gate tests is absent (a gate that never ran counts as skipped).
+**A skipped offline gate fails the job:** `scripts/ci/check-off-gates.mjs` reads every JUnit report and fails when a test named `off0*` is skipped, ignored, failed or errored, or when one of the eight OFF gate tests (OFF-01 to OFF-04, and OFF-07's seed and verify) is absent (a gate that never ran counts as skipped).
 
 ## OFF id → test
 
@@ -39,6 +40,7 @@ The tests run with `adb shell am instrument -w -r`, not Gradle's `connectedDebug
 | OFF-02 every registered game starts, plays and completes | `OfflineAcceptanceTest.off02_everyRegisteredGameStartsPlaysAndCompletes` | same | For every id in `build-info.json` `games`: `/play/<id>` is a real document load the APK answers, nothing leaves the origin. Game half: the game view renders in `main#game` and a per-game driver (`GameDrivers`) plays it to its end through its real UI, until the game is won (the shell's "Game over" footer, or the game's own results for a game that shows them, such as Solitaire); a registered game without a driver fails. Tally and Solitaire are both played to the end (see "Per-game drivers") |
 | OFF-03 save, force-stop, relaunch, exact resume | `OfflineResumeTest.off03_seed_saveBeforeForceStop` → `am force-stop` → `OfflineResumeTest.off03_verify_exactResumeAfterForceStop` | `.../OfflineResumeTest.kt` + the script | A save written to IndexedDB and local storage is read back exactly by a new process. Game half: Tally, chosen by its id (`GameDrivers.TALLY`, never the library's first card), one move in the game in progress; if that move ends the game (OFF-04's seed resumes the game OFF-03 left near the target, and a finished game is not resumed after a relaunch, #54), Play again and take the new game's first number (1 to 9 of 15, never an end); the seed asserts the saved game is still in progress; leave to the library, then the game screen (`innerText` of `main#game`) is identical after the relaunch, and the `ludexa` database's profiles and sessions are unchanged |
 | OFF-04 reboot offline keeps profiles and saves | `OfflineResumeTest.off04_seed_profilesAndSavesBeforeReboot` → `adb reboot` → `OfflineResumeTest.off04_verify_profilesAndSavesAfterReboot` | same + the script | As OFF-03, across a device reboot with airplane mode still on |
+| OFF-07 a signed upgrade, installed offline, keeps saves, statistics and settings; every game still plays | `OfflineUpgradeTest.off07_seed_savesStatsAndSettingsBeforeUpgrade` → `adb install -r` the newer signed release → `OfflineUpgradeTest.off07_verify_savesStatsAndSettingsAfterUpgrade` | `.../OfflineUpgradeTest.kt` + the script | On the previous signed release: Settings → Appearance → Dark, Tally played to its end (a result, Stats' "Games finished"), a new Tally one move in (a save). After the upgrade (same id and key, higher `versionCode`, same `firstInstallTime`): the `ludexa` database's profiles, sessions, results, achievements and settings and the schema version are identical, the theme is still Dark, Stats shows the same count, the game resumes exactly, every registered game plays to its end, nothing left the origin. The script also proves a downgrade and another key are refused. Release build type, throwaway CI key ([android-release.md](../runbooks/android-release.md)) |
 | OFF-08 the APK carries the whole web app and nothing remote | `scripts/ci/check-apk-assets.mjs` (tests: `scripts/ci/check-apk-assets.test.mjs`) | `build` job | Every file of `apps/web/dist` is in the APK under `assets/web/` with the same bytes; every local path the packaged `index.html`, scripts, styles and manifest reference (script and module preload tags, static and dynamic imports, Vite's preload list, CSS `url()`, icons) is in the APK; no remote font, script or style (the web build's own scan, `apps/web/scripts/check-no-external.mjs`, run over the packaged files); the brand fonts are bundled; `build-info.json` is packaged and lists the games |
 
 The #10 runtime tests run in the same job, in the main run, offline: `OfflineLaunchTest` (origin, the `/api` local 503, SPA fallback and 404), `NavigationSecurityTest` (remote navigation, other schemes, remote fetch, the message channel, no JavaScript interface) and `LifecycleTest` (rotation, recreation, Back).
@@ -87,6 +89,7 @@ A new game adds a driver to `GameDrivers` (`OfflineAcceptanceTest.kt`) that play
 | `offline-acceptance-evidence` | `junit/*.xml` (one report per instrumentation run), `raw/*.txt` (the raw `am instrument -r` output), `screenshots/*.png` (taken by the tests with `UiAutomation.takeScreenshot()`: `off01-library`, `off02-<id>-route`, `off03-seed`, `off03-verify`, `off04-seed`, `off04-verify`, and `FAILED-<test>` for any failure), `logcat/logcat-before-reboot.txt` and `logcat-after-reboot.txt` (tag `LudexaOFF` carries the tests' own lines, such as render time, request count and the not-applicable notes), `connectivity.txt` |
 | `android-build-reports` | JVM unit test results, the lint report, the packaged `build-info.json` |
 | `android-apks` | `app-debug.apk` and `app-debug-androidTest.apk` the emulator job installed |
+| `android-release-apks` | OFF-07's `previous.apk`, `newer.apk`, `newer-androidTest.apk`, `newer-other-key.apk` (signed with throwaway keys; no keystore) and `apk-report.json` (ids, codes, signers, sizes against 150 MiB) |
 
 ## Run it yourself
 
@@ -95,9 +98,18 @@ npm ci && npm run build --workspace=web
 node --test scripts/ci/*.test.mjs
 (cd apps/android && ./gradlew testDebugUnitTest assembleDebug assembleDebugAndroidTest lint)
 node scripts/ci/check-apk-assets.mjs apps/android/app/build/outputs/apk/debug/app-debug.apk apps/web/dist
+# OFF-07's release pair: a throwaway key OUTSIDE the repository, two codes, a re-signed copy
+keytool -genkeypair -keystore /tmp/ci.jks -storetype PKCS12 -alias ludexa-ci -keyalg RSA -keysize 2048 -validity 3 -dname "CN=Ludexa CI throwaway" -storepass:env PASS -keypass:env PASS
+export ANDROID_KEYSTORE_FILE=/tmp/ci.jks ANDROID_KEYSTORE_PASSWORD="$PASS" ANDROID_KEY_ALIAS=ludexa-ci ANDROID_KEY_PASSWORD="$PASS"
+(cd apps/android && ./gradlew assembleRelease -Pludexa.testBuildType=release -Papp.versionCode=1 && cp app/build/outputs/apk/release/app-release.apk /tmp/previous.apk \
+  && ./gradlew assembleRelease assembleReleaseAndroidTest -Pludexa.testBuildType=release -Papp.versionCode=2)
+node scripts/ci/check-upgrade-apks.mjs /tmp/previous.apk apps/android/app/build/outputs/apk/release/app-release.apk
 # with an emulator or device (API 30+) attached; it turns airplane mode on and leaves it on:
 APK=apps/android/app/build/outputs/apk/debug/app-debug.apk \
 TEST_APK=apps/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk \
+RELEASE_PREVIOUS_APK=/tmp/previous.apk RELEASE_APK=apps/android/app/build/outputs/apk/release/app-release.apk \
+RELEASE_TEST_APK=apps/android/app/build/outputs/apk/androidTest/release/app-release-androidTest.apk \
+RELEASE_FOREIGN_APK=<the release APK re-signed with another key: apksigner sign --ks other.jks --out …> \
 OUT=android-evidence bash scripts/ci/android-offline-acceptance.sh
 node scripts/ci/check-off-gates.mjs android-evidence/junit
 ```
