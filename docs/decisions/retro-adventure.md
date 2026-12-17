@@ -75,7 +75,7 @@ The owner chose spec §3 profile 2 (2026-12-17).
 | Resume granularity | Level-start is the minimum, and Continue says *Resume from start of level*. Room-safe or exact only if #92 proves it. |
 | Modes | `classic`: 60 minutes of active play, guard strength 100 %, no skips. `relaxed`: no countdown failure, adjustable guard strength. `practice`: unlocked levels, free restart, no completion credit. |
 | Opposite directions | Resolve to neutral. |
-| Time | One monotonic active clock. Background, pause, menus, loading and device clock changes consume no campaign time (#90). |
+| Time | One monotonic active clock. Background, pause, menus, loading, cutscenes and device clock changes consume no campaign time (#90, §10). |
 
 ## 7. Smallest generic SDK seam (#84 decided; #96 proposed)
 
@@ -92,7 +92,7 @@ The SDK stays pure and turn-based. The adventure's durable state is a pure reduc
 | Question | Closed by |
 |---|---|
 | Does Phaser 2.6.2 run under Ludexa's CSP on current Chromium and Android WebView, and with WebGL or Canvas? | #79 |
-| Do cutscenes count toward Classic time? Verified against upstream behaviour. | #90 |
+| Do cutscenes count toward Classic time? Verified against upstream behaviour. | #90: **no**. See §10. |
 | Is room-safe or exact resume deterministic? | #92 |
 | Is the Gamepad API available in the Android System WebView, on a physical controller? | #89 built the source and the fallback (the settings say "Controllers can't be used here" where `navigator.getGamepads` is missing, and touch and keys go on). Tested on a fake Gamepad API only: a physical controller on desktop Chrome and in the WebView is **unverified** until #99's device run. |
 
@@ -129,3 +129,36 @@ The same test also exposed an `AudioContext.decodeAudioData` callback that fires
 Two checks now guard this:
 - `games/retro-adventure/e2e/disposal.e2e.mjs`: 0 `Phaser.Game` retained after 20 destroys and a forced collection.
 - `apps/web/e2e/retro-adventure.e2e.mjs`: the heap is sampled every 5 cycles.
+
+## 10. Campaign time and the modes (#90)
+
+**The clock.** `src/runtime/clock.ts` is the only campaign clock.
+- It advances by one world step (80 ms) each time the patched `Game.updateWorld` runs (`host.tick(80)`, patch 0002). The wall clock is never read: the upstream's `Date` start time and URL minutes are patched out.
+- One tick never adds more than one world step, and the value never decreases.
+- Phaser's timer (`time.events.loop(80, updateWorld)`) runs the loop at most once per rendered frame. It re-bases itself after a gap longer than its one-second cap, so a long frame or a return from the background is never paid out at once.
+- The world cadence does not follow the display rate. The library e2e (section 11) paces frames at 30 Hz and as fast as the container renders (about 65–75 frames/s: software rendering cannot reach 120). Both runs measured 989–991 ms of campaign time per wall second. A real 120 Hz display is **unverified** until #99.
+
+**What consumes time.** Only foreground play in the Game state.
+- **Pause and background:** the pause menu, a hidden page, a lost window focus and `pagehide` pause the Phaser game, so no world step runs. The e2e hides the page for 3 s; the clock moved only by the 400 ms of play after Resume.
+- **Loading and menus:** the Boot and Preloader states run no world step.
+- **Cutscenes: do not count.** This differs from the upstream web port. Upstream measures `new Date() - startTime`, so its countdown runs through cutscenes, between-level loading, a hidden tab and a closed page. Ludexa counts active play only, so a cutscene costs nothing. This is the same reason pause and background cost nothing.
+- **Device clock changes:** these cannot affect anything, because no wall time is read.
+
+**Durable time.** The save (schema version 2) holds `elapsedMs`, `clockStarted` and the mode's `rules`.
+- Each runtime starts from the saved value. The view copies the runtime's clock into the campaign (`clockSynced`, not a move) on pause, every 5 s of play, before every campaign event and on leaving.
+- The reducer keeps the larger value, so a restarted or stale runtime cannot wind it back.
+- A killed app loses at most the last 5 s of play, in the player's favour, and never repeats time.
+- A Classic timeout records the full 60 minutes.
+- Version 1 saves are upgraded with time zero and their mode's default rules.
+
+**Modes.** The rules are fixed when a campaign starts, from the mode and the profile's settings at that moment (`defaultOptions(mode, settings)`, `src/campaign/mode-settings.ts`). They are kept in the save and the result, and a save that claims Classic with other rules is refused.
+
+| Mode | Countdown | Guard strength | Counts as finished | Start level |
+|---|---|---|---|---|
+| Classic | 60 minutes of active play | 100 % | yes | 1 |
+| Relaxed | none (time is still recorded) | 25, 50, 75 (default) or 100 %, `relaxed.guardStrength` | yes | 1 |
+| Practice | none | 100 % | no | any level reached in Classic or Relaxed (`progress.highestLevel`), `practice.startLevel` |
+
+- A change to a mode setting applies to the next campaign. Display, audio and control changes apply immediately.
+- Free restart in Practice uses the runtime's `restartLevel`; the pause menu's Restart level comes with #93.
+

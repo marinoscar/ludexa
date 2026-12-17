@@ -33,6 +33,8 @@ export interface RuntimeSnapshot {
   readonly generation: number;
   readonly paused: boolean;
   readonly elapsedMs: number;
+  /** Whether the campaign clock has started (#90). */
+  readonly clockStarted: boolean;
   readonly probe: LegacyProbe | null;
   /** What the view last set; reapplied to every generation (#94 uses them). */
   readonly viewport: RuntimeViewport | null;
@@ -204,7 +206,7 @@ export function createAdventureRuntime(options: AdventureRuntimeOptions): Advent
     },
     snapshot() {
       if (destroyed || !session) return null;
-      return { sessionId, generation, paused: session.paused, elapsedMs: session.clock.elapsedMs(), probe: session.probe(), viewport, audio };
+      return { sessionId, generation, paused: session.paused, elapsedMs: session.clock.elapsedMs(), clockStarted: session.clock.started, probe: session.probe(), viewport, audio };
     },
     subscribe(listener) {
       if (destroyed) return () => undefined;

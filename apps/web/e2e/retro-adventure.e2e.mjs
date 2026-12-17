@@ -32,6 +32,9 @@
 // 10. A fake controller (#89): D-pad and stick (dead zone) move the hero, Start pauses, the
 //     menu moves with the D-pad and South, unplugging pauses, a remap is stored, the controls
 //     test lights actions from both devices; without the Gamepad API the settings say so.
+// 11. TIME-01 (#90): the campaign clock runs at the 80 ms world cadence whatever the display
+//     rate (measured with frames paced at 30 Hz and at up to 120 Hz), stops while hidden, and a
+//     pause and reload resume it where it was: the Classic countdown is never refilled.
 // Screenshots go to SHOTS_DIR (default e2e/results/retro-adventure/).
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -613,6 +616,94 @@ try {
     await b.goto(`${server.base}/play/retro-adventure`);
     check(await b.locator('[data-adventure-stage] canvas').waitFor({ timeout: 60000 }).then(() => true, () => false), 'and the game still starts');
     await bare.close();
+  }
+
+  // 11. The active clock (#90, TIME-01). Frames are paced by an init script at a chosen rate,
+  // so the measurement does not depend on the virtual display's own refresh.
+  {
+    const pace = (hz) => {
+      // One frame queue, as a display: every callback asked for runs in the next frame, and
+      // a frame comes every 1000/hz ms (counted once, however many callers there are).
+      let queue = new Map();
+      let next = 1;
+      window.__frames = 0;
+      setInterval(() => {
+        if (queue.size === 0) return;
+        const due = queue;
+        queue = new Map();
+        window.__frames += 1;
+        const now = performance.now();
+        for (const cb of due.values()) cb(now);
+      }, 1000 / hz);
+      window.requestAnimationFrame = (cb) => {
+        queue.set(next, cb);
+        return next++;
+      };
+      window.cancelAnimationFrame = (id) => queue.delete(id);
+    };
+    const clockOf = (p) => p.locator('[data-adventure-stage]').getAttribute('data-clock-ms').then((v) => Number(v ?? 0));
+    const rates = {};
+    let player;
+    let pg;
+    for (const hz of [30, 120]) {
+      const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+      await ctx.route('**/*', (route) => (new URL(route.request().url()).origin !== origin ? (offsite.push(route.request().url()), route.abort()) : route.continue()));
+      await ctx.addInitScript(pace, hz);
+      const p = await ctx.newPage();
+      p.on('pageerror', (e) => errors.push(String(e)));
+      await p.goto(`${server.base}/play/retro-adventure`);
+      await p.locator('[data-adventure-stage] canvas').waitFor({ timeout: 60000 });
+      await p.waitForFunction(() => Number(document.querySelector('[data-adventure-stage]')?.getAttribute('data-clock-ms') ?? 0) > 0, null, { timeout: 30000 });
+      const a = await p.evaluate(() => [Number(document.querySelector('[data-adventure-stage]').getAttribute('data-clock-ms')), performance.now(), window.__frames]);
+      await p.waitForTimeout(5000);
+      const b = await p.evaluate(() => [Number(document.querySelector('[data-adventure-stage]').getAttribute('data-clock-ms')), performance.now(), window.__frames]);
+      const wall = b[1] - a[1];
+      rates[hz] = { clock: (b[0] - a[0]) / wall, fps: ((b[2] - a[2]) * 1000) / wall };
+      console.log(`     ${hz} Hz pacing: ${rates[hz].fps.toFixed(1)} frames/s, clock ${(rates[hz].clock * 1000).toFixed(0)} ms per wall second`);
+      if (hz === 30) {
+        player = ctx;
+        pg = p;
+      } else await ctx.close();
+    }
+    // A software-rendered container draws at most about 65 frames a second, so "120 Hz" is as
+    // fast as it can go; a real 120 Hz display is unverified here. The two runs must still
+    // differ by at least 1.6 times in frames drawn for the comparison to mean anything.
+    check(rates[120].fps > 1.6 * rates[30].fps, `the two runs really render at different rates (${rates[30].fps.toFixed(0)} and ${rates[120].fps.toFixed(0)} frames/s)`);
+    const steady = (r) => r.clock > 0.85 && r.clock < 1.1;
+    check(steady(rates[30]) && steady(rates[120]) && Math.abs(rates[30].clock - rates[120].clock) < 0.1, `the clock advances one second per second of play at both frame rates (${(rates[30].clock * 1000).toFixed(0)} and ${(rates[120].clock * 1000).toFixed(0)} ms/s: the 80 ms world cadence)`);
+
+    // Hidden: the game pauses and the clock stops; it goes on from the same value on Resume.
+    const before = await clockOf(pg);
+    await pg.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    const menu = pg.locator('[data-pause-menu]');
+    check(await menu.waitFor({ timeout: 5000 }).then(() => true, () => false), 'hiding the page pauses the game');
+    await pg.waitForTimeout(3000);
+    await pg.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await pg.getByRole('button', { name: 'Resume' }).click();
+    await pg.waitForTimeout(400);
+    const after = await clockOf(pg);
+    check(after >= before && after - before < 1000, `three seconds hidden cost no campaign time (${before} → ${after} ms)`);
+
+    // Pause, then reload: the campaign resumes with its time, never from zero.
+    await pg.waitForTimeout(2000);
+    await pg.locator('[data-adventure-stage]').focus();
+    await pg.keyboard.press('Escape');
+    await menu.waitFor({ timeout: 5000 });
+    await pg.waitForTimeout(600);
+    const paused = await clockOf(pg);
+    await pg.reload();
+    await pg.locator('[data-adventure-stage] canvas').waitFor({ timeout: 60000 });
+    await pg.waitForFunction(() => Number(document.querySelector('[data-adventure-stage]')?.getAttribute('data-clock-ms') ?? 0) > 0, null, { timeout: 30000 });
+    const reloaded = await clockOf(pg);
+    check(paused > 2000 && reloaded >= paused && reloaded - paused < 1500, `a reload resumes the clock where the pause left it (${paused} → ${reloaded} ms): no refill`);
+    await pg.screenshot({ path: join(SHOTS, 'clock-resumed.png') });
+    await player.close();
   }
 
   check(errors.length === 0, `no page error (${errors.join(' | ') || 'none'})`);
