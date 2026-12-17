@@ -162,7 +162,7 @@ export function createAdventureRuntime(options: AdventureRuntimeOptions): Advent
           config,
           timed: start.timed,
           elapsedMs: checkpoint.elapsedMs,
-          input: { held: (a) => input.held(a), consume: (a) => input.consume(a) },
+          input: { held: (a) => input.held(a), consume: (a) => input.consume(a), beginTick: () => input.beginTick?.() },
           onEvent: (event) => forward(gen, start)(event),
         });
       } catch (error) {

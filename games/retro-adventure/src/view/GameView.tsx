@@ -10,7 +10,9 @@ import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { toCampaignAction } from '../campaign/actions';
 import type { CampaignAction, CampaignState } from '../campaign/engine';
 import { practicePackManifest, practicePackSource } from '../content/bundled';
-import { basicKeyboard } from '../input/keyboard-basic';
+import { createInputCore } from '../input/core';
+import { attachBasicKeyboard } from '../input/keyboard-basic';
+import { clearInputOnLifecycle } from '../input/lifecycle';
 import { createAdventureRuntime } from '../runtime/adapter';
 import { mountLegacySession } from '../runtime/legacy-runtime';
 import { preparePack } from '../runtime/pack';
@@ -34,8 +36,10 @@ export default function GameView({ state, dispatch, theme, manifest, onExit }: G
       loadPack: async () => preparePack(await practicePackSource()),
       mount: mountLegacySession,
     });
-    const keyboard = basicKeyboard(window);
-    runtime.setInput(keyboard);
+    const input = createInputCore();
+    runtime.setInput(input);
+    const detachKeyboard = attachBasicKeyboard(window, input);
+    const detachLifecycle = clearInputOnLifecycle(window, document, input);
     let lastLevel = Number.POSITIVE_INFINITY;
     const off = runtime.subscribe((event) => {
       if (event.type === 'ready') setPhase({ kind: 'playing' });
@@ -59,7 +63,9 @@ export default function GameView({ state, dispatch, theme, manifest, onExit }: G
       });
     return () => {
       off();
-      keyboard.dispose();
+      detachKeyboard();
+      detachLifecycle();
+      input.clear('exit');
       runtime.destroy();
     };
   }, [finished]);

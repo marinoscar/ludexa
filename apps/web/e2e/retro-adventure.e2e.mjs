@@ -99,9 +99,13 @@ try {
   check(await canvas.waitFor({ timeout: 60000 }).then(() => true, () => false), 'Play opens the game: the stage has a canvas');
   check(engine.some((p) => p.includes('phaser')) && engine.some((p) => p.includes('retro-legacy-princejs')), 'Phaser and the runtime load on entry');
   await page.waitForTimeout(1500);
+  // The arrow keys reach the hero through the input core (#85): the picture changes.
+  const still = await canvas.screenshot();
   await page.keyboard.down('ArrowRight');
   await page.waitForTimeout(1500);
   await page.keyboard.up('ArrowRight');
+  await page.waitForTimeout(300);
+  check(!(await canvas.screenshot()).equals(still), 'holding the right arrow moves the hero (the canvas changes)');
   await page.screenshot({ path: join(SHOTS, 'game.png') });
   check(!(await page.locator('[data-game="retro-adventure"] [role="alert"]').count()), 'the game started without an error');
 
