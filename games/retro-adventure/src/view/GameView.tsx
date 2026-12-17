@@ -4,24 +4,41 @@
  * mount, so React StrictMode's double mount and leaving for another game each
  * destroy the adapter they made; the adapter drops events of any session that
  * is no longer current.
+ *
+ * Keyboard (#86): the stage is a focusable surface that takes focus when the
+ * game is ready; keys are read there only, through the player's bindings
+ * (stored per profile). Esc, or the window losing focus, pauses: the pause
+ * menu takes focus (Resume first), and Resume gives it back to the stage.
  */
 import type { GameViewProps } from '@ludexa/game-sdk';
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 import { toCampaignAction } from '../campaign/actions';
 import type { CampaignAction, CampaignState } from '../campaign/engine';
 import { practicePackManifest, practicePackSource } from '../content/bundled';
 import { createInputCore } from '../input/core';
-import { attachBasicKeyboard } from '../input/keyboard-basic';
+import { BINDINGS_SETTING, parseBindings, serializeBindings, type KeyBindings } from '../input/bindings';
+import { keyLabel } from '../input/key-labels';
+import { attachKeyboard } from '../input/keyboard';
 import { clearInputOnLifecycle } from '../input/lifecycle';
 import { createAdventureRuntime } from '../runtime/adapter';
 import { mountLegacySession } from '../runtime/legacy-runtime';
 import { preparePack } from '../runtime/pack';
+import type { AdventureRuntime } from '../runtime/adapter';
+import { PauseMenu } from './PauseMenu';
+import { useLayoutMap } from './ControlsEditor';
 
 type Phase = { kind: 'loading' } | { kind: 'playing' } | { kind: 'error'; message: string };
 
-export default function GameView({ state, dispatch, theme, manifest, onExit }: GameViewProps<CampaignState, CampaignAction>): ReactElement {
+export default function GameView({ state, dispatch, services, theme, manifest, onExit }: GameViewProps<CampaignState, CampaignAction>): ReactElement {
   const host = useRef<HTMLDivElement>(null);
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' });
+  const [paused, setPaused] = useState(false);
+  const [bindings, setBindingsState] = useState<KeyBindings>(() => parseBindings(services.settings.get<unknown>(BINDINGS_SETTING, null)));
+  const bindingsRef = useRef(bindings);
+  bindingsRef.current = bindings;
+  const playing = useRef(false);
+  const control = useRef<{ runtime: AdventureRuntime; pause: () => void; resume: () => void } | null>(null);
+  const layout = useLayoutMap();
   const entry = useRef({ level: state.level, health: state.health, maxHealth: state.maxHealth, mode: state.mode });
   const finished = state.status !== 'playing';
   const dispatchRef = useRef(dispatch);
@@ -38,12 +55,39 @@ export default function GameView({ state, dispatch, theme, manifest, onExit }: G
     });
     const input = createInputCore();
     runtime.setInput(input);
-    const detachKeyboard = attachBasicKeyboard(window, input);
-    const detachLifecycle = clearInputOnLifecycle(window, document, input);
+    let ready = false;
+    let isPaused = false;
+    const pause = () => {
+      if (!ready || isPaused || runtime.destroyed) return;
+      isPaused = true;
+      playing.current = false;
+      input.suspend('pause');
+      runtime.pause();
+      setPaused(true);
+    };
+    const resume = () => {
+      if (!isPaused || runtime.destroyed) return;
+      isPaused = false;
+      input.resume();
+      runtime.resume();
+      playing.current = true;
+      setPaused(false);
+      container.focus({ preventScroll: true });
+    };
+    control.current = { runtime, pause, resume };
+    const detachKeyboard = attachKeyboard({ surface: container, core: input, bindings: () => bindingsRef.current, active: () => playing.current });
+    const offPause = input.onEdge((edge) => {
+      if (edge === 'pause') pause();
+    });
+    const detachLifecycle = clearInputOnLifecycle(window, document, input, () => pause());
     let lastLevel = Number.POSITIVE_INFINITY;
     const off = runtime.subscribe((event) => {
-      if (event.type === 'ready') setPhase({ kind: 'playing' });
-      else if (event.type === 'fatalError') setPhase({ kind: 'error', message: event.detail });
+      if (event.type === 'ready') {
+        ready = true;
+        playing.current = true;
+        setPhase({ kind: 'playing' });
+        container.focus({ preventScroll: true });
+      } else if (event.type === 'fatalError') setPhase({ kind: 'error', message: event.detail });
       const action = toCampaignAction(event, lastLevel);
       if (!action) return;
       dispatchRef.current(action);
@@ -62,7 +106,10 @@ export default function GameView({ state, dispatch, theme, manifest, onExit }: G
         if (!runtime.destroyed) setPhase({ kind: 'error', message: error instanceof Error ? error.message : String(error) });
       });
     return () => {
+      playing.current = false;
+      control.current = null;
       off();
+      offPause();
       detachKeyboard();
       detachLifecycle();
       input.clear('exit');
@@ -70,17 +117,44 @@ export default function GameView({ state, dispatch, theme, manifest, onExit }: G
     };
   }, [finished]);
 
+  const changeBindings = useCallback(
+    (next: KeyBindings) => {
+      setBindingsState(next);
+      void services.settings.set(BINDINGS_SETTING, serializeBindings(next));
+    },
+    [services.settings],
+  );
+  const hint = `${keyLabel(bindings.left[0] ?? 'ArrowLeft', layout)} and ${keyLabel(bindings.right[0] ?? 'ArrowRight', layout)} move, ${keyLabel(bindings.action[0] ?? 'ShiftLeft', layout)} for action, Esc pauses.`;
+
   const c = theme.colors;
   const button = { minHeight: 48, padding: '0 16px', background: c.primary, color: c.onPrimary, border: 0, borderRadius: 8 } as const;
   return (
     <div data-game="retro-adventure" role="region" aria-label={manifest.name} style={{ background: c.ground, color: c.text, minHeight: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, padding: 8 }}>
-      <div
-        ref={host}
-        data-adventure-stage
-        aria-label="Game screen"
-        role="img"
-        style={{ width: '100%', maxWidth: 960, aspectRatio: '8 / 5', background: '#000', display: phase.kind === 'error' || finished ? 'none' : 'block' }}
-      />
+      <div style={{ position: 'relative', width: '100%', maxWidth: 960, display: phase.kind === 'error' || finished ? 'none' : 'block' }}>
+        <div
+          ref={host}
+          data-adventure-stage
+          tabIndex={0}
+          role="application"
+          aria-roledescription="game"
+          aria-label="Game screen"
+          aria-describedby="adventure-keys-hint"
+          onPointerDown={(event) => event.currentTarget.focus({ preventScroll: true })}
+          style={{ width: '100%', aspectRatio: '8 / 5', background: '#000', outlineOffset: 2 }}
+        />
+        {paused && (
+          <PauseMenu
+            theme={theme}
+            bindings={bindings}
+            onBindingsChange={changeBindings}
+            onResume={() => control.current?.resume()}
+            onExit={onExit}
+          />
+        )}
+      </div>
+      <p id="adventure-keys-hint" style={{ margin: 0, color: c.muted, fontSize: 14, display: phase.kind === 'playing' && !finished ? 'block' : 'none' }}>
+        {hint}
+      </p>
       {phase.kind === 'loading' && !finished && <p role="status">Loading…</p>}
       {phase.kind === 'error' && (
         <div role="alert" style={{ textAlign: 'center' }}>

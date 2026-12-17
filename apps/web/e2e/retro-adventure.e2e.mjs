@@ -16,6 +16,10 @@
 //     after a forced garbage collection, no retained Phaser.Game or AudioContext; the heap is
 //     sampled every 5 cycles (CDP) and written to results.json. location.href ends where the
 //     navigation put it and the game itself adds no history entry.
+//  6. #86, the keyboard alone: Tab and Enter from the library to the game's page, the
+//     controls sheet (move "Move right" to L, stored for the profile), Play, the remapped key
+//     moves the hero, Esc pauses with focus on Resume, Enter resumes with focus back on the
+//     game screen, and the key hint names the player's keys.
 // Screenshots go to SHOTS_DIR (default e2e/results/retro-adventure/).
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -193,6 +197,86 @@ try {
   check(after.phaserGames === 0 && after.audioContexts === 0, 'no runtime instance retained after a new campaign, a profile switch and Solitaire');
   await page.screenshot({ path: join(SHOTS, 'solitaire-after.png') });
   writeFileSync(join(SHOTS, 'results.json'), `${JSON.stringify({ samples, after, maxCanvases }, null, 2)}\n`);
+
+  // 6. Keyboard only (#86): no click from here on.
+  const focusedName = () =>
+    page.evaluate(() => {
+      const el = document.activeElement;
+      return el ? (el.getAttribute('aria-label') ?? el.textContent ?? '').trim() : '';
+    });
+  const tabTo = async (pattern, max = 80) => {
+    const seen = [];
+    for (let i = 0; i < max; i += 1) {
+      const name = await focusedName();
+      if (pattern.test(name)) return true;
+      seen.push(name.slice(0, 40));
+      await page.keyboard.press('Tab');
+    }
+    if (pattern.test(await focusedName())) return true;
+    console.log(`     Tab passed: ${[...new Set(seen)].join(' | ')}`);
+    return false;
+  };
+  await page.goto(`${server.base}/`);
+  await page.getByRole('article', { name: 'Retro Adventure' }).waitFor({ timeout: 30000 });
+  check(await tabTo(/^About Retro Adventure$/), 'Tab reaches the game’s page link in the library');
+  await page.keyboard.press('Enter');
+  const details = await page
+    .getByRole('heading', { level: 1, name: 'Retro Adventure' })
+    .waitFor({ timeout: 30000 })
+    .then(() => true, () => false);
+  if (!details) await page.screenshot({ path: join(SHOTS, 'keyboard-details-missing.png') });
+  check(details && /\/games\/retro-adventure/.test(page.url()), `Enter opens the game’s page (${page.url()}, h1: ${(await page.locator('h1').allTextContents()).join(' / ')})`);
+  check(await tabTo(/^Retro Adventure settings$/), 'Tab reaches the game’s settings button');
+  await page.keyboard.press('Enter');
+  const sheet = page.getByRole('dialog', { name: 'Retro Adventure controls' });
+  check(await sheet.waitFor({ timeout: 30000 }).then(() => true, () => false), 'Enter opens the controls sheet');
+  check(await tabTo(/^Move right, key 1: Right arrow/, 30), 'Tab reaches the Move right key');
+  await page.keyboard.press('Enter');
+  check(/^Press a key for Move right/.test(await focusedName()), 'Enter waits for a new key, with focus on it');
+  await page.keyboard.press('KeyL');
+  check((await sheet.locator('[data-controls-notice]').textContent()).includes('Move right: L'), 'L is now Move right (the sheet says so)');
+  await page.screenshot({ path: join(SHOTS, 'keyboard-controls-sheet.png') });
+  await page.keyboard.press('Escape');
+  check(await sheet.waitFor({ state: 'detached', timeout: 10000 }).then(() => true, () => false), 'Esc closes the sheet');
+  check(await tabTo(/^(Play|Resume) Retro Adventure, Relaxed$/), 'Tab reaches Play, Relaxed');
+  await page.keyboard.press('Enter');
+  const stage = page.locator('[data-adventure-stage]');
+  check(await page.locator('[data-adventure-stage] canvas').waitFor({ timeout: 60000 }).then(() => true, () => false), 'Enter starts the game');
+  check(await page.waitForFunction(() => document.activeElement?.hasAttribute('data-adventure-stage'), undefined, { timeout: 30000 }).then(() => true, () => false), 'the game screen takes focus when play starts');
+  check(/^L and .* move|Left arrow and L move/.test((await page.locator('#adventure-keys-hint').textContent()) ?? ''), `the key hint names the remapped key (${await page.locator('#adventure-keys-hint').textContent()})`);
+  await page.waitForTimeout(1200);
+  const before = await stage.locator('canvas').screenshot();
+  await page.keyboard.down('KeyL');
+  await page.waitForTimeout(1500);
+  await page.keyboard.up('KeyL');
+  await page.waitForTimeout(300);
+  check(!(await stage.locator('canvas').screenshot()).equals(before), 'the remapped L moves the hero (the canvas changes)');
+  await page.keyboard.press('Escape');
+  const pauseMenu = page.getByRole('dialog', { name: 'Paused' });
+  check(await pauseMenu.waitFor({ timeout: 10000 }).then(() => true, () => false), 'Esc opens the pause menu');
+  check((await focusedName()) === 'Resume', 'the pause menu takes focus on Resume');
+  await page.screenshot({ path: join(SHOTS, 'keyboard-paused.png') });
+  const frozen = await stage.screenshot();
+  await page.keyboard.down('KeyL');
+  await page.waitForTimeout(1000);
+  await page.keyboard.up('KeyL');
+  check((await stage.screenshot()).equals(frozen), 'the game does not move while paused, even with a key held');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter'); // Controls
+  check(await pauseMenu.getByRole('button', { name: /^Move right, key 1: L/ }).isVisible(), 'Controls in the pause menu shows the profile’s keys');
+  await page.keyboard.press('Shift+Tab');
+  check((await focusedName()) === 'Resume', 'Shift+Tab moves back to Resume inside the menu');
+  await page.keyboard.press('Shift+Tab');
+  check((await page.evaluate(() => document.activeElement?.closest('[data-pause-menu]') !== null)), 'Shift+Tab from the first control wraps inside the menu');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  check(await pauseMenu.waitFor({ state: 'detached', timeout: 10000 }).then(() => true, () => false), 'Enter on Resume closes the menu');
+  check(await page.evaluate(() => document.activeElement?.hasAttribute('data-adventure-stage') ?? false), 'resume gives focus back to the game screen');
+  const resumed = await stage.locator('canvas').screenshot();
+  await page.keyboard.down('KeyL');
+  await page.waitForTimeout(1200);
+  await page.keyboard.up('KeyL');
+  check(!(await stage.locator('canvas').screenshot()).equals(resumed), 'after resume the keys drive the hero again');
 
   check(errors.length === 0, `no page error (${errors.join(' | ') || 'none'})`);
   check(offsite.length === 0, `no request left the dev server (${offsite.join(', ') || 'none'})`);

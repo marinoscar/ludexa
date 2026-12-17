@@ -25,12 +25,15 @@ any restricted file.
 | `src/campaign/` | The campaign as the Game SDK sees it (#84): `state.ts` (nine data fields, a strict validator), `codec.ts` (save version 1), `engine.ts` (the pure reducer over runtime checkpoint events), `actions.ts` (runtime events to actions). One event is one committed revision. |
 | `src/content/bundled.ts` | The Practice pack bundled with the game: every file is a build asset (web bundle, APK, precache), read through the resolver. Imported only by the view. |
 | `src/content/availability.ts` | The library card's line: "Practice levels included · Import your game files" until the player's files are on the device; never "ready" without them. |
-| `src/view/GameView.tsx` | The view, loaded on Play: owns one runtime adapter per mount (StrictMode-safe), forwards campaign events, destroys the adapter on leave. Input goes through the input core. |
+| `src/view/GameView.tsx` | The view, loaded on Play: owns one runtime adapter per mount (StrictMode-safe), forwards campaign events, destroys the adapter on leave. Input goes through the input core; the stage is the focusable game screen the keyboard listens on. |
 | `src/input/core.ts` | The input core (#85): per-source held sets unioned, opposite directions resolve to neutral, a short tap is latched for one tick, edges (info, continue, pause) are latched until consumed, `clear`/`suspend` drop everything so nothing replays. The runtime calls `beginTick()` once per 80 ms simulation tick (`host.tick`), before the hero reads `held`. |
-| `src/input/keyboard-basic.ts`, `lifecycle.ts` | The classic keys as a source (until #86's full keyboard), and clearing on blur, pagehide, a hidden page and orientation change. |
+| `src/input/bindings.ts`, `key-labels.ts`, `keyboard.ts` | The keyboard (#86): bindings by `KeyboardEvent.code` (classic arrows and either Shift, optional W A S D, at most two keys per action, a key on one action only, Esc always pauses, Tab, modifiers, function and system keys never bound), stored per profile as `game.retro-adventure.keyboard.bindings`; labels from the player's layout (`navigator.keyboard.getLayoutMap`); a source that listens on the focused game screen only, while playing, never takes a key with Ctrl, Alt or Meta or one typed in a field. |
+| `src/input/lifecycle.ts` | Clears the core on blur, pagehide, a hidden page and orientation change, and pauses on the first two. |
+| `src/view/ControlsEditor.tsx`, `SettingsView.tsx`, `PauseMenu.tsx` | The controls editor (change a key, conflict and no-key warnings, W A S D, reset to classic), on the game's page (settings sheet) and in the pause menu. Esc or a lost window focus pauses; the menu takes focus on Resume and keeps Tab inside; Resume gives focus back to the game screen. |
 | `scripts/generate-fixture-pack.mjs` | Generates `fixtures/pack-original/`, the original **Practice pack** (CC0): flat art, a 3×5 font, synthesised tones, reduced animation tables and three small levels, using only names from the engine code. |
 | `e2e/disposal.e2e.mjs` | INT-02: 20 mounts and destroys per renderer in headful Chromium under the Android CSP. |
 | `e2e/play.e2e.mjs` | The Practice pack plays: level 1 completes through its exit, spikes kill on level 2, the gate room renders. |
+| `e2e/keyboard.e2e.mjs` | IN-01: real key presses through the keyboard source and the input core reach the hero (run, jump, running jump, careful step with either Shift, taps, remap, pause, focus loss), and a text field, Tab or a Ctrl shortcut never does. |
 
 ## Commands
 
@@ -41,6 +44,7 @@ npm run test:unit --workspace=@ludexa/game-retro-adventure     # includes the --
 node games/retro-adventure/scripts/generate-fixture-pack.mjs   # regenerate the Practice pack (--check to verify)
 xvfb-run -a node games/retro-adventure/e2e/disposal.e2e.mjs    # NODE_PATH must hold Playwright
 xvfb-run -a node games/retro-adventure/e2e/play.e2e.mjs        # screenshots in e2e/results/
+xvfb-run -a node games/retro-adventure/e2e/keyboard.e2e.mjs    # IN-01
 ```
 
 ## The Practice pack
