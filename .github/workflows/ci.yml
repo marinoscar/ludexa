@@ -142,6 +142,12 @@ jobs:
           name: retro-practice-e2e
           path: ${{ runner.temp }}/shots/retro-practice
           if-no-files-found: ignore
+      # Retro Adventure in the library (#82): the card, the lazy engine load, Play and Back.
+      - name: Retro Adventure library e2e (headful, xvfb)
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+          SHOTS_DIR: ${{ runner.temp }}/shots/retro-library
+        run: npm run e2e:retro-adventure --workspace=web
       - name: Upload shell e2e evidence
         if: always()
         uses: actions/upload-artifact@v4

@@ -7,7 +7,7 @@
  */
 import { isSafePackPath, PackManifestError, verifyPackFile, webCryptoSha256, type PackManifest, type Sha256 } from '../content/manifest';
 import type { PackSource } from './pack';
-import { readLocalAsset } from './local-asset';
+import { readBundledAsset } from './local-asset';
 
 export type AssetKeyProblem = 'remote' | 'traversal' | 'not_allowed' | 'unknown';
 
@@ -59,5 +59,5 @@ export function manifestPackSource(manifest: PackManifest, read: ReadBytes, sha2
 export function bundledPackSource(manifest: PackManifest, urls: Readonly<Record<string, string>>, sha256: Sha256 = webCryptoSha256): PackSource {
   const missing = manifest.files.map((f) => f.path).filter((p) => !(p in urls));
   if (missing.length > 0) throw new PackManifestError('not_listed', `no bundled URL for ${missing[0]}`);
-  return manifestPackSource(manifest, (path) => readLocalAsset(urls[path]!), sha256);
+  return manifestPackSource(manifest, (path) => readBundledAsset(urls[path]!), sha256);
 }

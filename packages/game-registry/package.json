@@ -15,6 +15,7 @@
     "check:types": "tsc --noEmit -p ."
   },
   "dependencies": {
+    "@ludexa/game-retro-adventure": "*",
     "@ludexa/game-sdk": "*",
     "@ludexa/game-solitaire": "*",
     "@ludexa/game-test-game": "*",

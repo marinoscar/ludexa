@@ -148,6 +148,23 @@ export interface GameModule<State = unknown, Action = unknown, Options = unknown
    * yet. Pure.
    */
   readonly resultsSummary?: (results: readonly GameResultRecord[], settings: Pick<GameSettings, 'get'>) => string | null;
+  /**
+   * What the library card says about playing it now (#82), read from this device only,
+   * never the network. Optional: a game with everything bundled omits it.
+   */
+  readonly availability?: () => Promise<GameAvailability>;
+}
+
+/**
+ * Whether a game can be played now, as its library card says it. For a game whose
+ * content the player brings (an imported file), `ready` is false until it is there;
+ * the card never claims more than `label` says. Data only: the shell shows it.
+ */
+export interface GameAvailability {
+  /** One short line for the card, for example "Import your game files". */
+  readonly label: string;
+  /** True when every mode plays with what is on this device. */
+  readonly ready: boolean;
 }
 
 /** The mode and options a host opens a game with (`newGameSetup`). */
