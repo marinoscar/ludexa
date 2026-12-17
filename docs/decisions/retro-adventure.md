@@ -109,7 +109,7 @@ The spike ran the pinned upstream, unchanged, from a local static server that se
 | Network | No request left the origin. | #81 makes this a test with interception. |
 | Known vulnerabilities | `npm audit` on `phaser@2.6.2` alone: **found 0 vulnerabilities** (2026-12-17). | Pin exactly. Renovate must not upgrade it without a new audit; Phaser 3 is not a drop-in replacement. |
 | Deprecated APIs | Vendor-prefixed fallbacks (`webkitAudioContext`, `mozRequestAnimationFrame`) are unused on current engines. Canvas2D warns `willReadFrequently` on `getImageData` (a performance hint only). | Accept. |
-| Global side effects | Phaser registers window `resize`, `blur`/`focus`, `visibilitychange`, keyboard listeners on `window` and a RAF loop, and installs `window.Phaser` and `window.PIXI`. | #80 scopes keyboard capture to the game surface and proves `game.destroy()` plus Ludexa's own teardown leave no listener, timer or canvas behind (20-cycle test). |
+| Global side effects | Phaser registers window `resize`, `blur`/`focus`, `visibilitychange`, keyboard listeners on `window` and a RAF loop, and installs `window.Phaser` and `window.PIXI`. | #80 stops Phaser's own keyboard at boot and #86 scopes Ludexa's keyboard capture to the focused game screen and proves `game.destroy()` plus Ludexa's own teardown leave no listener, timer or canvas behind (20-cycle test). |
 | Web Audio | The context starts suspended until a user gesture; upstream resumes it on the first input. | Keep: the Play button is the gesture (#93/#94). |
 | Android System WebView | **Unverified here**: this container has no KVM, so no emulator runs locally. | The Android CI workflow's emulator run covers it once the engine is in the APK (#97). Until then the claim is not made. |
 

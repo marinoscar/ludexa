@@ -88,6 +88,7 @@ export async function mountLegacySession(options: MountOptions): Promise<LegacyS
   const scheduler: PausableScheduler = createScheduler();
   const clock = createActiveClock(options.elapsedMs ?? 0, options.config.clockStarted);
   let destroyed = false;
+  let emitting = 0; // engine events being delivered (destroy() may be called from one)
   let paused = false;
   let game: PhaserGame | null = null;
 
@@ -101,9 +102,28 @@ export async function mountLegacySession(options: MountOptions): Promise<LegacyS
     container: options.container,
     classicGestures: options.classicGestures,
     onEvent: (event) => {
-      if (!destroyed) options.onEvent(event);
+      if (destroyed) return;
+      emitting += 1;
+      try {
+        options.onEvent(event);
+      } finally {
+        emitting -= 1;
+      }
     },
   });
+
+  function teardown(g: PhaserGame): void {
+    if (!g.isBooted) {
+      // Phaser boots on a later tick; marking it booted makes that boot a no-op.
+      g.isBooted = true;
+      releaseGameReferences(g);
+      return;
+    }
+    g.destroy();
+    g.canvas?.remove();
+    (g as { cache?: unknown }).cache = INERT_CACHE;
+    releaseGameReferences(g);
+  }
 
   const prince = factory.create(Phaser, control.host);
   const boot = prince.Boot.prototype as { preload: (this: { game: PhaserGame }) => void; create: (this: { game: PhaserGame }) => void };
@@ -156,17 +176,16 @@ export async function mountLegacySession(options: MountOptions): Promise<LegacyS
       const g = game;
       game = null;
       if (!g) return;
-      if (!g.isBooted) {
-        // Phaser boots on a later tick; marking it booted makes that boot a no-op.
-        g.isBooted = true;
-        releaseGameReferences(g);
+      // Called from inside an engine event (the host ends the session on campaignCompleted):
+      // the engine's own call goes on after the event returns (it resets its state and sound),
+      // so Phaser is torn down once that call has returned, not under it.
+      if (emitting > 0) {
+        queueMicrotask(() => teardown(g));
         return;
       }
-      g.destroy();
-      g.canvas?.remove();
-      (g as { cache?: unknown }).cache = INERT_CACHE;
-      releaseGameReferences(g);
+      teardown(g);
     },
+
     stats() {
       return { pendingTimers: scheduler.pending(), booted: Boolean(game?.isBooted) };
     },
