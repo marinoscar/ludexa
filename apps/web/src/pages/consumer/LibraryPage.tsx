@@ -1,9 +1,10 @@
 import { Alert, Box, Button, Card, CardContent, Stack, Typography } from '@mui/material';
 import { getGame, listGames } from '@ludexa/game-registry';
 import type { GameSession } from '@ludexa/local-storage';
-import type { ReactElement } from 'react';
+import { useEffect, type ReactElement } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 
+import { preloadGameViews } from '../../services/gameViews';
 import { playPath, useActiveSessions } from '../../services/sessions';
 import { relativeTime } from '../../services/time';
 import { GameCard } from './GameCard';
@@ -41,10 +42,17 @@ function ResumeCard({ session }: { session: GameSession }): ReactElement | null 
   );
 }
 
+/** The performance mark set when the library is first interactive (the cold-start measurement reads it). */
+export const LIBRARY_INTERACTIVE_MARK = 'ludexa:library-interactive';
+
 /** The home: games in progress first, then every game in this build. */
 export function LibraryPage(): ReactElement {
   const { sessions, setAside } = useActiveSessions();
   const games = listGames();
+  useEffect(() => {
+    if (performance.getEntriesByName(LIBRARY_INTERACTIVE_MARK).length === 0) performance.mark(LIBRARY_INTERACTIVE_MARK);
+    preloadGameViews();
+  }, []);
   return (
     <Stack spacing={4}>
       <Typography variant="h4" component="h1">

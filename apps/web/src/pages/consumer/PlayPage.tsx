@@ -2,10 +2,11 @@ import ArrowBackRounded from '@mui/icons-material/ArrowBackRounded';
 import ReplayRounded from '@mui/icons-material/ReplayRounded';
 import { Alert, Box, Button, CircularProgress, IconButton, Stack, Typography } from '@mui/material';
 import { getGame, type AnyGameModule } from '@ludexa/game-registry';
-import type { GameViewProps, SessionSnapshot, ViewComponent } from '@ludexa/game-sdk';
+import type { GameViewProps, SessionSnapshot } from '@ludexa/game-sdk';
 import { useEffect, useState, type ComponentType, type ReactElement } from 'react';
 import { Link as RouterLink, useParams, useSearchParams } from 'react-router-dom';
 
+import { loadGameView } from '../../services/gameViews';
 import { openPlaySession, type PlaySession } from '../../services/playSession';
 import { useProfiles } from '../../services/profiles';
 import { focusStyles, SkipLink } from '../../shell/ConsumerShell';
@@ -13,15 +14,10 @@ import { GameNotFound } from './GameDetailsPage';
 
 export const STORAGE_FAILURE_NOTICE = "Progress can't be saved on this device right now.";
 
-type AnyView = ViewComponent<GameViewProps<unknown, unknown>>;
-
 interface Loaded {
   readonly session: PlaySession;
   readonly View: ComponentType<GameViewProps<unknown, unknown>>;
 }
-
-/** Remembers the view of each game once loaded (it is bundled; loading is only deferred). */
-const views = new Map<string, AnyView>();
 
 /**
  * Runs one game, full-bleed in the game's own colours, with minimal chrome
@@ -64,7 +60,6 @@ function GameRunner({ game }: { game: AnyGameModule }): ReactElement {
     setFailed(false);
     void (async () => {
       try {
-        const cached = views.get(manifest.id);
         const [opened, View] = await Promise.all([
           openPlaySession({
             game,
@@ -74,9 +69,8 @@ function GameRunner({ game }: { game: AnyGameModule }): ReactElement {
             onStorageFailure: () => live && setStorageFailed(true),
             onSnapshot: (next) => live && setSnapshot(next),
           }),
-          cached ? Promise.resolve(cached) : game.loadView().then((m) => m.default as AnyView),
+          loadGameView(game),
         ]);
-        views.set(manifest.id, View);
         session = opened;
         if (!live) return;
         setSnapshot(opened.controller.getSnapshot());
@@ -182,7 +176,7 @@ function GameRunner({ game }: { game: AnyGameModule }): ReactElement {
             Play again
           </Button>
           <Button component={RouterLink} to="/" sx={{ minHeight: 48, color: c.text }}>
-            Back to the library
+            Library
           </Button>
         </Box>
       )}

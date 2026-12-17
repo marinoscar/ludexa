@@ -36,7 +36,14 @@ export function StatusChip(): ReactElement {
           label={status.label}
           aria-label={`${status.label}. ${status.description}`}
           data-status={status.kind}
-          sx={{ maxWidth: '100%', color: 'text.secondary', borderColor: 'divider' }}
+          // Between 600 and 900 px the top bar also holds the navigation: the chip shows its icon only.
+          sx={{
+            maxWidth: '100%',
+            color: 'text.secondary',
+            borderColor: 'divider',
+            '& .MuiChip-label': { display: { xs: 'block', sm: 'none', md: 'block' } },
+            '& .MuiChip-icon': { mr: { sm: '5px', md: '-6px' } },
+          }}
         />
       </Tooltip>
     </Stack>

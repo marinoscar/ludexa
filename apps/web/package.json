@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest",
     "test:run": "vitest run",
-    "check:offline-assets": "node scripts/check-no-external.mjs"
+    "check:offline-assets": "node scripts/check-no-external.mjs",
+    "e2e:shell": "xvfb-run -a node e2e/shell.e2e.mjs"
   },
   "dependencies": {
     "@app/shared": "*",
