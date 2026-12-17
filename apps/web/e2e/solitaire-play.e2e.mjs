@@ -282,6 +282,11 @@ async function interactions(browser, base, size) {
     const before = await facts(page);
     await tapAt(page, size, await page.getByRole('button', { name: 'Undo' }).first().boundingBox().then((b) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 })));
     await waitMoves(page, before.moves - 1).catch(() => undefined);
+    // The live region is written after the board re-renders, so the move counter can change
+    // a frame before the announcement does: wait for the announcement itself.
+    await page
+      .waitForFunction(() => /^Undo: /.test((document.querySelector('[data-announce]')?.textContent ?? '').replace(/\u200b/g, '')), null, { timeout: 2000 })
+      .catch(() => undefined);
     const after = await facts(page);
     check(after.moves === before.moves - 1 && /^Undo: /.test(after.announced), `${label}: Undo takes the last move back ("${after.announced}")`);
     await page.focus('[data-pile][tabindex="0"]');
