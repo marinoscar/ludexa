@@ -2,6 +2,8 @@ import { buildDatabaseUrl } from '@marinoscar/platform-api/core';
 import { identityConfiguration } from '@marinoscar/platform-api/identity';
 import { jobsConfiguration } from '@marinoscar/platform-api/jobs';
 
+import { SESSION_REFRESH_TTL_DAYS } from '../session/session-lifetime';
+
 /**
  * The app's configuration tree (`ConfigService`). The platform slices read
  * their own keys from it, so each slice's `*Configuration(env)` is spread in
@@ -12,13 +14,19 @@ export default () => {
   const databaseUrl = buildDatabaseUrl(process.env);
   // Prisma's driver adapter and the CLI read the same URL.
   process.env.DATABASE_URL = databaseUrl;
+  const identity = identityConfiguration(process.env);
 
   return {
     nodeEnv: process.env.NODE_ENV || 'development',
     port: parseInt(process.env.PORT || '3000', 10),
     appUrl: process.env.APP_URL || 'http://localhost:3535',
     database: { url: databaseUrl },
-    ...identityConfiguration(process.env),
+    ...identity,
+    // Ludexa's sign-in lasts 180 days, renewed on every refresh (#13,
+    // src/session/session-lifetime.ts). A product rule: the platform's
+    // JWT_REFRESH_TTL_DAYS (14 in the generated .env.example) is not read for
+    // it. The access token stays JWT_ACCESS_TTL_MINUTES (15) long.
+    jwt: { ...identity.jwt, refreshTtlDays: SESSION_REFRESH_TTL_DAYS },
     ...jobsConfiguration(process.env),
     // Storage LIMITS (read by the storage slice when it is enabled): how large
     // an upload may be, which media types are allowed (empty allows every

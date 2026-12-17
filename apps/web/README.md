@@ -25,7 +25,7 @@ Path routes (`createBrowserRouter`, `src/routes.tsx`). The same build runs on th
 | `/stats`, `/achievements` | The active profile's results and unlocks on this device | consumer |
 | `/profiles` | List, add, rename and switch local profiles | consumer |
 | `/settings` | Theme, profile, Account, about/version | consumer |
-| `/account` | "Sign in to back up your progress (optional)"; signed in: link to account settings | account (lazy) |
+| `/account` | Settings → Account: optional sign-in; signed in: backup status, "Sync now", which profiles are backed up, sign out; after the session ended: "Sign in again" (docs/accounts.md) | account (lazy) |
 | `/account/settings/...`, `/account/notes` | The EAB per-user settings hub and its pages (tokens, connected apps, notifications, profile, danger zone, ...) | account (lazy) |
 | `/admin`, `/admin/settings/...` | Administration: signed in **and** holding an administrator permission (`src/account/adminPermissions.ts`); each page also checks its own | account (lazy) |
 | `/login`, `/auth/callback`, `/activate`, `/oauth/*` | Sign-in, device activation, OAuth consent and error | account (lazy) |
@@ -34,8 +34,9 @@ Any other path goes to the library.
 
 ## Two modules: consumer and account
 
-- **Consumer** (`src/routes.tsx`, `src/shell/`, `src/pages/consumer/`, `src/services/`): the launch path. It imports no API client, mounts no `AuthProvider` and makes no network request. `src/__tests__/consumerNoApi.test.tsx` renders `/`, `/settings`, `/play/test-game`, `/stats` and `/profiles` with `fetch` and `XMLHttpRequest` spied, and proves neither `src/account/AccountApp.tsx` nor `src/api.ts` is even imported until the player opens Settings → Account.
-- **Account** (`src/account/AccountApp.tsx`, loaded with `React.lazy` by `src/account/AccountGate.tsx`, the router's catch-all): the EAB starter app, unchanged in substance: `AuthProvider`, the identity pages, the platform shell, the two settings hubs (`src/config/`), the admin pages and the optional slices (`src/slices/`, set up when the module loads). Only it imports `src/api.ts`. The packaged per-user cards point at `/settings/...`; `src/config/accountPaths.ts` (`underAccount`) moves them under `/account/settings/...`. Issue #13 builds the real sign-in and linking here.
+- **Consumer** (`src/routes.tsx`, `src/shell/`, `src/pages/consumer/`, `src/services/`): the launch path. It imports no API client, mounts no `AuthProvider` and makes no network request. `src/__tests__/consumerNoApi.test.tsx` renders `/`, `/settings`, `/play/test-game`, `/stats` and `/profiles` with `fetch` and `XMLHttpRequest` spied, and proves neither `src/account/AccountApp.tsx` nor `src/api.ts` is even imported until the player opens Settings → Account (on a device that never signed in).
+- **Backup sync** (`src/sync/`, `src/services/backup.ts`): on a device where the player signed in, `SyncBoot` imports the sync runtime (and with it `src/api.ts`) in the background, 1.5 s after the first render and when the browser is idle; nothing waits for it and a failure only changes the status Settings shows. See [docs/accounts.md](../../docs/accounts.md).
+- **Account** (`src/account/AccountApp.tsx`, loaded with `React.lazy` by `src/account/AccountGate.tsx`, the router's catch-all): the EAB starter app, unchanged in substance: `AuthProvider`, the identity pages, the platform shell, the two settings hubs (`src/config/`), the admin pages and the optional slices (`src/slices/`, set up when the module loads). Only it and the backup sync runtime import `src/api.ts`. The packaged per-user cards point at `/settings/...`; `src/config/accountPaths.ts` (`underAccount`) moves them under `/account/settings/...`.
 
 ## The consumer shell
 
@@ -74,7 +75,8 @@ Any other path goes to the library.
 ### Status hooks (for #9 and #22)
 
 - `useOfflineStatus()` → `{ kind, label, description }`: `Offline ready` only when storage is usable **and** the precache source reports `true`; `Saved on this device` when storage is usable; `Not saving` when it is not. Never an error colour or dialog. The PWA (#9) calls `setPrecacheSource({ get, subscribe })` with its precache state (`true`, `false` or `null` for unknown).
-- `usePendingSync()` → the pending count, or `null` (shown only when not `null`). Cloud sync (#22) calls `setPendingSyncSource(...)` once the player is signed in (#13), and `setPendingSyncSource(null)` on sign-out.
+- `usePendingSync()` → the pending count, or `null` (shown only when not `null`). `src/services/backup.ts` plugs it in while this device backs up with an account, and removes it on sign-out.
+- `useBackupView()` → `{ account, status }`: the device's account (id and name, never a token) and the sync status; `backupSummary(view)` is the Account row's one line in Settings ("Sign in again to resume backup" after the session ended).
 
 ## How a game is mounted
 
@@ -134,4 +136,12 @@ Headful Chromium (never headless) against the Vite dev server on port 5311 (or `
 
 ```bash
 NODE_PATH=/path/to/node_modules npm run e2e:solitaire-board --workspace=web
+
+## End-to-end: backup with a revoked session (`e2e/backup.e2e.mjs`)
+
+Headful Chromium against `vite preview` (port 5312), with a fake API served by Playwright's request routing (no server, no OAuth provider, no real account). Signed in, Settings → Account links Player 1 after explaining what is uploaded and backs up its finished game; then every refresh and sync answers 401 (revoked). After a reload, Tally starts, plays to the end and saves; no dialog appears and nothing navigates to a sign-in page; Settings says "Sign in again to resume backup" and Account offers "Sign in again"; both games are kept. Screenshots and `results.json` go to `e2e/results/backup/`.
+
+```bash
+npm run build --workspace=web
+NODE_PATH=/path/to/node_modules npm run e2e:backup --workspace=web
 ```

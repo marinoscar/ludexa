@@ -13,6 +13,7 @@
     "check:offline-assets": "node scripts/check-no-external.mjs",
     "e2e:shell": "xvfb-run -a -s \"-screen 0 1920x1080x24\" node e2e/shell.e2e.mjs",
     "e2e:solitaire-board": "xvfb-run -a -s \"-screen 0 1920x1080x24\" node e2e/solitaire-board.e2e.mjs",
+    "e2e:backup": "xvfb-run -a -s \"-screen 0 1920x1080x24\" node e2e/backup.e2e.mjs",
     "e2e:pwa": "xvfb-run -a -s \"-screen 0 1920x1080x24\" node e2e/pwa.e2e.mjs"
   },
   "dependencies": {
@@ -22,6 +23,7 @@
     "@emotion/styled": "^11.14.1",
     "@fontsource/bricolage-grotesque": "^5.3.2",
     "@fontsource/dm-sans": "^5.3.1",
+    "@ludexa/cloud-sync": "^0.1.0",
     "@ludexa/game-registry": "^0.1.0",
     "@ludexa/game-sdk": "^0.1.0",
     "@ludexa/local-storage": "^0.1.0",
