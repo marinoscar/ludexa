@@ -69,7 +69,11 @@ class LifecycleTest {
     fun backWalksTheWebHistoryFirst() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.awaitLibrary()
-            scenario.js("history.pushState({}, '', '/stats'); history.pushState({}, '', '/achievements')")
+            // Two client-side navigations by real taps on the shell's navigation, as a player makes them.
+            scenario.tap("a[href=\"/stats\"]")
+            scenario.awaitTrue("location.pathname === '/stats'", timeoutMs = 5_000)
+            scenario.tap("a[href=\"/achievements\"]")
+            scenario.awaitTrue("location.pathname === '/achievements'", timeoutMs = 5_000)
             SystemClock.sleep(500)
             scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
             scenario.awaitTrue("location.pathname === '/stats'", timeoutMs = 5_000)
