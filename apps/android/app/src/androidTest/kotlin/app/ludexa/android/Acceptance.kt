@@ -188,6 +188,30 @@ fun ActivityScenario<MainActivity>.open(path: String) {
 }
 
 /**
+ * What the player sees of [game] (`main#game`'s text), read once the view is on screen and has
+ * stayed there for half a second. The system can relaunch the activity on its own (right after
+ * a reboot, a resources change, `Config changes=80000000`, which no `configChanges` opts out
+ * of): the WebView reloads the page and the game resumes. A read that lands mid-reload, or a
+ * screen that is gone again by the time it was read, is read again; it is never taken as the
+ * answer (#64). The caller still compares the text exactly.
+ */
+fun ActivityScenario<MainActivity>.gameScreen(game: String, timeoutMs: Long = 20_000): String {
+    val deadline = SystemClock.uptimeMillis() + timeoutMs
+    var last = "null"
+    while (SystemClock.uptimeMillis() < deadline) {
+        awaitTrue(ShellContract.gameStarted(game), timeoutMs = 10_000)
+        SystemClock.sleep(500)
+        last = js("(() => { const m = document.querySelector('${ShellContract.GAME}'); return m ? m.innerText : null; })()")
+        if (last != "null" && js("(function(){ try { return !!(${ShellContract.gameStarted(game)}); } catch (e) { return false; } })()") == "true") {
+            return jsString(last)
+        }
+        Acceptance.log("the game screen of $game was not readable (a relaunch mid-read?); reading again")
+    }
+    fail("The game screen of $game could not be read within ${timeoutMs}ms (last: $last)")
+    error("unreachable")
+}
+
+/**
  * Every request the page made went to the app-local origin: no resource, no navigation and
  * no beacon left the device (a refused remote request still shows up here with its URL).
  */

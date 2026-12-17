@@ -89,7 +89,7 @@ class OfflineUpgradeTest {
             assertEquals("Tally's Take button", "true", scenario.js(ShellContract.click("Take")))
             SystemClock.sleep(500)
             assertEquals("the seeded game is still in progress", "false", scenario.js(ShellContract.GAME_OVER))
-            marker.put("game", game).put("screen", jsString(scenario.js(ShellContract.GAME_SCREEN)))
+            marker.put("game", game).put("screen", scenario.gameScreen(game))
             Acceptance.screenshot("off07-seed-game")
             assertEquals("true", scenario.js(ShellContract.BACK_TO_LIBRARY))
             scenario.awaitTrue("location.pathname === '/' && ${ShellContract.LIBRARY_READY}", timeoutMs = 10_000)
@@ -156,10 +156,9 @@ class OfflineUpgradeTest {
 
             val game = marker.getString("game")
             scenario.open("/play/$game")
-            scenario.awaitTrue(ShellContract.gameStarted(game), timeoutMs = 10_000)
-            SystemClock.sleep(500)
+            val screen = scenario.gameScreen(game)
             Acceptance.screenshot("off07-verify-game")
-            assertEquals("the game in progress resumes exactly", marker.getString("screen"), jsString(scenario.js(ShellContract.GAME_SCREEN)))
+            assertEquals("the game in progress resumes exactly", marker.getString("screen"), screen)
 
             // Every registered game still plays to its end on the upgraded build.
             for (id in info.games) {

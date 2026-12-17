@@ -79,7 +79,7 @@ class OfflineResumeTest {
                     SystemClock.sleep(500)
                 }
                 assertEquals("the seeded game is still in progress", "false", scenario.js(ShellContract.GAME_OVER))
-                marker.put("game", game).put("screen", jsString(scenario.js(ShellContract.GAME_SCREEN)))
+                marker.put("game", game).put("screen", scenario.gameScreen(game))
                 Acceptance.screenshot("$offId-seed-game")
                 // Leave through the shell's own link: the play page saves when it unmounts.
                 assertEquals("true", scenario.js(ShellContract.BACK_TO_LIBRARY))
@@ -114,10 +114,9 @@ class OfflineResumeTest {
                 )
                 val game = marker.getString("game")
                 scenario.open("/play/$game")
-                scenario.awaitTrue(ShellContract.gameStarted(game), timeoutMs = 10_000)
-                SystemClock.sleep(500)
+                val screen = scenario.gameScreen(game)
                 Acceptance.screenshot("$offId-verify-game")
-                assertEquals("the game resumes exactly where it was", marker.getString("screen"), jsString(scenario.js(ShellContract.GAME_SCREEN)))
+                assertEquals("the game resumes exactly where it was", marker.getString("screen"), screen)
             } else {
                 notApplicableOnStarter(offId.uppercase().replace("OFF", "OFF-"), "the game and profile resume", info)
             }
