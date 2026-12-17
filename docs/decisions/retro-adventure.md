@@ -108,3 +108,18 @@ The spike ran the pinned upstream, unchanged, from a local static server that se
 | Android System WebView | **Unverified here**: this container has no KVM, so no emulator runs locally. | The Android CI workflow's emulator run covers it once the engine is in the APK (#97). Until then the claim is not made. |
 
 No relaxation of CSP or of the Android navigation policy is needed.
+
+### 9.1 Two library-wide references to a destroyed game (#83)
+
+The heap check that #83 added found that every destroyed session kept its `Phaser.Game` alive, along with its sound manager and `AudioContext`. That was about 1.4 MB per game played, for the life of the page. Phaser 2.6.2 holds a game through two references that outlive it:
+
+- **`PIXI.game`.** It points to the last game constructed.
+- **`PIXI.CanvasPool.pool` entries whose `parent` is a game object.** The WebGL debug canvas (`Phaser.Utils.Debug`) is never handed back to the pool.
+
+`releaseGameReferences` (`src/runtime/legacy.ts`) clears both after `destroy()`. A freed pool entry is reused.
+
+The same test also exposed an `AudioContext.decodeAudioData` callback that fires after the player has left. It wrote to the destroyed game's `cache` and threw into the page. A destroyed game's `cache` is now `INERT_CACHE`, where every method is a no-op. Phaser itself is not edited (it is the pinned npm package).
+
+Two checks now guard this:
+- `games/retro-adventure/e2e/disposal.e2e.mjs`: 0 `Phaser.Game` retained after 20 destroys and a forced collection.
+- `apps/web/e2e/retro-adventure.e2e.mjs`: the heap is sampled every 5 cycles.

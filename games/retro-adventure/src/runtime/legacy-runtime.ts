@@ -5,7 +5,7 @@
  */
 import { bridgeLoader, type BridgeGame } from './loader-bridge';
 import { createHost, createActiveClock, type ActiveClock, type InputReader, type LegacyConfig, type LegacyEvent } from './host';
-import { loadLegacyLibraries, type LegacyLibraries } from './legacy';
+import { INERT_CACHE, loadLegacyLibraries, releaseGameReferences, type LegacyLibraries } from './legacy';
 import type { PreparedPack } from './pack';
 import { createScheduler, type PausableScheduler } from './scheduler';
 
@@ -159,10 +159,13 @@ export async function mountLegacySession(options: MountOptions): Promise<LegacyS
       if (!g.isBooted) {
         // Phaser boots on a later tick; marking it booted makes that boot a no-op.
         g.isBooted = true;
+        releaseGameReferences(g);
         return;
       }
       g.destroy();
       g.canvas?.remove();
+      (g as { cache?: unknown }).cache = INERT_CACHE;
+      releaseGameReferences(g);
     },
     stats() {
       return { pendingTimers: scheduler.pending(), booted: Boolean(game?.isBooted) };

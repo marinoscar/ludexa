@@ -18,13 +18,14 @@ any restricted file.
 | `vendor/princejs/upstream/` | The 31 game files and LICENSE of `oklemenz/PrinceJS@ea1a97a`, byte for byte. Never edited. |
 | `vendor/princejs/patches/` | The ordered patch series (host timers and DOM, clock and progress, input and events, entry state). |
 | `vendor/princejs/build.mjs` | Builds `generated/retro-legacy-princejs.js` (one classic script, a factory with no page globals), `generated/ludexa-changes.diff` and `vendor-manifest.json`. |
+| `src/runtime/adapter.ts`, `runtime-events.ts` | The typed adapter (#83): `start(checkpoint)` is a new generation, events carry the session id and generation and stale ones are dropped, `destroy()` is idempotent. `checkpoint` is emitted at every level start. |
 | `src/runtime/` | The TypeScript side: script loading, the host the patched code calls, the pausable scheduler, pack preparation, the loader bridge and the session mount. |
 | `src/content/manifest.ts` | The pack manifest (`pack.json`, `ludexa-retro-pack/1`): one schema for the Practice pack and an owner's import; unlisted, resized or re-hashed files are refused. |
 | `src/index.ts`, `src/manifest.ts` | The game module the registry lists (#82): manifest (`retro-adventure`, modes Classic, Relaxed, Practice), engine, availability line and the lazy view. Imports nothing heavy: it is in the library's first chunk. |
 | `src/campaign/engine.ts` | The campaign as the Game SDK sees it: the level, health between levels, deaths and the result. The runtime owns everything inside a level. |
 | `src/content/bundled.ts` | The Practice pack bundled with the game: every file is a build asset (web bundle, APK, precache), read through the resolver. Imported only by the view. |
 | `src/content/availability.ts` | The library card's line: "Practice levels included · Import your game files" until the player's files are on the device; never "ready" without them. |
-| `src/view/AdventureView.tsx` | The view, loaded on Play: mounts one legacy session, forwards campaign events, destroys the session on leave. Keyboard input is the basic reader (`src/input/keyboard-basic.ts`) until #85/#86. |
+| `src/view/GameView.tsx` | The view, loaded on Play: owns one runtime adapter per mount (StrictMode-safe), forwards campaign events, destroys the adapter on leave. Keyboard input is the basic reader (`src/input/keyboard-basic.ts`) until #85/#86. |
 | `scripts/generate-fixture-pack.mjs` | Generates `fixtures/pack-original/`, the original **Practice pack** (CC0): flat art, a 3×5 font, synthesised tones, reduced animation tables and three small levels, using only names from the engine code. |
 | `e2e/disposal.e2e.mjs` | INT-02: 20 mounts and destroys per renderer in headful Chromium under the Android CSP. |
 | `e2e/play.e2e.mjs` | The Practice pack plays: level 1 completes through its exit, spikes kill on level 2, the gate room renders. |

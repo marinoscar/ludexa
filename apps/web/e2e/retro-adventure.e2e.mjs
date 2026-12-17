@@ -11,9 +11,14 @@
 //  3. Play opens the game: Phaser and the runtime load and the practice level renders on a
 //     canvas, with no error (movement is play.e2e.mjs's and #86's).
 //  4. Back returns to the library; the game's canvas is gone, and the library still works.
+//  5. INT-02 (#83), under React StrictMode (the dev server): 20 library → game → back cycles,
+//     a New game inside the game, a profile switch and opening Solitaire leave no canvas and,
+//     after a forced garbage collection, no retained Phaser.Game or AudioContext; the heap is
+//     sampled every 5 cycles (CDP) and written to results.json. location.href ends where the
+//     navigation put it and the game itself adds no history entry.
 // Screenshots go to SHOTS_DIR (default e2e/results/retro-adventure/).
 import { spawn } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -103,9 +108,87 @@ try {
   await page.goBack();
   await page.getByRole('article', { name: 'Retro Adventure' }).waitFor({ timeout: 30000 });
   check((await page.locator('[data-adventure-stage]').count()) === 0 && (await page.locator('canvas').count()) === 0, 'Back returns to the library and the game’s canvas is gone');
+
+  // 5. INT-02: cycles, a new campaign, a profile switch, then Solitaire.
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('HeapProfiler.enable');
+  const count = async (expression) => {
+    const proto = await cdp.send('Runtime.evaluate', { expression });
+    if (!proto.result.objectId) return 0;
+    const found = await cdp.send('Runtime.queryObjects', { prototypeObjectId: proto.result.objectId });
+    const len = await cdp.send('Runtime.callFunctionOn', { objectId: found.objects.objectId, functionDeclaration: 'function () { return this.length; }', returnByValue: true });
+    return len.result.value;
+  };
+  const retained = async () => {
+    await cdp.send('HeapProfiler.collectGarbage');
+    await cdp.send('HeapProfiler.collectGarbage');
+    return {
+      phaserGames: await count('window.Phaser ? window.Phaser.Game.prototype : undefined'),
+      audioContexts: await count('AudioContext.prototype'),
+      canvases: await page.locator('canvas').count(),
+      heapUsedMB: Math.round(((await cdp.send('Runtime.getHeapUsage')).usedSize / 1048576) * 10) / 10,
+    };
+  };
+  const openGame = async () => {
+    await page.getByRole('article', { name: 'Retro Adventure' }).getByRole('link', { name: 'Play Retro Adventure' }).click();
+    await page.locator('[data-adventure-stage] canvas').waitFor({ timeout: 60000 });
+    await page.waitForTimeout(400);
+  };
+  const backToLibrary = async () => {
+    await page.goBack();
+    await page.getByRole('article', { name: 'Retro Adventure' }).waitFor({ timeout: 30000 });
+  };
+  const samples = [];
+  const urlChanges = [];
+  let maxCanvases = 0;
+  for (let cycle = 1; cycle <= 20; cycle += 1) {
+    await openGame();
+    const entered = await page.evaluate(() => ({ href: location.href, history: history.length }));
+    await page.waitForTimeout(300);
+    maxCanvases = Math.max(maxCanvases, await page.locator('canvas').count());
+    const playing = await page.evaluate(() => ({ href: location.href, history: history.length }));
+    if (playing.href !== entered.href || playing.history !== entered.history) urlChanges.push({ cycle, entered, playing });
+    await backToLibrary();
+    if (cycle % 5 === 0) samples.push({ cycle, ...(await retained()) });
+  }
+  console.log(`     heap samples: ${JSON.stringify(samples)}`);
+  check(urlChanges.length === 0, `the game never changes location.href or history.length while playing (${urlChanges.length ? JSON.stringify(urlChanges) : 'none'})`);
+  check(maxCanvases === 1, `one canvas at a time while playing (max ${maxCanvases})`);
+  check(samples.every((x) => x.phaserGames === 0 && x.canvases === 0), 'no Phaser.Game or canvas retained after any 5 cycles');
+  check(samples.every((x) => x.audioContexts === 0), 'no AudioContext retained after any 5 cycles');
+  const growth = samples.at(-1).heapUsedMB - samples[0].heapUsedMB;
+  check(growth < 15, `heap does not grow with cycles (cycle 5 → 20: ${growth.toFixed(1)} MB)`);
+
+  // A new campaign inside the game: still exactly one canvas, and none left after leaving.
+  await openGame();
+  await page.getByRole('button', { name: /new game/i }).first().click();
+  const confirm = page.getByRole('dialog').getByRole('button', { name: /new game|start|yes|confirm/i });
+  if (await confirm.count()) await confirm.first().click();
+  await page.locator('[data-adventure-stage] canvas').waitFor({ timeout: 60000 });
+  await page.waitForTimeout(800);
+  check((await page.locator('canvas').count()) === 1, 'New game leaves exactly one canvas');
+  await backToLibrary();
+
+  // A profile switch (in the app, no reload), then the game under the new profile.
+  await page.locator('a[href="/settings"]').first().click();
+  await page.locator('a[href="/profiles"]').first().click();
+  const form = page.locator('section[aria-labelledby="new-profile-heading"]');
+  await form.getByLabel('Name').fill('Player B');
+  await form.getByRole('button', { name: 'Add' }).click();
+  await page.getByText('Player B').first().waitFor();
+  await page.locator('a[href="/"]').first().click();
+  await page.getByRole('article', { name: 'Retro Adventure' }).waitFor({ timeout: 30000 });
+  await openGame();
+  await backToLibrary();
+
   await page.getByRole('article', { name: 'Solitaire' }).getByRole('link', { name: 'Play Solitaire' }).click();
   check(await page.waitForURL(/\/play\/solitaire/, { timeout: 30000 }).then(() => true, () => false), 'the library still opens another game');
+  await page.waitForTimeout(800);
+  const after = await retained();
+  console.log(`     after new campaign, profile switch and Solitaire: ${JSON.stringify(after)}`);
+  check(after.phaserGames === 0 && after.audioContexts === 0, 'no runtime instance retained after a new campaign, a profile switch and Solitaire');
   await page.screenshot({ path: join(SHOTS, 'solitaire-after.png') });
+  writeFileSync(join(SHOTS, 'results.json'), `${JSON.stringify({ samples, after, maxCanvases }, null, 2)}\n`);
 
   check(errors.length === 0, `no page error (${errors.join(' | ') || 'none'})`);
   check(offsite.length === 0, `no request left the dev server (${offsite.join(', ') || 'none'})`);
