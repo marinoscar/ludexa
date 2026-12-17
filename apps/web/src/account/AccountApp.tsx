@@ -60,6 +60,9 @@ import {
 import type { SliceRoute } from '../slices/slice';
 import { ThemeModeSetting } from '../theme';
 import { AccountPage } from './AccountPage';
+import { openAppStore } from '../services/appStore';
+import { ProfilesProvider } from '../services/profiles';
+import { endDeviceBackup } from '../sync/runtime';
 import { ADMIN_PERMISSIONS } from './adminPermissions';
 
 // Each enabled optional slice configures itself once, when this module loads
@@ -225,7 +228,14 @@ export function AppRoutes() {
       {/* Where the OAuth server sends a person it cannot send back to the client: no sign-in, no API call. */}
       <Route path="/oauth/error" element={<OAuthErrorPage />} />
       {/* Settings -> Account: optional sign-in. Signed out it offers sign-in; signed in it links to the account settings. */}
-      <Route path="/account" element={<AccountPage />} />
+      <Route
+        path="/account"
+        element={
+          <ProfilesProvider fallback={spinner}>
+            <AccountPage />
+          </ProfilesProvider>
+        }
+      />
       {/* Slice routes that need no sign-in (the sharing slice's public link page). */}
       {slicePublicRoutes.map((route) => (
         <Route key={route.path} path={`/${route.path}`} element={<Suspense fallback={spinner}>{route.element}</Suspense>} />
@@ -294,10 +304,26 @@ const identityApi = createIdentityApi(platformApi);
 /** The OAuth pages' client, for the same reason (the consent page renders outside the shell). */
 const oauthApi = createOAuthServerApi(platformApi);
 
-/** The account module: the EAB identity, account and administration app, mounted only on its own paths. */
+/**
+ * Signing out stops backup on this device and forgets its account; every
+ * local profile, game and result stays (docs/accounts.md). Then the slices'
+ * own clean-up. Neither can stop the sign-out.
+ */
+async function beforeSignOut(): Promise<void> {
+  await openAppStore()
+    .then(({ store }) => endDeviceBackup(store))
+    .catch(() => undefined);
+  await beforeLogout();
+}
+
+/**
+ * The account module: the EAB identity, account and administration app,
+ * mounted only on its own paths. Signing out returns to Settings → Account
+ * (`loginPath`), never to a sign-in page in front of the games.
+ */
 export default function AccountApp() {
   return (
-    <AuthProvider client={api} onBeforeLogout={beforeLogout}>
+    <AuthProvider client={api} onBeforeLogout={beforeSignOut} loginPath="/account">
       {/* Every packaged time renders in the signed-in user's profile time zone (cleared on sign-out). */}
       <UserTimeZoneSync api={platformApi} />
       <IdentityWebAdaptersProvider adapters={{ appName: APP_NAME, api: identityApi, oauthApi }}>
