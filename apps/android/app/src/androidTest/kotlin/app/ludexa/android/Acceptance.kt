@@ -183,8 +183,35 @@ fun notApplicableOnStarter(offId: String, what: String, info: BuildInfo) {
     Acceptance.log("$offId game half: NOT APPLICABLE: starter shell (build-info shell=${info.shell}, ludexa.expectShell=${Acceptance.expectedShell}); $what runs once the game-first shell (#6) merges")
 }
 
-/** The game-first shell's DOM contract (#6) the OFF game halves drive; see docs/testing/offline-acceptance.md. */
+/**
+ * The game-first shell's DOM (#6, apps/web/src/pages/consumer/) the OFF game halves drive;
+ * docs/testing/offline-acceptance.md, "The shell contract". JavaScript expressions.
+ */
 object ShellContract {
-    const val LIBRARY = "[data-testid=\"library\"]"
-    fun gameRoot(id: String) = "[data-testid=\"game-root\"][data-game-id=\"$id\"]"
+    /** The library rendered interactively (LibraryPage's `ludexa:library-interactive` performance mark). */
+    const val LIBRARY_READY = "performance.getEntriesByName('ludexa:library-interactive').length > 0"
+
+    /** The library's card for a game (GameCard). */
+    fun card(id: String) = "document.querySelector('article[data-game-id=\"$id\"]') !== null"
+
+    /** PlayPage's game area, `main#game`. */
+    const val GAME = "main#game"
+
+    /** The game's view is on screen: not loading, not failed. */
+    fun gameStarted(id: String) =
+        "location.pathname === '/play/$id' && !!document.querySelector('$GAME') && document.querySelector('$GAME').childElementCount > 0 && " +
+            "!document.querySelector('$GAME [aria-label^=\"Loading\"]') && !/couldn.t start/.test(document.querySelector('$GAME').innerText)"
+
+    /** PlayPage's end-of-game footer. */
+    const val GAME_OVER = "!!document.querySelector('[role=\"region\"][aria-label=\"Game over\"]')"
+
+    /** What the player sees of the game (the view's text). */
+    const val GAME_SCREEN = "document.querySelector('$GAME').innerText"
+
+    /** Clicks the visible, enabled button whose text is [label]; JSON `true` when there was one. */
+    fun click(label: String) =
+        "(() => { const b = [...document.querySelectorAll('button, a')].find(x => x.textContent.trim() === '$label' && !x.disabled); if (b) b.click(); return !!b; })()"
+
+    /** Leaves a game through the shell's own link (a client-side route change, so the page saves on unmount). */
+    const val BACK_TO_LIBRARY = "(() => { const a = document.querySelector('a[aria-label=\"Back to the library\"]'); if (a) a.click(); return !!a; })()"
 }

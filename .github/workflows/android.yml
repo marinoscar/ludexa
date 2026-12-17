@@ -139,7 +139,9 @@ jobs:
       # WebView renders exactly as on a device (AGENTS.md: browsers are never headless).
       - name: Start a virtual display
         run: |
-          sudo apt-get install -y --no-install-recommends xvfb >/dev/null
+          sudo apt-get update -qq
+          # Xvfb, and the libraries the emulator's windowed (Qt, X11, PulseAudio) build loads.
+          sudo apt-get install -y --no-install-recommends xvfb libpulse0 libxkbfile1 libxcb-cursor0 libxcb-xinerama0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xkb1 libxkbcommon-x11-0 libnss3 libgl1 >/dev/null
           Xvfb :99 -screen 0 1280x1024x24 >/tmp/xvfb.log 2>&1 &
           echo "DISPLAY=:99" >> "$GITHUB_ENV"
 

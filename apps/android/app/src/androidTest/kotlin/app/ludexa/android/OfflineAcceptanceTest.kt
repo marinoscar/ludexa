@@ -57,11 +57,14 @@ class OfflineAcceptanceTest {
             info.assertExpectedShell()
             if (info.shell == "ludexa") {
                 // Game half: the library itself, at the root route, with no sign-in in front of it.
-                scenario.awaitTrue("document.querySelector('${ShellContract.LIBRARY}') !== null", timeoutMs = 5_000)
+                scenario.awaitTrue(ShellContract.LIBRARY_READY, timeoutMs = 5_000)
                 assertEquals("\"/\"", scenario.js("location.pathname"))
+                val interactiveMs = (scenario.jsValue("performance.getEntriesByName('ludexa:library-interactive')[0].startTime") as Number).toLong()
+                Acceptance.log("OFF-01: library interactive ${interactiveMs}ms after navigation start")
+                assertTrue("the library must be interactive within 5 s (took ${interactiveMs}ms)", interactiveMs <= 5_000)
                 assertEquals("no sign-in or setup field in front of the library", "0", scenario.js("document.querySelectorAll('input[type=password], input[type=email]').length"))
                 for (id in info.games) {
-                    assertEquals("the library lists $id", "true", scenario.js("document.querySelector('[data-game-id=\"$id\"]') !== null"))
+                    assertEquals("the library lists $id", "true", scenario.js(ShellContract.card(id)))
                 }
                 Acceptance.screenshot("off01-library-games")
             } else {
@@ -85,7 +88,12 @@ class OfflineAcceptanceTest {
                 scenario.assertNoRequestLeftTheOrigin()
                 Acceptance.screenshot("off02-$id-route")
                 if (info.shell == "ludexa") {
-                    scenario.awaitTrue("document.querySelector('${ShellContract.gameRoot(id)}') !== null", timeoutMs = 10_000)
+                    scenario.awaitTrue(ShellContract.gameStarted(id), timeoutMs = 10_000)
+                    if (scenario.js(ShellContract.GAME_OVER) == "true") {
+                        // A finished game from an earlier test: start a new one, so this one is played.
+                        assertEquals("true", scenario.js(ShellContract.click("Play again")))
+                        scenario.awaitTrue("!(${ShellContract.GAME_OVER}) && ${ShellContract.gameStarted(id)}", timeoutMs = 10_000)
+                    }
                     Acceptance.screenshot("off02-$id-started")
                     val driver = GameDrivers.forGame(id) ?: fail("no OFF-02 driver for game $id: add one to GameDrivers") as Nothing
                     driver.playToTheEnd(scenario, id)
@@ -105,20 +113,23 @@ fun interface GameDriver {
 
 object GameDrivers {
     /**
-     * Tally (games/test-game/src/view.tsx): press Take until the game reports its end in its
-     * `role="status"` line. Taking every number always ends the game (the deck sums to 90).
+     * Tally (games/test-game/src/view.tsx): press Take until the shell shows its "Game over"
+     * footer, then read Tally's own `role="status"` end line. Taking every number always ends
+     * the game (the deck sums to 90, the target is 15).
      */
-    private val tally = GameDriver { scenario, id ->
-        val root = ShellContract.gameRoot(id)
+    private val tally = GameDriver { scenario, _ ->
+        var moves = 0
         repeat(20) {
-            if (scenario.js("document.querySelector('$root [role=status]') !== null") == "true") {
-                val outcome = jsString(scenario.js("document.querySelector('$root [role=status]').textContent"))
-                Acceptance.log("Tally ended: $outcome")
+            if (scenario.js(ShellContract.GAME_OVER) == "true") {
+                val outcome = jsString(scenario.js("document.querySelector('${ShellContract.GAME} [role=status]').textContent"))
+                Acceptance.log("Tally ended after $moves moves: $outcome")
+                assertTrue("Tally was played (moves: $moves)", moves > 0)
                 assertTrue("Tally's end message: $outcome", outcome == "You hit the target." || outcome == "Over or out of numbers.")
                 return@GameDriver
             }
-            scenario.js("[...document.querySelectorAll('$root button')].find(b => b.textContent.trim() === 'Take').click()")
-            SystemClock.sleep(150)
+            assertEquals("Tally's Take button", "true", scenario.js(ShellContract.click("Take")))
+            moves += 1
+            SystemClock.sleep(250)
         }
         fail("Tally did not end after 20 Take presses")
     }

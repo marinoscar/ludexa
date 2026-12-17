@@ -59,14 +59,24 @@ class OfflineResumeTest {
             if (info.shell == "ludexa") {
                 val game = info.games.first()
                 scenario.open("/play/$game")
-                val root = ShellContract.gameRoot(game)
-                scenario.awaitTrue("document.querySelector('$root') !== null", timeoutMs = 10_000)
-                // Make a move, so the save holds progress, not a fresh deal.
-                scenario.js("(() => { const b = [...document.querySelectorAll('$root button')].find(x => x.textContent.trim() === 'Take' && !x.disabled); if (b) b.click(); })()")
-                SystemClock.sleep(1_000) // the shell saves every move at once (VISION §3.1); give IndexedDB its commit
-                marker.put("game", game).put("screen", jsString(scenario.js("document.querySelector('$root').innerText")))
-                marker.put("store", scenario.ludexaStoreSnapshot())
-                assertTrue("the shell keeps at least one profile", marker.getJSONObject("store").getJSONArray("profiles").length() > 0)
+                scenario.awaitTrue(ShellContract.gameStarted(game), timeoutMs = 10_000)
+                if (scenario.js(ShellContract.GAME_OVER) == "true") {
+                    assertEquals("true", scenario.js(ShellContract.click("Play again")))
+                    scenario.awaitTrue("!(${ShellContract.GAME_OVER}) && ${ShellContract.gameStarted(game)}", timeoutMs = 10_000)
+                }
+                // One move, so the save holds progress, not a fresh deal.
+                assertEquals("Tally's Take button", "true", scenario.js(ShellContract.click("Take")))
+                SystemClock.sleep(500)
+                marker.put("game", game).put("screen", jsString(scenario.js(ShellContract.GAME_SCREEN)))
+                Acceptance.screenshot("$offId-seed-game")
+                // Leave through the shell's own link: the play page saves when it unmounts.
+                assertEquals("true", scenario.js(ShellContract.BACK_TO_LIBRARY))
+                scenario.awaitTrue("location.pathname === '/' && ${ShellContract.LIBRARY_READY}", timeoutMs = 10_000)
+                SystemClock.sleep(1_500)
+                val store = scenario.ludexaStoreSnapshot()
+                assertTrue("the shell keeps at least one profile", store.getJSONArray("profiles").length() > 0)
+                assertTrue("the shell saved the game in progress", store.getJSONArray("sessions").toString().contains("\"gameId\":\"$game\""))
+                marker.put("store", store)
             }
             Acceptance.writeMarker(offId, marker.toString())
             Acceptance.screenshot("$offId-seed")
@@ -84,6 +94,7 @@ class OfflineResumeTest {
             val info = scenario.buildInfo()
             if (info.shell == "ludexa") {
                 info.assertExpectedShell()
+                // The data first, before the play page runs: profiles and saved games exactly as they were.
                 assertEquals(
                     "the profiles and sessions in the ludexa database",
                     marker.getJSONObject("store").toString(),
@@ -91,9 +102,10 @@ class OfflineResumeTest {
                 )
                 val game = marker.getString("game")
                 scenario.open("/play/$game")
-                val root = ShellContract.gameRoot(game)
-                scenario.awaitTrue("document.querySelector('$root') !== null", timeoutMs = 10_000)
-                assertEquals("the game resumes exactly where it was", marker.getString("screen"), jsString(scenario.js("document.querySelector('$root').innerText")))
+                scenario.awaitTrue(ShellContract.gameStarted(game), timeoutMs = 10_000)
+                SystemClock.sleep(500)
+                Acceptance.screenshot("$offId-verify-game")
+                assertEquals("the game resumes exactly where it was", marker.getString("screen"), jsString(scenario.js(ShellContract.GAME_SCREEN)))
             } else {
                 notApplicableOnStarter(offId.uppercase().replace("OFF", "OFF-"), "the game and profile resume", info)
             }
@@ -134,15 +146,22 @@ private fun ActivityScenario<MainActivity>.assertGenericSave(offId: String, toke
     assertEquals("local storage kept the save", token, read.optString("local"))
 }
 
-/** The `ludexa` database's profiles and sessions (packages/local-storage), sorted by id. */
+/**
+ * The `ludexa` database's profiles and saved games (packages/local-storage), sorted by id: the
+ * fields that must survive unchanged (a profile's id, name and default flag; a session's ids,
+ * mode, seed, status, revision and the game's own state inside the shell's save envelope).
+ */
 private fun ActivityScenario<MainActivity>.ludexaStoreSnapshot(): JSONObject =
     awaitJs(
         "new Promise((resolve, reject) => { const req = indexedDB.open('ludexa');" +
             " req.onerror = () => reject(req.error);" +
             " req.onsuccess = () => { const db = req.result; const out = {};" +
-            "  const names = ['profiles', 'sessions'].filter(n => db.objectStoreNames.contains(n));" +
-            "  if (names.length < 2) { db.close(); reject(new Error('the ludexa database has no profiles or sessions store')); return; }" +
-            "  const tx = db.transaction(names); names.forEach(n => { const all = tx.objectStore(n).getAll();" +
-            "   all.onsuccess = () => { out[n] = all.result.sort((a, b) => String(a.id).localeCompare(String(b.id))); }; });" +
+            "  if (!db.objectStoreNames.contains('profiles') || !db.objectStoreNames.contains('sessions')) { db.close(); reject(new Error('the ludexa database has no profiles or sessions store')); return; }" +
+            "  const tx = db.transaction(['profiles', 'sessions']); const byId = (a, b) => String(a.id).localeCompare(String(b.id));" +
+            "  const p = tx.objectStore('profiles').getAll(); p.onsuccess = () => { out.profiles = p.result.map(r => ({ id: r.id, name: r.name, isDefault: r.isDefault })).sort(byId); };" +
+            "  const s = tx.objectStore('sessions').getAll(); s.onsuccess = () => { out.sessions = s.result.map(r => {" +
+            "   let st = r.state; if (typeof r.stateJson === 'string' && r.stateJson) { try { st = JSON.parse(r.stateJson); } catch (e) { st = r.stateJson; } }" +
+            "   const game = st && st.envelope ? st.game : st;" +
+            "   return { id: r.id, profileId: r.profileId, gameId: r.gameId, mode: r.mode, seed: r.seed, status: r.status, revision: r.revision, game: game }; }).sort(byId); };" +
             "  tx.oncomplete = () => { db.close(); resolve(out); }; tx.onerror = () => reject(tx.error); }; })",
     ) as JSONObject

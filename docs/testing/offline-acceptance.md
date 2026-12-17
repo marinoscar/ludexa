@@ -1,0 +1,102 @@
+# Offline acceptance tests (Android)
+
+Issue #11 (E01.9), epic #2. VISION §1.1, §3.3, §9. Workflow: [`.github/workflows/android.yml`](../../.github/workflows/android.yml).
+
+These tests prove the offline promise on every change that reaches the APK: a clean install on an emulator whose network is turned off **before** the app is installed or launched, then the app driven through its WebView. Nothing is called offline-ready without them passing.
+
+## When it runs
+
+On a pull request to `main` or `epic/**`, a push to those branches, and by hand (`workflow_dispatch`), when any of these change: `apps/web/**`, `apps/android/**`, `games/**`, `packages/**`, `package.json`, `package-lock.json`, `scripts/ci/**`, the workflow itself. That covers web code, games, shared packages, assets (`apps/web/public`, bundled fonts through the lockfile), lockfiles and Android config.
+
+## The jobs
+
+| Job | What it does |
+|---|---|
+| `build` | `npm ci`; the CI scripts' own tests (`node --test scripts/ci/*.test.mjs`); `npm run build --workspace=web`; `./gradlew testDebugUnitTest assembleDebug assembleDebugAndroidTest lint`; **OFF-08** (`scripts/ci/check-apk-assets.mjs`); uploads the two APKs (`android-apks`) and the unit test and lint reports (`android-build-reports`) |
+| `offline-acceptance` | KVM on; a virtual display (Xvfb) for the emulator's window; a fresh API 34 `google_apis` x86_64 AVD (`-no-snapshot`, animations off); runs `scripts/ci/android-offline-acceptance.sh`; then `scripts/ci/check-off-gates.mjs`; uploads the evidence (`offline-acceptance-evidence`) **always**, also on failure |
+
+### The emulator script, step by step
+
+`scripts/ci/android-offline-acceptance.sh`:
+
+1. Waits for `sys.boot_completed`, then turns the network off: `cmd connectivity airplane-mode enable`, `svc wifi disable`, `svc data disable`, and checks `airplane_mode_on=1` and no active default network. The app is not on the device yet.
+2. Installs `app-debug.apk` and `app-debug-androidTest.apk` fresh (uninstalls first).
+3. Runs **OFF-01 alone**: it is the app's very first launch.
+4. Runs every other instrumented test except the phased ones (`-e notAnnotation app.ludexa.android.Phased`).
+5. **OFF-03:** `off03_seed`, then `am force-stop cr.marin.ludexa` (and checks no process is left), then `off03_verify` in a new process.
+6. **OFF-04:** `off04_seed`, then `adb reboot`, waits for boot (and checks the kernel boot id changed), checks airplane mode is still on, then `off04_verify`.
+7. Checks the device is still offline at the end; pulls screenshots and logcat (before and after the reboot).
+
+The tests run with `adb shell am instrument -w -r`, not Gradle's `connectedDebugAndroidTest`, so the script controls the order (first launch, seed and verify around an outside step) and Gradle never uninstalls the app between phases. `scripts/ci/instrumentation-junit.mjs` turns each run's raw output into a JUnit XML report and fails on a failed or errored test, a crashed instrumentation, a test that started and never finished, or a run with fewer tests than expected.
+
+**A skipped offline gate fails the job:** `scripts/ci/check-off-gates.mjs` reads every JUnit report and fails when a test named `off0*` is skipped, ignored, failed or errored, or when one of the six OFF gate tests is absent (a gate that never ran counts as skipped).
+
+## OFF id → test
+
+| OFF id | Test | Where | What it proves |
+|---|---|---|---|
+| OFF-01 library opens with no setup, sign-in or timeout | `OfflineAcceptanceTest.off01_libraryOpensOfflineWithNoSetup` | `apps/android/app/src/androidTest/.../OfflineAcceptanceTest.kt` | First launch offline: the document is the app-local origin, `#root` renders within 5 s of navigation start (and the whole launch within 30 s), every request the page made (navigation and resources) stayed on `https://appassets.androidplatform.net`. Game half: the library interactive at `/` within 5 s (`ludexa:library-interactive`), no password or email field, a card per registered game |
+| OFF-02 every registered game starts, plays and completes | `OfflineAcceptanceTest.off02_everyRegisteredGameStartsPlaysAndCompletes` | same | For every id in `build-info.json` `games`: `/play/<id>` is a real document load the APK answers, nothing leaves the origin. Game half: the game view renders in `main#game` and a per-game driver (`GameDrivers`) plays it to its end; a registered game without a driver fails |
+| OFF-03 save, force-stop, relaunch, exact resume | `OfflineResumeTest.off03_seed_saveBeforeForceStop` → `am force-stop` → `OfflineResumeTest.off03_verify_exactResumeAfterForceStop` | `.../OfflineResumeTest.kt` + the script | A save written to IndexedDB and local storage is read back exactly by a new process. Game half: one Tally move, leave to the library, then the game screen (`innerText` of `main#game`) is identical after the relaunch, and the `ludexa` database's profiles and sessions are unchanged |
+| OFF-04 reboot offline keeps profiles and saves | `OfflineResumeTest.off04_seed_profilesAndSavesBeforeReboot` → `adb reboot` → `OfflineResumeTest.off04_verify_profilesAndSavesAfterReboot` | same + the script | As OFF-03, across a device reboot with airplane mode still on |
+| OFF-08 the APK carries the whole web app and nothing remote | `scripts/ci/check-apk-assets.mjs` (tests: `scripts/ci/check-apk-assets.test.mjs`) | `build` job | Every file of `apps/web/dist` is in the APK under `assets/web/` with the same bytes; every local path the packaged `index.html`, scripts, styles and manifest reference (script and module preload tags, static and dynamic imports, Vite's preload list, CSS `url()`, icons) is in the APK; no remote font, script or style (the web build's own scan, `apps/web/scripts/check-no-external.mjs`, run over the packaged files); the brand fonts are bundled; `build-info.json` is packaged and lists the games |
+
+The #10 runtime tests run in the same job, in the main run, offline: `OfflineLaunchTest` (origin, the `/api` local 503, SPA fallback and 404), `NavigationSecurityTest` (remote navigation, other schemes, remote fetch, the message channel, no JavaScript interface) and `LifecycleTest` (rotation, recreation, Back).
+
+### Generic half and game half
+
+Each OFF test has a **generic half** that runs on any web build and a **game half** that drives the game-first shell (#6). The packaged `build-info.json` says which shell the build mounts (`shell`: `starter` or `ludexa`, from `WEB_SHELL` in `apps/web/build-config/build-info.ts`), and each test first asserts it equals what the run expects (instrumentation argument `ludexa.expectShell`, default `Acceptance.DEFAULT_EXPECT_SHELL`).
+
+While the build mounts the EnterpriseAppBase starter (today), the game halves are **not applicable**: each test logs `OFF-0x game half: NOT APPLICABLE: starter shell (...)` after asserting the build says `starter`. That is a pass of the generic half, never a silent skip: if a build said `ludexa` but the run expected `starter` (or the other way round), the test fails.
+
+### What flips when the game-first shell (#6) merges
+
+In the same commit that mounts the shell:
+
+1. `WEB_SHELL` in `apps/web/build-config/build-info.ts` becomes `'ludexa'`.
+2. `Acceptance.DEFAULT_EXPECT_SHELL` in `apps/android/app/src/androidTest/kotlin/app/ludexa/android/Acceptance.kt` becomes `"ludexa"`.
+
+From then on every game half runs and must pass. The game halves drive the shell through what it already renders (`ShellContract` in `Acceptance.kt`; the same selectors as `apps/web/e2e/shell.e2e.mjs`), so a change to any of these is a change to the tests:
+
+| What | The shell's DOM |
+|---|---|
+| The library is up | the `ludexa:library-interactive` performance mark (`LibraryPage`), at `/`, within 5 s of navigation start, with no password or email field |
+| A game card | `article[data-game-id="<id>"]` (`GameCard`), one per registered game |
+| A running game | `/play/<id>` renders the game's view in `main#game` (`PlayPage`); started means not the `Loading <name>` spinner and not "This game couldn't start"; it resumes the profile's active session for that game |
+| The end of a game | the footer `[role="region"][aria-label="Game over"]`, with `Play again` |
+| Leaving a game | the link `Back to the library` (a client-side route change: the play page saves on unmount) |
+| Tally (`games/test-game`) | the view's own `Take` button and its `role="status"` end line (`games/test-game/src/view.tsx`) |
+| Local data | `packages/local-storage`'s IndexedDB database `ludexa`: `profiles` (compared by id, name, default flag) and `sessions` (ids, mode, seed, status, revision and the game's own state inside the shell's save envelope); at least one (guest) profile once a game has been played |
+
+A new game adds a driver to `GameDrivers` (`OfflineAcceptanceTest.kt`) that plays it to its end through the DOM; OFF-02 fails for a registered game without one.
+
+## Evidence (artifacts)
+
+| Artifact | Contents |
+|---|---|
+| `offline-acceptance-evidence` | `junit/*.xml` (one report per instrumentation run), `raw/*.txt` (the raw `am instrument -r` output), `screenshots/*.png` (taken by the tests with `UiAutomation.takeScreenshot()`: `off01-library`, `off02-<id>-route`, `off03-seed`, `off03-verify`, `off04-seed`, `off04-verify`, and `FAILED-<test>` for any failure), `logcat/logcat-before-reboot.txt` and `logcat-after-reboot.txt` (tag `LudexaOFF` carries the tests' own lines, such as render time, request count and the not-applicable notes), `connectivity.txt` |
+| `android-build-reports` | JVM unit test results, the lint report, the packaged `build-info.json` |
+| `android-apks` | `app-debug.apk` and `app-debug-androidTest.apk` the emulator job installed |
+
+## Run it yourself
+
+```bash
+npm ci && npm run build --workspace=web
+node --test scripts/ci/*.test.mjs
+(cd apps/android && ./gradlew testDebugUnitTest assembleDebug assembleDebugAndroidTest lint)
+node scripts/ci/check-apk-assets.mjs apps/android/app/build/outputs/apk/debug/app-debug.apk apps/web/dist
+# with an emulator or device (API 30+) attached; it turns airplane mode on and leaves it on:
+APK=apps/android/app/build/outputs/apk/debug/app-debug.apk \
+TEST_APK=apps/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk \
+OUT=android-evidence bash scripts/ci/android-offline-acceptance.sh
+node scripts/ci/check-off-gates.mjs android-evidence/junit
+```
+
+The red path is shown on CI with `LUDEXA_CI_BREAK_ASSET: '1'` in the workflow's `env`: the `build` job deletes a lazily loaded chunk from `apps/web/dist` before Gradle packages it, and OFF-08 fails on the dangling reference.
+
+## Verification
+
+| Run | Result |
+|---|---|
+| Green | _filled in by the PR (#11)_ |
+| Red (a removed asset) | _filled in by the PR (#11)_ |
