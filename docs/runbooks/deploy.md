@@ -21,8 +21,9 @@ Nothing below can be generated or guessed. Collect all of it before the first de
 | 7 | **The administrator's e-mail** | The Google account that becomes the first administrator (always allowed in). | `INITIAL_ADMIN_EMAIL` |
 | 8 | **Object storage for backups** | An S3-compatible bucket (AWS S3, Cloudflare R2, or another S3-compatible service) and an access key with read, write, list and delete on it. Set in the admin UI after the install, **never** in `.env`. | The `db-backup` slice (and the storage slice it needs) |
 | 9 | **Secrets** | Generated on the server by the install wizard: `JWT_SECRET`, `COOKIE_SECRET`, `SECRETS_ENCRYPTION_KEY`, `STACK_AGENT_TOKEN`, the GreptimeDB passwords and the `ludexa_app` password. Owner decision: where the copy of `infra/compose/.env` is kept (a password manager). Losing `SECRETS_ENCRYPTION_KEY` makes the stored storage credential unreadable. | `infra/compose/.env` on the server (mode 0600), nowhere else |
-| 10 | **GitHub environment (only if CI deploys)** | Today nobody deploys from CI: the owner runs `ludexa deploy` on the server, or an administrator updates from Administration → Software update (host runner). If CI should deploy later: a GitHub environment `production` with required reviewers, secrets `DEPLOY_SSH_KEY` (a key for the ordinary deploy account only), `DEPLOY_HOST` and `DEPLOY_USER`, and a workflow that SSHes in and runs `ludexa deploy update --non-interactive --no-version-bump`. Not built yet: it needs its own issue. | — |
+| 10 | **GitHub environment (only if CI deploys)** | Today nobody deploys from CI: the owner runs `ludexa deploy` on the server, or an administrator updates from Administration → Software update (host runner). If CI should deploy later: a GitHub environment `production` with required reviewers, secrets `DEPLOY_SSH_KEY` (a key for the ordinary deploy account only), `DEPLOY_HOST` and `DEPLOY_USER`, and a workflow that SSHes in and runs `ludexa deploy update --non-interactive`. Not built yet: it needs its own issue. | — |
 | 11 | **Which revision** | The ref to deploy: `main` once epic #2 is merged. | `--ref` |
+| 12 | **A deploy key with write access** | An SSH key of the deploy account on the server, added to the repository as a deploy key **with write access** (Settings → Deploy keys), so the deploy can push its `chore(release): x.y.z` commit. Without it every deploy still bumps and shows its version, and the push is skipped with a warning. | `--repo git@github.com:marinoscar/ludexa.git` |
 | 12 | **Android** | After the address is live: release builds of the APK with `-Pludexa.apiOrigin=https://<address>` ([accounts.md](../accounts.md), "Android"). The web origin is the API origin (same origin). | Android sign-in and backup |
 
 ## What the deployment is
@@ -67,11 +68,8 @@ Development and CI keep using PostgreSQL 16 (the README); the schema is the same
 On the server, as the ordinary deploy account (never `sudo`):
 
 ```bash
-git clone https://github.com/marinoscar/ludexa.git ~/ludexa-cli && cd ~/ludexa-cli
-git checkout main
-npm ci --workspace=cli --include-workspace-root
-npm run build --workspace=cli
-alias ludexa="node $HOME/ludexa-cli/apps/cli/dist/cli.js"
+curl -fsSL https://raw.githubusercontent.com/marinoscar/ludexa/main/install.sh | bash   # the ludexa CLI (apps/cli/README.md)
+export PATH="$HOME/.local/bin:$PATH"; ludexa --version
 docker network create devnet 2>/dev/null || true
 ludexa deploy doctor
 ludexa deploy doctor --domain <address>
@@ -92,13 +90,13 @@ Use Let's Encrypt **staging** for the first attempt (it does not spend the real 
 ```bash
 ludexa deploy install \
   --domain <address> --email <certificate e-mail> \
-  --root /opt/infra/apps/ludexa --ref main \
+  --root /opt/infra/apps/ludexa --repo git@github.com:marinoscar/ludexa.git --ref main \
   --admin-user postgres --provision-app-role --create-database \
-  --bootstrap-proxy --no-version-bump --staging
+  --bootstrap-proxy --staging
 ```
 
 - The wizard asks for `POSTGRES_HOST` (`postgres`), `POSTGRES_PORT` (5432), `POSTGRES_DB` (`ludexa`), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `INITIAL_ADMIN_EMAIL`, and offers to generate `JWT_SECRET`, `COOKIE_SECRET` and `SECRETS_ENCRYPTION_KEY` (accept). It provisions the ordinary role `ludexa_app` and writes its password into `.env`; the API never runs as the admin login.
-- **`--no-version-bump` is required for Ludexa.** Without it the `version` step commits a version bump on the server and pushes it to the deployed ref, which would push to `main` outside a pull request. Versions are bumped through a PR.
+- **Every deploy bumps the version**, as in Hexactra: the `version` step writes a patch bump (or `--app-version <x.y.z>`) into the four manifests, builds with it, and after verify pushes `chore(release): x.y.z` to the deployed ref (the one commit allowed onto `main` outside a pull request, `AGENTS.md`). The push uses the deploy key (input 12) through the `--repo git@…` URL. A failed push is a warning: the deployment keeps the version, and the checkout is reset to match the repository. `--no-version-bump` redeploys the current version.
 - A failed step prints its cause; fix it and run the same command with `--resume`.
 - Then the real certificate: `ludexa deploy certs --renew --force` (or run `install --reinstall` without `--staging`; see the platform runbook, section 8).
 
@@ -139,11 +137,13 @@ It must end with `verify-sessions: all checks passed` (refresh cookie `Max-Age=1
 ## 5. Update
 
 ```bash
-cd ~/ludexa-cli && git pull --ff-only && npm ci --workspace=cli --include-workspace-root && npm run build --workspace=cli
-ludexa deploy update --root /opt/infra/apps/ludexa --ref main --no-version-bump
+curl -fsSL https://raw.githubusercontent.com/marinoscar/ludexa/main/install.sh | bash   # update the CLI first
+ludexa deploy update --root /opt/infra/apps/ludexa
 ```
 
 The update fetches the ref, asks for any new `.env.example` key, builds, migrates, re-seeds permissions, restarts and waits for health; "up to date" when the ref has not moved (`--force` rebuilds anyway). Back up first (Administration → Database backup → Back up now) when the update carries a migration. Then [Verify](#4-verify). An administrator can also update from Administration → Software update once the host runner is installed (`ludexa deploy runner install`; "back up first" works because `db-backup` is enabled).
+
+Then Administration → About shows the new version, its commit and the time of the deploy.
 
 Players are not interrupted: an open web app keeps running its version, downloads the new one in the background and runs it on the next launch, with no prompt (apps/web/README.md, "Updates").
 
@@ -153,10 +153,10 @@ There is no automatic rollback. The deploy state records the previous revision:
 
 ```bash
 node -e 'const s=require("/opt/infra/apps/ludexa/.appctl-deploy.json"); console.log(s.previousSha, "->", s.commitSha)'
-ludexa deploy update --root /opt/infra/apps/ludexa --ref <previousSha> --no-version-bump
+ludexa deploy update --root /opt/infra/apps/ludexa --ref <previousSha> --no-version-bump   # a rollback keeps the version number it finds; About shows the commit
 ```
 
-Then [Verify](#4-verify). A rollback across a migration does not undo the migration (migrations only move forward): if the old code cannot run on the new schema, restore the backup taken before the update (next section). Move forward again with `ludexa deploy update --ref main --no-version-bump`.
+Then [Verify](#4-verify). A rollback across a migration does not undo the migration (migrations only move forward): if the old code cannot run on the new schema, restore the backup taken before the update (next section). Move forward again with `ludexa deploy update --ref main` (a new version).
 
 ## 7. Restore the database from a backup
 

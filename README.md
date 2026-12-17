@@ -147,6 +147,6 @@ Each game may have its own color scheme: Solitaire plays on green felt, Bingo in
 - Repository: `marinoscar/ludexa`
 - Proposed web deployment: `https://ludexa.marin.cr`
 - Proposed Android application ID: `cr.marin.ludexa`
-- Proposed CLI: `ludexa`
+- CLI: `ludexa` (install, update and deploy: [apps/cli/README.md](apps/cli/README.md); one line: `curl -fsSL https://raw.githubusercontent.com/marinoscar/ludexa/main/install.sh | bash`)
 
 The deployment address, Android package and CLI are planned identifiers, not live services. License and distribution policy are to be confirmed by the owner.
