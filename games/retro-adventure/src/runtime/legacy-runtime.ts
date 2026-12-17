@@ -41,6 +41,35 @@ export interface LegacySession {
   destroy(): void;
   /** Diagnostics for the disposal test. */
   stats(): { pendingTimers: number; booted: boolean };
+  /** A read-only look at the running game (tests, checkpoints); null before the level runs. */
+  probe(): LegacyProbe | null;
+}
+
+/** Where the hero is, read from the running Game state. */
+export interface LegacyProbe {
+  readonly state: string;
+  readonly level: number;
+  readonly room: number;
+  readonly blockX: number;
+  readonly blockY: number;
+  readonly charX: number;
+  readonly face: number;
+  readonly action: string;
+  readonly alive: boolean;
+  readonly health: number;
+  readonly maxHealth: number;
+}
+
+interface KidLike {
+  room: number;
+  charBlockX: number;
+  charBlockY: number;
+  charX: number;
+  charFace: number;
+  action: string;
+  alive: boolean;
+  health: number;
+  maxHealth: number;
 }
 
 interface PhaserGame extends BridgeGame {
@@ -49,7 +78,7 @@ interface PhaserGame extends BridgeGame {
   canvas: HTMLCanvasElement | null;
   stage: { disableVisibilityChange: boolean } | null;
   input: { keyboard: { stop(): void } | null } | null;
-  state: { add(key: string, state: unknown): void; start(key: string): void };
+  state: { add(key: string, state: unknown): void; start(key: string): void; current: string; states: Record<string, { kid?: KidLike }> };
   destroy(): void;
 }
 
@@ -137,6 +166,25 @@ export async function mountLegacySession(options: MountOptions): Promise<LegacyS
     },
     stats() {
       return { pendingTimers: scheduler.pending(), booted: Boolean(game?.isBooted) };
+    },
+    probe() {
+      if (!game?.isBooted) return null;
+      const current = game.state.current;
+      const kid = game.state.states[current]?.kid;
+      if (current !== 'Game' || !kid) return null;
+      return {
+        state: current,
+        level: Number(prince.currentLevel),
+        room: kid.room,
+        blockX: kid.charBlockX,
+        blockY: kid.charBlockY,
+        charX: kid.charX,
+        face: kid.charFace,
+        action: kid.action,
+        alive: kid.alive,
+        health: kid.health,
+        maxHealth: kid.maxHealth,
+      };
     },
   };
 }
