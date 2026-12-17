@@ -1,0 +1,9 @@
+/**
+ * The games bundled into this build. Every module is imported statically, so
+ * the bundler puts it in the web bundle, the APK and the precache; only views
+ * load lazily (`loadView`). To add a game: one import and one array entry.
+ */
+import testGame from '@ludexa/game-test-game';
+import type { AnyGameModule } from './define';
+
+export const GAME_MODULES: readonly AnyGameModule[] = [testGame];
