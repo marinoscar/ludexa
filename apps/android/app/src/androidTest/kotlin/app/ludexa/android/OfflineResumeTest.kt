@@ -198,7 +198,9 @@ private fun ActivityScenario<MainActivity>.seedAdventure(): JSONObject {
     val level = js(ADVENTURE_LEVEL).toDouble().toInt()
     assertEquals("true", js("(() => { const b = [...document.querySelectorAll('[data-pause-menu] button')].find(x => x.textContent.trim() === 'Save and exit'); if (!b) return false; b.click(); return true; })()"))
     awaitTrue("location.pathname === '/' && ${ShellContract.LIBRARY_READY}", timeoutMs = 10_000)
-    assertTrue("the library says where the campaign resumes", js("document.body.textContent.includes('Resume from start of level')") == "true")
+    // The library reads its Resume list from IndexedDB after it is ready: wait for the line.
+    val said = runCatching { awaitTrue("document.body.textContent.includes('Resume from start of level')", timeoutMs = 10_000) }.isSuccess
+    assertTrue("the library says where the campaign resumes", said)
     Acceptance.log("adventure seed: level $level, ${clockMs} ms")
     return JSONObject().put("clockMs", clockMs).put("level", level)
 }
