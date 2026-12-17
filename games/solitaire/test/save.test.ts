@@ -6,14 +6,18 @@ import {
   type SaveErrorCode,
   SolitaireSaveError,
   create,
-  deserialize,
+  deserializeBoard,
+  deserializeGame,
   legalMoves,
   reduce,
-  serialize,
-  solitaireEngine,
+  serializeBoard,
   validate,
 } from '../src/engine';
 import { clone } from './helpers/build';
+
+// The board's own format (the whole v1 save; `board` and `start` of a v2 save).
+const serialize = serializeBoard;
+const deserialize = (data: unknown, version = 1) => (version === 1 ? deserializeBoard(data) : deserializeGame(data, version));
 
 function played(seed: number, steps: number) {
   let s = create({ seed, drawMode: 3, scoring: 'vegas' });
@@ -46,13 +50,13 @@ function corrupt(edit: (d: any) => void): unknown {
   return d;
 }
 
-describe('serialize / deserialize', () => {
+describe('board serialize / deserialize (save schema v1 shape)', () => {
   it('round-trips to a deep-equal state, through JSON text', () => {
     fc.assert(
       fc.property(fc.integer({ min: 0, max: 0xffffffff }), fc.nat({ max: 150 }), (seed, steps) => {
         const s = played(seed, steps);
-        const text = JSON.stringify(solitaireEngine.serialize(s));
-        expect(solitaireEngine.deserialize(JSON.parse(text), 1)).toEqual(s);
+        const text = JSON.stringify(serializeBoard(s));
+        expect(deserializeBoard(JSON.parse(text))).toEqual(s);
       }),
       { numRuns: 100 },
     );
@@ -127,7 +131,7 @@ describe('serialize / deserialize', () => {
   });
 
   it('refuses another save schema version', () => {
-    refusedWith(serialize(create({ seed: 1 })), 'unsupported-version', 2);
+    refusedWith(serialize(create({ seed: 1 })), 'unsupported-version', 3);
   });
 
   it('a refused payload can be recovered by starting the same deal again', () => {
