@@ -2,6 +2,7 @@ import { buildDatabaseUrl } from '@marinoscar/platform-api/core';
 import { identityConfiguration } from '@marinoscar/platform-api/identity';
 import { jobsConfiguration } from '@marinoscar/platform-api/jobs';
 
+import { DEVICE_PAT_EXPIRY_DAYS } from '../device-session/device-session-lifetime';
 import { SESSION_REFRESH_TTL_DAYS } from '../session/session-lifetime';
 
 /**
@@ -27,6 +28,10 @@ export default () => {
     // JWT_REFRESH_TTL_DAYS (14 in the generated .env.example) is not read for
     // it. The access token stays JWT_ACCESS_TTL_MINUTES (15) long.
     jwt: { ...identity.jwt, refreshTtlDays: SESSION_REFRESH_TTL_DAYS },
+    // The Android app's device sign-in (#14): the personal access token the
+    // device flow issues lives 180 days too, renewed by the app when online
+    // (src/device-session/). A product rule: DEVICE_PAT_EXPIRY_DAYS is not read.
+    deviceAuth: { ...identity.deviceAuth, patExpiryDays: DEVICE_PAT_EXPIRY_DAYS },
     ...jobsConfiguration(process.env),
     // Storage LIMITS (read by the storage slice when it is enabled): how large
     // an upload may be, which media types are allowed (empty allows every
