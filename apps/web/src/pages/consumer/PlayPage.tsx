@@ -1,6 +1,6 @@
 import ArrowBackRounded from '@mui/icons-material/ArrowBackRounded';
 import ReplayRounded from '@mui/icons-material/ReplayRounded';
-import { Alert, Box, Button, CircularProgress, IconButton, Stack, Typography } from '@mui/material';
+import { Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogTitle, IconButton, Stack, Typography } from '@mui/material';
 import { getGame, type AnyGameModule } from '@ludexa/game-registry';
 import type { GameViewProps, NewGameRequest, SessionSnapshot } from '@ludexa/game-sdk';
 import { useEffect, useState, type ComponentType, type ReactElement } from 'react';
@@ -8,12 +8,19 @@ import { Link as RouterLink, useNavigate, useParams, useSearchParams } from 'rea
 
 import { loadGameView } from '../../services/gameViews';
 import { openPlaySession, preferredPlayMode, type PlaySession } from '../../services/playSession';
+import { toResultRecord } from '../../services/saveStore';
 import { playPath } from '../../services/sessions';
 import { useProfiles } from '../../services/profiles';
 import { focusStyles, SkipLink } from '../../shell/ConsumerShell';
 import { GameNotFound } from './GameDetailsPage';
 
 export const STORAGE_FAILURE_NOTICE = "Progress can't be saved on this device right now.";
+
+/** What the next round deals: a fresh game, or the same deal again (restart, #24). */
+interface NextRound {
+  readonly seed?: number;
+  readonly options?: unknown;
+}
 
 interface Loaded {
   readonly session: PlaySession;
@@ -48,6 +55,10 @@ function GameRunner({ game }: { game: AnyGameModule }): ReactElement {
   const requested = asked !== null && manifest.modes.some((m) => m.id === asked) ? asked : null;
   const { store, health, activeProfile, touch } = useProfiles();
   const [round, setRound] = useState(0);
+  const [next, setNext] = useState<NextRound>({});
+  /** A brief, neutral line about the attempt the player just ended without a win (#24). */
+  const [ended, setEnded] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [snapshot, setSnapshot] = useState<SessionSnapshot<unknown, unknown> | null>(null);
   const [storageFailed, setStorageFailed] = useState(false);
@@ -85,6 +96,8 @@ function GameRunner({ game }: { game: AnyGameModule }): ReactElement {
             store,
             profileId: activeProfile.id,
             mode: requested,
+            seed: next.seed,
+            options: next.options,
             onStorageFailure: () => live && setStorageFailed(true),
             onSnapshot: (next) => live && setSnapshot(next),
           }),
@@ -131,19 +144,45 @@ function GameRunner({ game }: { game: AnyGameModule }): ReactElement {
   /**
    * New game. With another mode (the view's settings sheet, #26): open that mode, whose
    * game in progress stays saved like this one (one per profile and mode). Otherwise the
-   * game in progress ends and a new one is dealt with the settings as they are now.
+   * game in progress ends and the next is dealt: a new deal with the settings as they are
+   * now, or the same seed and options again (restart, #24). A played attempt that is not
+   * finished is recorded once as the game's `abandonResult` (a loss for Solitaire,
+   * S4–S6), and a brief, neutral line says so.
    */
-  const newGame = async (request?: NewGameRequest) => {
-    if (request?.mode && request.mode !== mode && manifest.modes.some((m) => m.id === request.mode)) {
+  const newGame = async (request: NewGameRequest & NextRound = {}) => {
+    if (request.mode && request.mode !== mode && manifest.modes.some((m) => m.id === request.mode)) {
       navigate(playPath(manifest.id, request.mode));
       return;
     }
     const controller = loaded?.session.controller;
-    if (controller && controller.getSnapshot().status !== 'finished') await controller.abandon().catch(() => undefined);
+    const snap = controller?.getSnapshot();
+    if (controller && snap && snap.status !== 'finished' && snap.status !== 'abandoned') {
+      const result = snap.state !== null ? (game.abandonResult?.(snap.state) ?? null) : null;
+      await controller.abandon({ result }).catch(() => undefined);
+      if (result !== null && snap.state !== null) {
+        const summary = game.summarizeSave?.({ state: game.engine.serialize(snap.state), saveSchemaVersion: manifest.saveSchemaVersion, mode, activeMs: controller.activeMs() });
+        setEnded(`Last game ended without a win${summary ? `: ${summary.text}` : ''}.`);
+      } else setEnded(null);
+    } else if (snap?.status !== 'abandoned') setEnded(null);
+    setNext({ seed: request.seed, options: request.options });
     setRound((r) => r + 1);
   };
 
-  const finished = snapshot?.status === 'finished';
+  /** The header's New game: asks first when ending this game would count as not won. */
+  const askNewGame = () => {
+    const snap = loaded?.session.controller.getSnapshot();
+    const counts = snap && snap.state !== null && snap.status !== 'finished' && (game.abandonResult?.(snap.state) ?? null) !== null;
+    if (counts) setConfirming(true);
+    else void newGame();
+  };
+
+  const pastResults = async () => {
+    const current = loaded?.session.controller.getSnapshot().sessionId;
+    const list = await store.listResults(activeProfile.id, { gameId: manifest.id });
+    return list.filter((r) => r.sessionId !== current).map(toResultRecord);
+  };
+
+  const finished = snapshot?.status === 'finished' && !game.showsResults;
   const modeLabel = manifest.modes.find((m) => m.id === mode)?.label ?? '';
 
   return (
@@ -167,7 +206,7 @@ function GameRunner({ game }: { game: AnyGameModule }): ReactElement {
           )}
         </Typography>
         <Button
-          onClick={() => void newGame()}
+          onClick={askNewGame}
           startIcon={<ReplayRounded aria-hidden />}
           disabled={!loaded}
           sx={{ color: c.text, minHeight: 48, whiteSpace: 'nowrap', '&.Mui-disabled': { color: c.muted } }}
@@ -178,6 +217,36 @@ function GameRunner({ game }: { game: AnyGameModule }): ReactElement {
       {(storageFailed || health === 'unavailable') && (
         <Alert severity="info" variant="outlined" sx={{ m: 1, color: c.text, borderColor: c.divider, '& .MuiAlert-icon': { color: c.muted } }}>
           {STORAGE_FAILURE_NOTICE} You can keep playing.
+        </Alert>
+      )}
+      <Dialog open={confirming} onClose={() => setConfirming(false)} aria-labelledby="new-game-title">
+        <DialogTitle id="new-game-title">Start a new game? This game will count as a loss.</DialogTitle>
+        <DialogActions>
+          <Button onClick={() => setConfirming(false)} sx={{ minHeight: 48 }}>
+            Keep playing
+          </Button>
+          <Button
+            variant="contained"
+            disableElevation
+            onClick={() => {
+              setConfirming(false);
+              void newGame();
+            }}
+            sx={{ minHeight: 48 }}
+          >
+            New game
+          </Button>
+        </DialogActions>
+      </Dialog>
+      {ended && (
+        <Alert
+          role="status"
+          severity="info"
+          variant="outlined"
+          onClose={() => setEnded(null)}
+          sx={{ m: 1, color: c.text, borderColor: c.divider, '& .MuiAlert-icon': { color: c.muted }, '& .MuiAlert-action': { color: c.text } }}
+        >
+          {ended}
         </Alert>
       )}
       <Box component="main" id="game" tabIndex={-1} sx={{ flex: 1, display: 'flex', flexDirection: 'column', outline: 'none', minHeight: 0 }}>
@@ -197,6 +266,9 @@ function GameRunner({ game }: { game: AnyGameModule }): ReactElement {
             manifest={manifest}
             activeMs={() => loaded.session.controller.activeMs()}
             onNewGame={(request?: NewGameRequest) => void newGame(request)}
+            onRestart={(request) => void newGame({ seed: request.seed, options: request.options })}
+            onExit={() => void navigate('/')}
+            pastResults={pastResults}
           />
         ) : (
           <Box sx={{ flex: 1, display: 'grid', placeItems: 'center' }}>

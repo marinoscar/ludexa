@@ -222,6 +222,13 @@ export function Board({ state, layout, appearance, highlight, interaction = {}, 
       if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) continue;
       motion.travel(el, dx, dy);
     }
+    // R8: a tableau card turned face up by this change (auto-flip) flips in place.
+    const wasDown = new Set(prev.state.tableau.flat().filter((c) => !c.faceUp).map(codeOf));
+    for (const c of state.tableau.flat()) {
+      if (!c.faceUp || !wasDown.has(codeOf(c))) continue;
+      const el = els.current.get(codeOf(c));
+      if (el) motion.flip(el);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `placed` derives from state and layout
   }, [state, layout, drag, motion]);
 

@@ -22,7 +22,9 @@ npm run check:types --workspace=@ludexa/game-solitaire
 | `src/persistence.ts` | save and resume (#25): `readSave`, `summarizeSave` / `summarizeGame` (the library's "Resume" card), `newGameOptions`, `SAVE_SET_ASIDE_MESSAGE` |
 | `src/settings.ts` | the player's preferences (#26): `PREFERENCE_KEYS`, `readPreferences`, `preferredMode` / `preferredOptions` (the SDK's `defaultMode` / `defaultOptions`), `pendingChanges`, `finishPolicy` |
 | `src/format.ts` | `formatScore`, `formatTime` for the top bar |
-| `src/view/` | the board (#22): `layout.ts` (pure geometry), `Card.tsx` (card art), `Board.tsx` (the piles), `SolitaireView.tsx` (bars, hint, menu), `TableMenu.tsx` (the settings sheet), `SettingsView.tsx` (the sheet on the game's page), `controls.tsx`, `appearance.ts` (tables, backs, four-colour deck), `labels.ts` (screen-reader labels) |
+| `src/engine/finish.ts` | auto-finish (#24): `canAutoFinish`, `autoFinishAction`, `autoFinishActions`, `finishFrames`, `finishGame` |
+| `src/results.ts` | a finished game's data (#24, for #27): `readResultRecord`, `scoreBreakdown`, `bucketOf`, `currentStreak`, `bestScore`, `recapResult` |
+| `src/view/` | the board (#22): `layout.ts` (pure geometry), `Card.tsx` (card art), `Board.tsx` (the piles), `SolitaireView.tsx` (bars, hint, menu, Finish), `TableMenu.tsx` (the settings sheet), `Results.tsx` (the celebration and the results screen, #24), `SettingsView.tsx` (the sheet on the game's page), `controls.tsx`, `appearance.ts` (tables, backs, four-colour deck), `labels.ts` (screen-reader labels) |
 | `src/manifest.ts` | `solitaireManifest` (the SDK `GameManifest`: modes `draw-1`/`draw-3`, category `cards`, offline), `solitaireFelt` (the theme), `optionsForMode` |
 | `test/save-resume.test.ts` | save and resume on the real IndexedDB store (fake-indexeddb) through the SDK controller: OFF-03, a save after every action, a kill mid-animation, v1/v2 migrations across relaunches, the corrupt-save recovery, one game per mode, the library card (`helpers/local-save-store.ts` is the shell's save mapping, for tests) |
 | `test/` | scoring tables and the record's vectors, the save v3 and v1/v2-migration tests (`fixtures/save-v1.json`, `fixtures/save-v2.json`), active time, undo/redo, new game and restart through the SDK controller, rule tests, property tests, save tests, the deal vectors and snapshots, the scripted win (`fixtures/winning-game.json`, found by `helpers/solver.ts`; regenerate with `npx tsx games/solitaire/test/helpers/find-win.ts`) |
@@ -280,6 +282,52 @@ Motion (travel, refuse, finishAll), usePrefersReducedMotion(), readInteraction(s
 **Settings** (`INTERACTION_KEYS`, under `game.solitaire.`; the settings sheet below shows them all): `tapToMove` (on), `reducedMotion` (off), `sound` (off), `haptics` (off), `letterShortcuts` (on). Sound and vibration call the SDK's `services.playSound('solitaire.move' | 'solitaire.undo' | 'solitaire.refuse')` and `services.vibrate(...)`, which also respect the app's own switches; nothing is fetched.
 
 **Tests.** `test/view/moves.test.ts` (4.2 tiers and ties, units, the stock, drop targets and hit regions), `test/view/focus-announce.test.ts` (4.3 focus, left-handed, announcements), `test/view/interaction.test.tsx` (jsdom: reduced motion, OS and setting, fades and never travels, the refusal flash; the keyboard picks up and places, shortcuts, letter keys off; taps by 4.2, the ignored second tap, 30 fast stock taps), `test/hint-action.test.ts`. `apps/web/e2e/solitaire-play.e2e.mjs` is the headful run (`apps/web/README.md`).
+
+## Auto-flip, auto-finish, the win and the results (#24)
+
+Design record R8, R13, 5.4, S3–S9, A7, A8.
+
+**Auto-flip (R8)** is the engine's: a move that leaves a face-down card on top of a column turns it up in the same action (+5 in Standard), and undo turns it back. The board flips it in place (150 ms `scaleX`; a fade with reduced motion, `Motion.flip`).
+
+**Auto-finish (5.4).** Pure, in `src/engine/finish.ts`:
+
+```ts
+canAutoFinish(state): boolean                     // stock and waste empty, every tableau card face up, not won
+autoFinishAction(state): move | null              // the lowest-ranked top card to its foundation (tie: lowest column; an Ace to the lowest empty foundation)
+autoFinishActions(state): SolitaireAction[]       // every move to the win, in playback order
+finishFrames(game): { actions; frames }           // the game after each move; frames.at(-1) is won
+finishGame(game): SolitaireGame                   // = the last frame
+```
+
+Only the strict rule is used, so a position where Finish is offered is always won, in every mode (a Vegas game with cards in the stock and no pass left is never offered it). `test/finish.test.ts` proves it with fast-check over every all-face-up endgame built backwards from the won position (all modes) and along random legal walks, and checks that the score is the same played one by one or at once (Standard, Timed, Vegas, None).
+
+The view offers **Finish** in place of Hint (announced with the move that made it possible: "… You can finish automatically."). The preference `autoFinish` (#26, `src/settings.ts`, under `game.solitaire.`; the settings sheet edits it) decides through `finishPolicy(prefs, canAutoFinish(board))`: `ask` (default) gives `offer` (the Finish button), `always` gives `auto` (finishes by itself as soon as it can), `off` gives `none` (hidden). **Finish dispatches every move at once**, one action per card, so the game is won, the SDK controller's clock stopped and the result recorded before anything moves; the board then plays `frames` back, one card every 80 ms (`AUTO_FINISH_STEP_MS`; fades with reduced motion). A tap on the table, Skip, Enter, Space or Esc shows the last frame. Because the state reached the win at the press, the final state, active time and score never depend on the animation.
+
+**The win.** The controller records the result at the winning action (the SDK's `finish`, idempotent by session), before the celebration, so closing the app during it loses nothing and records nothing twice; on the next launch the session is no longer active and a new deal starts. The view says "You won! Score 605. 116 moves in 1:23." in an assertive live region, then shows a 1.6 s celebration (the headline rises, suit shapes float; a tap, Enter, Space, Esc or Skip ends it; never shown with reduced motion), then the results dialog. A game opened already won goes straight to the results.
+
+**The results screen** (`Results.tsx`, a modal dialog over the table, focus on its heading, scrolling inside the table at 360 px): "You won", the deal and modes, the score with its breakdown (`scoreBreakdown`), time, moves, hints used, undos used, personal best (with "New best (was 650)" when beaten), the current win streak, achievements earned (`SolitaireRecap.achievements`, empty until #27 fills it), and New game, Restart this deal (`onRestart({ seed, options: gameOptions(game) })`), Back to library (`onExit`). Best and streak need the host's `pastResults()`; without it they are not shown.
+
+**A lost or abandoned game.** A played game ended by New game or a restart is recorded once as `outcome: 'lost'` (`abandonResult`, which the module exports for the shell; the shell passes it to `controller.abandon({ result })`), and the shell says so in one neutral line. An unplayed deal records nothing.
+
+**Result data for statistics (#27).** Every recorded result (local storage `GameResult`, mapped to the SDK's `GameResultRecord` by the web app's `toResultRecord`) is read with:
+
+```ts
+readResultRecord({ sessionId, result, activeMs, finishedAt }): SolitaireResultEntry | null   // null: not a Solitaire result
+interface SolitaireResultEntry extends SolitaireScoredResult {   // = SolitaireResult + activeTimeMs, seconds, score (null for None)
+  sessionId: string; finishedAt: number;                          // epoch ms, the S7 order
+}
+// SolitaireResult: won, outcome 'won' | 'lost', moves, moveScore, hintsUsed, undosUsed, redosUsed,
+//                  drawMode, scoring, timed, seed, dealAlgorithm, pass, recycles, cardsOnFoundations
+bucketOf(result): 'draw-1/standard' | 'draw-1/standard-timed' | 'draw-1/vegas' | 'draw-1/none' | 'draw-3/…'   // S1
+currentStreak(entries): number          // S7, by finishedAt; a loss resets
+bestScore(entries): number | null       // S8, won games only
+scoreBreakdown(scored): ScoreLine[]     // { label, value, text }; the values add up to the score
+recapResult(current, past, achievements?): SolitaireRecap   // { result, bucket, breakdown, previousBest, newBest, streak, achievements }
+```
+
+The SDK also emits `{ type: 'finished', result, recorded }` to the controller's `onEvent`. Note that local storage's own `score` column stays empty for Solitaire (the engine's result holds `moveScore`; the final score needs the active time): read the score from `readResultRecord(...).score`.
+
+**Tests.** `test/finish.test.ts` (the offer, the order, the never-lost property, the same score skipped or watched, auto-flip), `test/results.test.ts` (reading a record, breakdowns, buckets, streaks, bests, recaps), `test/view/results.test.tsx` (jsdom: Finish only when certain, one action per card dispatched at once, the playback, skip equals watch, off and always, the announcements, the celebration and its skip, reduced motion, the results dialog's rows and actions). The shell's `apps/web/src/__tests__/solitaireResults.test.tsx` runs it on the real play route over fake-indexeddb (recorded once, also when the app is closed during the celebration; restart; a lost game recorded once with its line), and `apps/web/e2e/solitaire-play.e2e.mjs` headful at 360, 390 and 1440 px.
 
 ## Settings (#26)
 

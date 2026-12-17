@@ -73,6 +73,7 @@ export {
   scoreToShow,
 } from './scoring';
 export type { SaveErrorCode } from './save';
+export { canAutoFinish, autoFinishAction, autoFinishActions, finishFrames, finishGame } from './finish';
 
 /**
  * D1: the deal depends on the seed alone. `options.seed` wins; without one the seed is

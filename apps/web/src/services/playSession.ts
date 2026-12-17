@@ -28,6 +28,13 @@ export interface OpenPlaySessionOptions {
   /** Called once when storage fails and the game continues in memory. */
   readonly onStorageFailure?: (error: unknown) => void;
   readonly onSnapshot?: (snapshot: SessionSnapshot<unknown, unknown>) => void;
+  /**
+   * Deal this seed when a new game starts (restart this deal, #24). The mode's active
+   * save, if any, is still resumed first.
+   */
+  readonly seed?: number;
+  /** New-game options instead of the module's `defaultOptions(mode)` (restart keeps the game's own). */
+  readonly options?: unknown;
 }
 
 /** Starts run one after another: two quick mounts (React's StrictMode, a double tap) resume one save, never deal two. */
@@ -58,10 +65,11 @@ export async function openPlaySession(options: OpenPlaySessionOptions): Promise<
     store: saveStore,
     profileId,
     mode,
-    options: gameOptions,
+    // Restart this deal (#24) keeps the game's own options; otherwise the player's settings.
+    options: options.options ?? gameOptions,
   });
   if (options.onSnapshot) controller.subscribe(options.onSnapshot);
-  const started = startQueue.then(() => controller.start());
+  const started = startQueue.then(() => controller.start(options.seed === undefined ? undefined : { seed: options.seed }));
   startQueue = started.catch(() => undefined);
   const { resumed } = await started;
   return { controller, services, settings, degraded: () => saveStore.degraded, resumed, mode };

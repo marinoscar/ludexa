@@ -10,19 +10,23 @@
  */
 import type { GameViewProps, NewGameRequest } from '@ludexa/game-sdk';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type RefObject } from 'react';
-import { canUndo, displayScore, lastAction, moveCount, needsConfirmation, type SolitaireGame, type SolitaireGameAction } from '../engine/game';
+import { canUndo, displayScore, gameOptions, gameResult, lastAction, moveCount, needsConfirmation, scoreResult, type SolitaireGame, type SolitaireGameAction } from '../engine/game';
+import { canAutoFinish, finishFrames } from '../engine/finish';
 import { isWon } from '../engine/rules';
 import { formatScore, formatTime } from '../format';
+import { readResultRecord, recapResult, type SolitaireRecap, type SolitaireResultEntry } from '../results';
+import { summarizeGame } from '../persistence';
 import { nextHintIndex, noUsefulMoves, rankHints } from '../hints';
 import type { Hint } from '../hints';
-import { readPreferences, type Preferences } from '../settings';
+import { finishPolicy, readPreferences, type Preferences } from '../settings';
 import { FELT, readAppearance, type Appearance } from './appearance';
 import { describeChange } from './announce';
 import type { BoardHighlight } from './Board';
 import { FONT_BODY, FONT_DISPLAY } from './Card';
 import { BarButton, ICONS } from './controls';
 import { computeLayout, type Size } from './layout';
-import { readInteraction, usePrefersReducedMotion, type InteractionSettings } from './motion';
+import { AUTO_FINISH_STEP_MS, readInteraction, usePrefersReducedMotion, type InteractionSettings } from './motion';
+import { Celebration, ResultsScreen } from './Results';
 import { Table } from './Table';
 import { settingStoreKey, TableMenu, type MenuSettingKey } from './TableMenu';
 
@@ -111,8 +115,17 @@ interface Said {
   readonly n: number;
 }
 
+/** Auto-finish playback (5.4): the game is already won; the board shows `frames` one by one. */
+interface Playback {
+  readonly frames: readonly SolitaireGame[];
+  readonly index: number;
+}
+
+/** After a win: the playback, the celebration, then the results screen. */
+type WinPhase = 'celebration' | 'results';
+
 /** The view the shell renders (the module's `loadView`). */
-export default function SolitaireView({ state: game, dispatch, services, activeMs, onNewGame }: SolitaireViewProps): ReactElement {
+export default function SolitaireView({ state: game, dispatch, services, activeMs, onNewGame, onRestart, onExit, pastResults }: SolitaireViewProps): ReactElement {
   const [ref, size] = useContainerSize();
   const [appearance, setAppearance] = useState<Appearance>(() => readAppearance(services.settings));
   const [interaction, setInteraction] = useState<InteractionSettings>(() => readInteraction(services.settings));
@@ -124,16 +137,24 @@ export default function SolitaireView({ state: game, dispatch, services, activeM
   const [said, setSaid] = useState<Said>({ text: '', n: 0 });
   const [confirmNew, setConfirmNew] = useState<SolitaireGame['board'] | null>(null);
   const announce = useCallback((text: string) => setSaid((s) => ({ text, n: s.n + 1 })), []);
-  const board = game.board;
-  const won = isWon(board);
+  const [playback, setPlayback] = useState<Playback | null>(null);
+  // A game already won when the view opens goes straight to the results.
+  const [winPhase, setWinPhase] = useState<WinPhase | null>(() => (isWon(game.board) ? 'results' : null));
+  const [assertive, setAssertive] = useState('');
+  const [past, setPast] = useState<readonly SolitaireResultEntry[] | null>(null);
+  const finishing = useRef(false);
+  // What the board shows: the auto-finish frame being played, else the game.
+  const shownGame = playback ? (playback.frames[playback.index] ?? game) : game;
+  const board = shownGame.board;
+  const won = isWon(game.board);
   const hasClock = typeof activeMs === 'function';
   const showTime = hasClock && prefs.showTimer;
   useTick(showTime && game.everActed && !won);
 
   // A hint lasts until the board changes (any action, undo or redo) or it is closed.
-  const current = hint && hint.board === board ? hint.index : -1;
-  const hints: readonly Hint[] = useMemo(() => rankHints(board, { previous: lastAction(game) }), [board, game]);
-  const stuck = useMemo(() => !won && noUsefulMoves(board, { previous: lastAction(game) }), [board, game, won]);
+  const current = hint && hint.board === game.board ? hint.index : -1;
+  const hints: readonly Hint[] = useMemo(() => rankHints(game.board, { previous: lastAction(game) }), [game]);
+  const stuck = useMemo(() => !won && noUsefulMoves(game.board, { previous: lastAction(game) }), [game, won]);
   const shown = current >= 0 ? hints[current] : undefined;
   const highlight: BoardHighlight | undefined = shown ? { source: shown.source, target: shown.target.pile } : undefined;
   const [noMoreShown, setNoMoreShown] = useState<SolitaireGame | null>(null);
@@ -145,9 +166,9 @@ export default function SolitaireView({ state: game, dispatch, services, activeM
       return;
     }
     // 5.2: each hint shown adds 1 to hintsUsed (the engine's `hint`, never a move).
-    setHint({ board, index: nextHintIndex(current, hints.length) });
+    setHint({ board: game.board, index: nextHintIndex(current, hints.length) });
     dispatch({ type: 'hint' });
-  }, [hints, current, game, board, won, dispatch, prefs.hints]);
+  }, [hints, current, game, won, dispatch, prefs.hints]);
 
   const changeSetting = useCallback(
     (key: MenuSettingKey, value: unknown) => {
@@ -159,14 +180,107 @@ export default function SolitaireView({ state: game, dispatch, services, activeM
     [services.settings],
   );
 
+  // 5.4: Finish. Every move is dispatched at once, so the game is won, its timer stopped
+  // and its result recorded before anything moves; the board then plays the moves back,
+  // one card every 80 ms. Skipping shows the last frame: neither the final state nor the
+  // score depends on the animation.
+  // #26's preference decides: a Finish button ('offer'), finish at once ('auto'), or nothing.
+  const policy = finishPolicy(prefs, !won && canAutoFinish(game.board));
+  const startFinish = useCallback(() => {
+    if (finishing.current) return;
+    const { actions, frames } = finishFrames(game);
+    if (actions.length === 0) return;
+    finishing.current = true;
+    setHint(null);
+    setMenuOpen(false);
+    setPlayback({ frames, index: 0 });
+    for (const action of actions) dispatch(action);
+  }, [game, dispatch]);
+  const skipPlayback = useCallback(() => setPlayback(null), []);
+
+  useEffect(() => {
+    if (policy === 'auto' && !playback) startFinish();
+  }, [game, policy]); // eslint-disable-line react-hooks/exhaustive-deps -- a new position may finish by itself
+
+  useEffect(() => {
+    if (!playback) return;
+    const t = setTimeout(() => setPlayback((p) => (p && p.index < p.frames.length - 1 ? { ...p, index: p.index + 1 } : null)), AUTO_FINISH_STEP_MS);
+    return () => clearTimeout(t);
+  }, [playback]);
+
+  useEffect(() => {
+    if (!playback) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' && e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      e.stopPropagation();
+      setPlayback(null);
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [playback]);
+
+  // The win (R13): the timer has stopped and the result is recorded (the controller does
+  // both at the winning action). Announce it assertively (A7), then celebrate (skipped
+  // with reduced motion, A8) and show the results.
+  useEffect(() => {
+    if (!won) {
+      finishing.current = false;
+      setWinPhase(null);
+      setPast(null);
+      setAssertive('');
+      return;
+    }
+    if (playback || winPhase !== null) return;
+    setWinPhase(reduced ? 'results' : 'celebration');
+    const ms = typeof activeMs === 'function' ? activeMs() : 0;
+    const scoreText = formatScore(game.board.scoring, displayScore(game, ms));
+    setAssertive(`You won! ${scoreText !== '' ? `Score ${scoreText}. ` : ''}${moveCount(game)} moves${typeof activeMs === 'function' ? ` in ${formatTime(ms)}` : ''}.`);
+  }, [won, playback]); // eslint-disable-line react-hooks/exhaustive-deps -- only the win and the end of the playback matter
+
+  // The results screen's personal best and streak read the profile's earlier results.
+  const readPast = useRef(pastResults);
+  readPast.current = pastResults;
+  useEffect(() => {
+    const read = readPast.current;
+    if (!won || !read) return;
+    let live = true;
+    read().then(
+      (list) => {
+        if (!live) return;
+        const entries: SolitaireResultEntry[] = [];
+        for (const record of list) {
+          const entry = readResultRecord(record);
+          if (entry) entries.push(entry);
+        }
+        setPast(entries);
+      },
+      () => live && setPast([]),
+    );
+    return () => {
+      live = false;
+    };
+  }, [won]);
+
+  const recap: SolitaireRecap | null = useMemo(() => {
+    const result = gameResult(game);
+    if (!result) return null;
+    const scored = scoreResult(result, typeof activeMs === 'function' ? activeMs() : 0);
+    return recapResult({ ...scored, sessionId: 'this-game', finishedAt: Number.MAX_SAFE_INTEGER }, past ?? []);
+  }, [game, past]); // eslint-disable-line react-hooks/exhaustive-deps -- the time is final once won
+
   // A7: announce every change of the board (a move, an undo, a redo), whatever made it;
   // optional sound and vibration go with it.
   const previous = useRef(game);
   useEffect(() => {
     const before = previous.current;
     previous.current = game;
-    const text = describeChange(before, game, formatScore(game.board.scoring, displayScore(game, typeof activeMs === 'function' ? activeMs() : 0)));
-    if (!text) return;
+    // Auto-finish is announced as the win, not card by card.
+    if (finishing.current) return;
+    const described = describeChange(before, game, formatScore(game.board.scoring, displayScore(game, typeof activeMs === 'function' ? activeMs() : 0)));
+    if (!described) return;
+    const offered = policy === 'offer' && !canAutoFinish(before.board);
+    const text = offered ? `${described} You can finish automatically.` : described;
     announce(text);
     if (interaction.sound) services.playSound(text.startsWith('Undo') ? 'solitaire.undo' : 'solitaire.move');
     if (interaction.haptics) services.vibrate(12);
@@ -214,26 +328,32 @@ export default function SolitaireView({ state: game, dispatch, services, activeM
   const table = size ? tableSize(size, chrome) : null;
   const layout = useMemo(() => (table ? computeLayout(table, { leftHanded: appearance.leftHanded }) : null), [table?.width, table?.height, appearance.leftHanded]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const score = displayScore(game, hasClock ? activeMs!() : 0);
+  const score = displayScore(shownGame, hasClock ? activeMs!() : 0);
   const scoreText = formatScore(board.scoring, score);
   const rail = chrome === 'rail';
   const stats = (
     <>
       {scoreText !== '' && <Stat label="Score" value={scoreText} stacked={rail} />}
       {showTime && <Stat label="Time" value={formatTime(activeMs!())} stacked={rail} />}
-      <Stat label="Moves" value={String(moveCount(game))} stacked={rail} />
+      <Stat label="Moves" value={String(moveCount(shownGame))} stacked={rail} />
     </>
   );
   const actions = (
     <>
-      <BarButton label="Undo" icon={ICONS.undo} onClick={() => dispatch({ type: 'undo' })} disabled={!canUndo(game)} />
-      {prefs.hints && <BarButton label="Hint" icon={ICONS.hint} onClick={onHint} accent disabled={won} />}
+      <BarButton label="Undo" icon={ICONS.undo} onClick={() => dispatch({ type: 'undo' })} disabled={won || !canUndo(game)} />
+      {policy === 'offer' && !playback ? (
+        <BarButton label="Finish" icon={ICONS.finish} onClick={startFinish} accent />
+      ) : (
+        prefs.hints && <BarButton label="Hint" icon={ICONS.hint} onClick={onHint} accent disabled={won} />
+      )}
       <BarButton label="Menu" icon={ICONS.menu} onClick={() => setMenuOpen((o) => !o)} expanded={menuOpen} controls="solitaire-menu" action="menu" />
     </>
   );
 
   const confirming = confirmNew !== null && confirmNew === board;
-  const message = confirming
+  const message = won || playback
+    ? ''
+    : confirming
     ? 'Start a new game? This game will count as a loss.'
     : shown
       ? `Hint: ${shown.text}`
@@ -271,7 +391,7 @@ export default function SolitaireView({ state: game, dispatch, services, activeM
         {layout && (
           <div style={{ position: 'absolute', inset: 0 }}>
             <Table
-              game={game}
+              game={shownGame}
               dispatch={dispatch}
               layout={layout}
               appearance={appearance}
@@ -292,6 +412,34 @@ export default function SolitaireView({ state: game, dispatch, services, activeM
             />
           </div>
         )}
+        {playback && (
+          <>
+            {/* Any tap on the table skips the playback to the last card. */}
+            <div data-skip-finish aria-hidden="true" onPointerDown={skipPlayback} style={{ position: 'absolute', inset: 0, zIndex: 4, cursor: 'pointer' }} />
+            <div data-bar="finish" style={{ position: 'absolute', left: 8, right: 8, bottom: 8, zIndex: 5, display: 'flex', alignItems: 'center', gap: 8, padding: '8px 8px 8px 14px', borderRadius: 12, background: bar, border: `1px solid ${FELT.muted}55`, font: `500 14px/1.3 ${FONT_BODY}` }}>
+              <span style={{ flex: 1 }}>Finishing…</span>
+              <BarButton label="Skip" icon={ICONS.close} onClick={skipPlayback} />
+            </div>
+          </>
+        )}
+        {winPhase === 'celebration' && !playback && <Celebration appearance={appearance} onDone={() => setWinPhase('results')} />}
+        {winPhase === 'results' && !playback && recap && (
+          <ResultsScreen
+            recap={recap}
+            history={pastResults !== undefined && past !== null}
+            details={(() => {
+              const summary = summarizeGame(game, 0);
+              return `${summary.deal} · ${summary.modeLabel} · ${summary.scoringLabel}`;
+            })()}
+            appearance={appearance}
+            onNewGame={onNewGame}
+            onRestart={onRestart ? () => onRestart({ seed: game.board.seed, options: gameOptions(game) }) : undefined}
+            onExit={onExit}
+          />
+        )}
+        <div aria-live="assertive" data-announce-win style={VISUALLY_HIDDEN}>
+          {assertive}
+        </div>
         <div role="status" aria-live="polite" style={VISUALLY_HIDDEN}>
           {message}
         </div>

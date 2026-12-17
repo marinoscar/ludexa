@@ -12,6 +12,10 @@ import { FELT } from './appearance';
 export const TRAVEL_MS = 200;
 export const FADE_MS = 120;
 export const SHAKE_MS = 260;
+/** A8: a card turning face up. */
+export const FLIP_MS = 150;
+/** 5.4: auto-finish shows one card every 80 ms. */
+export const AUTO_FINISH_STEP_MS = 80;
 export const FLASH_MS = 160;
 
 /** The game's interaction settings (under `game.solitaire.`). #26's sheet uses the same keys. */
@@ -105,6 +109,15 @@ export class Motion {
       ],
       { duration: TRAVEL_MS, easing: 'ease-out' },
     );
+  }
+
+  /** R8, A8: a card turned face up (auto-flip): a 150 ms flip, or (reduced) a fade. */
+  flip(el: Element): void {
+    if (this.reduced) {
+      this.run(el, [{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS, easing: 'linear' });
+      return;
+    }
+    this.run(el, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: FLIP_MS, easing: 'ease-out' });
   }
 
   /** I2: no move: a short shake, or (reduced) two outline flashes. */

@@ -12,6 +12,7 @@ export const ICONS = {
   menu: 'M4 6h16M4 12h16M4 18h16',
   close: 'M6 6l12 12M18 6 6 18',
   newGame: 'M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4v4h4',
+  finish: 'M5 13l4 4L19 7',
 };
 
 export function Icon({ d, color }: { d: string; color: string }): ReactElement {

@@ -83,8 +83,12 @@ export interface GameController<State, Action, Result> {
    * automatically when an action finishes the game. Records exactly once.
    */
   finish(): Promise<{ recorded: boolean }>;
-  /** Close the session without a result. */
-  abandon(): Promise<void>;
+  /**
+   * Close the session. With `result` (a played attempt ended without finishing it, for
+   * example a new game or a restart counted as a loss), record it first, exactly once
+   * (the store's one-result-per-session rule); without it, record nothing.
+   */
+  abandon(options?: { readonly result?: Result | null }): Promise<{ recorded: boolean }>;
   /** Wait until every pending save is written. */
   flush(): Promise<void>;
   activeMs(): number;
@@ -345,16 +349,34 @@ export function createGameController<State, Action, Options, Result>(
 
     finish,
 
-    async abandon() {
+    async abandon(options) {
       requireStarted();
-      if (status === 'finished' || status === 'abandoned') return;
+      if (status === 'finished' || status === 'abandoned') return { recorded: false };
       active.stop();
       markDirty();
       await persist().catch(() => undefined);
+      let recorded = false;
+      const abandonedResult = options?.result ?? null;
+      if (abandonedResult !== null) {
+        ({ recorded } = await store.recordResult({
+          id: resultIdFor(sessionId as string),
+          sessionId: sessionId as string,
+          profileId,
+          gameId: manifest.id,
+          gameVersion: manifest.version,
+          mode,
+          seed: seed as number,
+          result: abandonedResult,
+          activeMs: active.elapsedMs(),
+          finishedAt: wallClock.nowEpochMs(),
+        }));
+      }
       await store.finish(sessionId as string, 'abandoned');
       status = 'abandoned';
+      result = abandonedResult;
       notify();
       emit({ type: 'abandoned', sessionId: sessionId as string });
+      return { recorded };
     },
 
     flush: () => chain,

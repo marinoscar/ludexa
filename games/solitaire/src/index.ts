@@ -1,5 +1,5 @@
 import type { GameModule } from '@ludexa/game-sdk';
-import { solitaireEngine } from './engine';
+import { abandonResult, solitaireEngine } from './engine';
 import type { SolitaireGame, SolitaireGameAction } from './engine/game';
 import type { SolitaireOptions, SolitaireResult } from './engine/types';
 import { solitaireManifest } from './manifest';
@@ -11,6 +11,8 @@ export { solitaireManifest, solitaireFelt, SOLITAIRE_MODES, optionsForMode } fro
 export type { SolitaireModeId } from './manifest';
 export * from './hints';
 export { formatScore, formatTime } from './format';
+export { readResultRecord, bucketOf, currentStreak, bestScore, scoreBreakdown, recapResult } from './results';
+export type { SolitaireResultEntry, ResultRecordInput, SolitaireBucket, ScoreLine, SolitaireRecap } from './results';
 export {
   SAVE_SET_ASIDE_MESSAGE,
   readSave,
@@ -46,6 +48,9 @@ export const solitaireModule: GameModule<SolitaireGame, SolitaireGameAction, Sol
   defaultMode: preferredMode,
   defaultOptions: (mode, settings) => preferredOptions(isSolitaireMode(mode) ? mode : 'draw-1', settings),
   summarizeSave,
+  // #24: a played game ended without a win is recorded once as lost; the view shows the results.
+  abandonResult,
+  showsResults: true,
   loadView: () => import('./view'),
   loadSettingsView: () => import('./view').then((m) => ({ default: m.SolitaireSettingsView })),
 };
