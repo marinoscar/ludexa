@@ -101,7 +101,7 @@ export function createSaveStore(store: LocalStore): SaveStorePort {
         }
       }
       try {
-        const session = await store.saveSession(save.profileId, save.id, { state, expectedRevision });
+        const session = await store.saveSession(save.profileId, save.id, { state, expectedRevision, saveSchemaVersion: save.saveSchemaVersion });
         return toStoredSave(session);
       } catch (error) {
         throw conflict(save.id, expectedRevision ?? 0, error);
