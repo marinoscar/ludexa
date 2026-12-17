@@ -159,8 +159,9 @@ function ActionButton({ label, onClick, primary = false }: { label: string; onCl
 }
 
 /**
- * The results screen of a won game: outcome, score with its breakdown, time, moves,
- * hints and undos used, personal best (and whether this game beat it), current streak,
+ * The results screen of a won game: outcome, score with its breakdown, time, moves (each
+ * flagged when it beat the fastest win or the fewest moves, #27), hints and undos used,
+ * personal best (and whether this game beat it), current streak,
  * achievements earned; New game, Restart this deal, Back to library. A dialog: focus
  * moves to its heading, every value is text a screen reader reads in order, and it
  * scrolls inside the table at 360 px.
@@ -222,8 +223,8 @@ export function ResultsScreen({ recap, history, details, appearance, onNewGame, 
           </section>
         )}
         <dl aria-label="This game" style={{ margin: '12px 0 0' }}>
-          <Row label="Time" value={formatTime(r.activeTimeMs)} />
-          <Row label="Moves" value={String(r.moves)} />
+          <Row label="Time" value={history && recap.newFastest ? `${formatTime(r.activeTimeMs)} · new best (was ${formatTime(recap.previousFastestMs ?? 0)})` : formatTime(r.activeTimeMs)} strong={history && recap.newFastest} />
+          <Row label="Moves" value={history && recap.newFewestMoves ? `${r.moves} · new best (was ${recap.previousFewestMoves ?? 0})` : String(r.moves)} strong={history && recap.newFewestMoves} />
           <Row label="Hints used" value={String(r.hintsUsed)} />
           <Row label="Undos used" value={String(r.undosUsed)} />
           {best !== null && <Row label="Personal best" value={best} strong={recap.newBest} />}

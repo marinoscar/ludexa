@@ -1,7 +1,8 @@
-import { Box, Paper, Stack, Typography } from '@mui/material';
-import { getGame } from '@ludexa/game-registry';
+import { Box, Button, Paper, Stack, Typography } from '@mui/material';
+import { getGame, listGames } from '@ludexa/game-registry';
 import type { GameResult } from '@ludexa/local-storage';
 import { useEffect, useState, type ReactElement } from 'react';
+import { Link as RouterLink } from 'react-router-dom';
 
 import { useProfiles } from '../../services/profiles';
 
@@ -18,7 +19,7 @@ function Figure({ label, value }: { label: string; value: number }): ReactElemen
   );
 }
 
-/** The active profile's finished games, from this device. Per-game statistics come with each game. */
+/** The active profile's finished games, from this device, and a link to each game's own statistics (#27). */
 export function StatsPage(): ReactElement {
   const { store, activeProfile, dataVersion } = useProfiles();
   const [results, setResults] = useState<readonly GameResult[] | null>(null);
@@ -56,6 +57,17 @@ export function StatsPage(): ReactElement {
           </Typography>
         </Paper>
       ))}
+      {listGames().some((g) => g.statistics) && (
+        <Stack direction="row" sx={{ gap: 1, flexWrap: 'wrap' }}>
+          {listGames()
+            .filter((g) => g.statistics)
+            .map((g) => (
+              <Button key={g.manifest.id} component={RouterLink} to={`/stats/${encodeURIComponent(g.manifest.id)}`} variant="outlined" sx={{ minHeight: 48 }}>
+                {g.manifest.name} statistics
+              </Button>
+            ))}
+        </Stack>
+      )}
     </Stack>
   );
 }

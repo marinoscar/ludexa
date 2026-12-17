@@ -1,4 +1,5 @@
 import ArrowBackRounded from '@mui/icons-material/ArrowBackRounded';
+import InsightsRounded from '@mui/icons-material/InsightsRounded';
 import TuneRounded from '@mui/icons-material/TuneRounded';
 import { Alert, Box, Button, Chip, CircularProgress, Modal, Paper, Stack, Typography } from '@mui/material';
 import { getGame, type AnyGameModule } from '@ludexa/game-registry';
@@ -35,7 +36,20 @@ export function GameDetailsPage(): ReactElement {
           <Chip label={manifest.category} size="small" sx={{ bgcolor: c.surface, color: c.text, textTransform: 'capitalize' }} />
           <Chip label="Plays offline" size="small" sx={{ bgcolor: c.surface, color: c.text }} />
         </Stack>
-        {game.loadSettingsView && <GameSettingsButton game={game} />}
+        <Stack direction="row" sx={{ mt: 2, gap: 1, flexWrap: 'wrap' }}>
+          {game.loadSettingsView && <GameSettingsButton game={game} />}
+          {game.statistics && (
+            <Button
+              component={RouterLink}
+              to={`/stats/${encodeURIComponent(manifest.id)}`}
+              startIcon={<InsightsRounded aria-hidden />}
+              variant="outlined"
+              sx={{ minHeight: 48, color: c.text, borderColor: c.muted }}
+            >
+              {manifest.name} statistics
+            </Button>
+          )}
+        </Stack>
       </Paper>
       <Box component="section" aria-labelledby="modes-heading">
         <Typography id="modes-heading" variant="h5" component="h2" sx={{ mb: 1.5 }}>
@@ -137,7 +151,7 @@ function GameSettingsButton({ game }: { game: AnyGameModule }): ReactElement {
         onClick={() => setOpen(true)}
         startIcon={<TuneRounded aria-hidden />}
         aria-haspopup="dialog"
-        sx={{ mt: 2, minHeight: 48, color: c.text, borderColor: c.muted }}
+        sx={{ minHeight: 48, color: c.text, borderColor: c.muted }}
         variant="outlined"
       >
         {manifest.name} settings

@@ -2,6 +2,7 @@ import type { GameEngine } from './engine';
 import type { GameManifest } from './manifest';
 import type { GameResultRecord } from './ports';
 import type { GameServices, GameSettings } from './services';
+import type { GameStatistics } from './statistics';
 import type { GameTheme } from './theme';
 
 /** What a game view receives. The SDK imposes no renderer. */
@@ -133,6 +134,20 @@ export interface GameModule<State = unknown, Action = unknown, Options = unknown
    * Optional; bundled like the view, never fetched.
    */
   readonly loadSettingsView?: () => Promise<{ default: ViewComponent<GameSettingsViewProps> }>;
+  /**
+   * The game's statistics and achievements (#27) from one profile's results of this game
+   * (any order; the host passes every one it has). `resetAt` is the profile's
+   * `statsResetAt(settings)`: statistics count only later results; achievements count
+   * every result, so a reset never takes one away. Pure and deterministic: the same
+   * results give the same numbers and the same earned dates, however often they are read.
+   */
+  readonly statistics?: (results: readonly GameResultRecord[], resetAt: number | null) => GameStatistics;
+  /**
+   * One line for the library card from the profile's results and settings (#27), for
+   * example "Draw 1 · Standard: best 620 · streak 2", or null when there is nothing to say
+   * yet. Pure.
+   */
+  readonly resultsSummary?: (results: readonly GameResultRecord[], settings: Pick<GameSettings, 'get'>) => string | null;
 }
 
 /** The mode and options a host opens a game with (`newGameSetup`). */

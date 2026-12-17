@@ -32,6 +32,8 @@ export type { CreateGameServicesOptions, GameServices, GameSettings } from './se
 export { createGameServices, createGameSettings } from './services';
 export type { GameModule, GameSettingsViewProps, GameViewProps, NewGameRequest, NewGameSetup, SaveSummary, SaveSummaryInput, ViewComponent } from './view';
 export { newGameSetup } from './view';
+export type { AchievementStatus, GameStatistics, StatFigure, StatGroup } from './statistics';
+export { STATS_RESET_KEY, sinceReset, statsResetAt } from './statistics';
 export type {
   DispatchResult,
   GameController,
