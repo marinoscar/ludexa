@@ -9,6 +9,7 @@ npm run typecheck --workspace=web
 npm run build --workspace=web          # dist/
 npm run check:offline-assets --workspace=web   # dist/ loads nothing from another host
 npm run e2e:shell --workspace=web      # headful Chromium under xvfb-run (see "End-to-end" below)
+npm run e2e:solitaire-board --workspace=web   # the Solitaire board: sizes, rotation, longest column, visual baselines
 ```
 
 ## Routes
@@ -88,3 +89,11 @@ NODE_PATH=/path/to/node_modules npm run e2e:shell --workspace=web
 ```
 
 A cold reload with the network off needs the PWA's precache (#9); until then the e2e proves offline play after the first load.
+
+## Solitaire board end-to-end (`e2e/solitaire-board.e2e.mjs`)
+
+Headful Chromium (never headless) against the Vite dev server on port 5311 (or `BASE_URL`), which also serves the board harness `e2e/solitaire/harness.html` (the real view on a fixed position; never part of the build). The page's random seed is pinned (`crypto.getRandomValues` on a one-element `Uint32Array`), so the deal is the same every run; every `/api` request is aborted and counted (must be 0). At 360 × 640, 640 × 360, 390 × 844, 844 × 390, 768 × 1024, 1024 × 768, 1024 × 1366, 1366 × 1024, 1440 × 900, 900 × 1440 and a foldable's 673 × 841 and 280 × 653, in the light and the dark shell: the library offers Solitaire (at 360), the play route draws 13 piles, nothing scrolls, every card is inside the screen with height `round(width × 1.4)`, bar buttons are at least 48 px, and at 360 px the rank is at least 16 px and the suit 14 px within the card's top 24 px. Then it resizes one game through landscape, fold and desktop sizes (same cards in the same piles) and reloads (the same deal resumes), and checks the longest column (six face-down cards under a 13-card run) fits 360 × 640 under the shell's header with strips of at least 24 and 4 px. Visual baselines: `e2e/baselines/solitaire/{360x640,768x1024,1440x900}-{light,dark}.png`; a screenshot with more than 0.5 % of its pixels off by more than 24 in a channel fails. `UPDATE_BASELINES=1` rewrites them (after a deliberate visual change). Screenshots and `results.json` go to `SHOTS_DIR` (default `e2e/results/solitaire/`).
+
+```bash
+NODE_PATH=/path/to/node_modules npm run e2e:solitaire-board --workspace=web
+```
