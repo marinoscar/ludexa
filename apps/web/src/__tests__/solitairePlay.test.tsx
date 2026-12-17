@@ -96,7 +96,7 @@ describe('the Solitaire table', () => {
     renderConsumer('/play/solitaire');
     await screen.findByRole('group', { name: 'Solitaire table' });
     await user.click(screen.getByRole('button', { name: 'Menu' }));
-    const menu = screen.getByRole('dialog', { name: 'Table and cards' });
+    const menu = screen.getByRole('dialog', { name: 'Solitaire settings' });
     await user.click(within(menu).getByLabelText('Wine red'));
     await user.click(within(menu).getByLabelText('Navy'));
     await user.click(within(menu).getByLabelText('Left-handed layout'));

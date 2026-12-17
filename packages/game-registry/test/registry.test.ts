@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { AnyGameModule } from '../src';
 import { RegistryError, defineRegistry, getGame, listGames } from '../src';
 import { tallyModule } from '@ludexa/game-test-game';
+import { createGameSettings } from '@ludexa/game-sdk';
+import { InMemorySettings } from '@ludexa/game-sdk/testing';
 
 const withManifest = (patch: Record<string, unknown>): AnyGameModule => ({
   ...tallyModule,
@@ -23,9 +25,19 @@ describe('the build registry', () => {
 
   it('gives Solitaire its new-game options and its save summary', () => {
     const solitaire = getGame('solitaire')!;
-    expect(solitaire.defaultOptions?.('draw-3')).toMatchObject({ drawMode: 3, scoring: 'standard' });
-    expect(solitaire.defaultOptions?.('draw-1')).toMatchObject({ drawMode: 1 });
+    const none = createGameSettings('solitaire', new InMemorySettings());
+    expect(solitaire.defaultOptions?.('draw-3', none)).toMatchObject({ drawMode: 3, scoring: 'standard' });
+    expect(solitaire.defaultOptions?.('draw-1', none)).toMatchObject({ drawMode: 1 });
     expect(typeof solitaire.summarizeSave).toBe('function');
+  });
+
+  it('gives Solitaire a preferred mode and options from the player\'s settings, and its settings sheet (#26)', async () => {
+    const solitaire = getGame('solitaire')!;
+    const saved = createGameSettings('solitaire', new InMemorySettings({ 'game.solitaire.drawMode': 'draw-3', 'game.solitaire.scoring': 'vegas' }));
+    expect(solitaire.defaultMode?.(saved)).toBe('draw-3');
+    expect(solitaire.defaultOptions?.('draw-1', saved)).toMatchObject({ drawMode: 1, scoring: 'vegas' });
+    const sheet = await solitaire.loadSettingsView!();
+    expect(typeof sheet.default).toBe('function');
   });
 });
 
