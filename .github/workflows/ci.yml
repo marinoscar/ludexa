@@ -122,6 +122,12 @@ jobs:
           NODE_PATH: ${{ runner.temp }}/pw/node_modules
           SHOTS_DIR: ${{ runner.temp }}/shots/native-account
         run: npm run e2e:native-account --workspace=web
+      # Retro Adventure (#80, INT-02): 20 mounts and destroys of the legacy runtime per
+      # renderer under the Android CSP, headful: no canvas, timer, frame or audio context left.
+      - name: Retro Adventure disposal e2e (headful, xvfb)
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+        run: xvfb-run -a -s "-screen 0 1920x1080x24" node games/retro-adventure/e2e/disposal.e2e.mjs
       - name: Upload shell e2e evidence
         if: always()
         uses: actions/upload-artifact@v4
