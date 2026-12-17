@@ -156,8 +156,8 @@ object GameDrivers {
      * legal place), or the stock when the hint is a draw; repeat until the shell shows "Game
      * over". The deal is the app's own random deal; when the game says "No more useful moves."
      * the driver starts a new game from the shell's header and plays again. Following Hint this
-     * way wins about 42% of random draw-1 deals (126 of seeds 1 to 300, simulated on the engine
-     * with rankHints and tapAction), so [MAX_DEALS] deals all lose with a chance near 0.15%.
+     * way wins about 46% of random draw-1 deals (460 of 1,000 random seeds, simulated on the
+     * engine with rankHints and tapAction), so [MAX_DEALS] deals all lose with a chance near 0.06%.
      */
     private val solitaire = GameDriver { scenario, _ ->
         val root = "${ShellContract.GAME} [data-solitaire]"
@@ -255,7 +255,7 @@ object GameDrivers {
     /** Deals the Solitaire driver plays before it gives up (see the driver). */
     private const val MAX_DEALS = 12
 
-    /** A won deal took at most 155 hinted moves in the simulation; a deal past this is stuck. */
+    /** A won deal took at most 171 hinted moves in the simulation; a deal past this is stuck. */
     private const val MAX_TAPS_PER_DEAL = 400
 
     fun forGame(id: String): GameDriver? = when (id) {
