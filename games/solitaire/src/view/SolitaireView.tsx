@@ -10,15 +10,18 @@
  */
 import type { GameViewProps } from '@ludexa/game-sdk';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode, type RefObject } from 'react';
-import { canUndo, displayScore, lastAction, moveCount, type SolitaireGame, type SolitaireGameAction } from '../engine/game';
+import { canUndo, displayScore, lastAction, moveCount, needsConfirmation, type SolitaireGame, type SolitaireGameAction } from '../engine/game';
 import { isWon } from '../engine/rules';
 import { formatScore, formatTime } from '../format';
 import { nextHintIndex, noUsefulMoves, rankHints } from '../hints';
 import type { Hint } from '../hints';
 import { APPEARANCE_KEYS, CARD_BACKS, FELT, readAppearance, TABLE_COLORS, type Appearance } from './appearance';
-import { Board, type BoardHighlight } from './Board';
+import { describeChange } from './announce';
+import type { BoardHighlight } from './Board';
 import { CardBack, FONT_BODY, FONT_DISPLAY } from './Card';
 import { computeLayout, type Size } from './layout';
+import { INTERACTION_KEYS, readInteraction, usePrefersReducedMotion, type InteractionSettings } from './motion';
+import { Table } from './Table';
 
 export type SolitaireViewProps = GameViewProps<SolitaireGame, SolitaireGameAction>;
 
@@ -83,6 +86,7 @@ const ICONS = {
   hint: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z',
   menu: 'M4 6h16M4 12h16M4 18h16',
   close: 'M6 6l12 12M18 6 6 18',
+  newGame: 'M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4v4h4',
 };
 
 function Icon({ d, color }: { d: string; color: string }): ReactElement {
@@ -168,14 +172,19 @@ function Toggle({ checked, label, onChange }: { checked: boolean; label: string;
   );
 }
 
+/** A setting the menu changes: an appearance key or an interaction key. */
+export type MenuSettingKey = keyof typeof APPEARANCE_KEYS | keyof typeof INTERACTION_KEYS;
+
 export interface TableMenuProps {
   readonly appearance: Appearance;
-  readonly onChange: (key: keyof typeof APPEARANCE_KEYS, value: unknown) => void;
+  /** Shown as switches when given: reduced motion, sound, vibration (#23). */
+  readonly interaction?: InteractionSettings;
+  readonly onChange: (key: MenuSettingKey, value: unknown) => void;
   readonly onClose: () => void;
 }
 
-/** The game menu's appearance part: table colour, card back, four-colour deck, left-handed. #26 adds the rest of the settings. */
-export function TableMenu({ appearance, onChange, onClose }: TableMenuProps): ReactElement {
+/** The game menu: table colour, card back, four-colour deck, left-handed; motion, sound and vibration. #26 adds the rest of the settings. */
+export function TableMenu({ appearance, interaction, onChange, onClose }: TableMenuProps): ReactElement {
   const swatchBack = useMemo(() => {
     const metrics = { width: 36, height: 50, radius: 4, rankFont: 12, indexSuit: 10, indexHeight: 14, pip: 18, upNominal: 20, upMin: 18, upFloor: 14, downNominal: 6, downMin: 4, downFloor: 3 };
     return (back: (typeof CARD_BACKS)[number]) => (
@@ -237,29 +246,49 @@ export function TableMenu({ appearance, onChange, onClose }: TableMenuProps): Re
       <div style={{ marginTop: 8 }}>
         <Toggle label="Four-colour deck" checked={appearance.fourColor} onChange={(v) => onChange('fourColor', v)} />
         <Toggle label="Left-handed layout" checked={appearance.leftHanded} onChange={(v) => onChange('leftHanded', v)} />
+        {interaction && (
+          <>
+            <Toggle label="Reduce motion" checked={interaction.reducedMotion} onChange={(v) => onChange('reducedMotion', v)} />
+            <Toggle label="Sound" checked={interaction.sound} onChange={(v) => onChange('sound', v)} />
+            <Toggle label="Vibration" checked={interaction.haptics} onChange={(v) => onChange('haptics', v)} />
+          </>
+        )}
       </div>
     </div>
   );
 }
 
 interface HintShown {
-  readonly game: SolitaireGame;
+  /** A hint lasts while the board is this one (a hint shown changes only the counter). */
+  readonly board: SolitaireGame['board'];
   readonly index: number;
 }
 
+/** A polite announcement; `n` makes a repeated text be read again. */
+interface Said {
+  readonly text: string;
+  readonly n: number;
+}
+
 /** The view the shell renders (the module's `loadView`). */
-export default function SolitaireView({ state: game, dispatch, services, activeMs }: SolitaireViewProps): ReactElement {
+export default function SolitaireView({ state: game, dispatch, services, activeMs, onNewGame }: SolitaireViewProps): ReactElement {
   const [ref, size] = useContainerSize();
   const [appearance, setAppearance] = useState<Appearance>(() => readAppearance(services.settings));
+  const [interaction, setInteraction] = useState<InteractionSettings>(() => readInteraction(services.settings));
+  const osReduced = usePrefersReducedMotion();
+  const reduced = osReduced || interaction.reducedMotion;
   const [menuOpen, setMenuOpen] = useState(false);
   const [hint, setHint] = useState<HintShown | null>(null);
+  const [said, setSaid] = useState<Said>({ text: '', n: 0 });
+  const [confirmNew, setConfirmNew] = useState<SolitaireGame['board'] | null>(null);
+  const announce = useCallback((text: string) => setSaid((s) => ({ text, n: s.n + 1 })), []);
   const board = game.board;
   const won = isWon(board);
   const showTime = typeof activeMs === 'function';
   useTick(showTime && game.everActed && !won);
 
-  // A hint lasts until the game changes (any action, undo or redo) or it is closed.
-  const current = hint && hint.game === game ? hint.index : -1;
+  // A hint lasts until the board changes (any action, undo or redo) or it is closed.
+  const current = hint && hint.board === board ? hint.index : -1;
   const hints: readonly Hint[] = useMemo(() => rankHints(board, { previous: lastAction(game) }), [board, game]);
   const stuck = useMemo(() => !won && noUsefulMoves(board, { previous: lastAction(game) }), [board, game, won]);
   const shown = current >= 0 ? hints[current] : undefined;
@@ -267,31 +296,61 @@ export default function SolitaireView({ state: game, dispatch, services, activeM
   const [noMoreShown, setNoMoreShown] = useState<SolitaireGame | null>(null);
 
   const onHint = useCallback(() => {
+    if (won) return;
     if (hints.length === 0) {
       setNoMoreShown(game);
       return;
     }
-    setHint({ game, index: nextHintIndex(current, hints.length) });
-  }, [hints, current, game]);
+    // 5.2: each hint shown adds 1 to hintsUsed (the engine's `hint`, never a move).
+    setHint({ board, index: nextHintIndex(current, hints.length) });
+    dispatch({ type: 'hint' });
+  }, [hints, current, game, board, won, dispatch]);
 
-  const changeAppearance = useCallback(
-    (key: keyof typeof APPEARANCE_KEYS, value: unknown) => {
-      void services.settings.set(APPEARANCE_KEYS[key], value);
+  const changeSetting = useCallback(
+    (key: MenuSettingKey, value: unknown) => {
+      const storeKey = key in APPEARANCE_KEYS ? APPEARANCE_KEYS[key as keyof typeof APPEARANCE_KEYS] : INTERACTION_KEYS[key as keyof typeof INTERACTION_KEYS];
+      void services.settings.set(storeKey, value);
       setAppearance(readAppearance(services.settings));
+      setInteraction(readInteraction(services.settings));
     },
     [services.settings],
   );
 
+  // A7: announce every change of the board (a move, an undo, a redo), whatever made it;
+  // optional sound and vibration go with it.
+  const previous = useRef(game);
   useEffect(() => {
-    if (!shown && !menuOpen) return;
+    const before = previous.current;
+    previous.current = game;
+    const text = describeChange(before, game, formatScore(game.board.scoring, displayScore(game, typeof activeMs === 'function' ? activeMs() : 0)));
+    if (!text) return;
+    announce(text);
+    if (interaction.sound) services.playSound(text.startsWith('Undo') ? 'solitaire.undo' : 'solitaire.move');
+    if (interaction.haptics) services.vibrate(12);
+  }, [game]); // eslint-disable-line react-hooks/exhaustive-deps -- only a new game state is announced
+
+  const onRefuse = useCallback(() => {
+    if (interaction.sound) services.playSound('solitaire.refuse');
+    if (interaction.haptics) services.vibrate([20, 40, 20]);
+  }, [interaction.sound, interaction.haptics, services]);
+
+  const requestNewGame = useCallback(() => {
+    if (!onNewGame) return;
+    if (needsConfirmation(game) && !won) setConfirmNew(board);
+    else onNewGame();
+  }, [onNewGame, game, won, board]);
+
+  useEffect(() => {
+    if (!shown && !menuOpen && !confirmNew) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       setHint(null);
       setMenuOpen(false);
+      setConfirmNew(null);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [shown, menuOpen]);
+  }, [shown, menuOpen, confirmNew]);
 
   const chrome = size ? chromeFor(size) : 'stacked';
   const table = size ? tableSize(size, chrome) : null;
@@ -315,7 +374,14 @@ export default function SolitaireView({ state: game, dispatch, services, activeM
     </>
   );
 
-  const message = shown ? `Hint: ${shown.text}` : (noMoreShown === game || stuck) ? 'No more useful moves.' : '';
+  const confirming = confirmNew !== null && confirmNew === board;
+  const message = confirming
+    ? 'Start a new game? This game will count as a loss.'
+    : shown
+      ? `Hint: ${shown.text}`
+      : noMoreShown === game || stuck
+        ? 'No more useful moves.'
+        : '';
   const bar = appearance.table.bar;
   const railLeft = rail && appearance.leftHanded;
 
@@ -346,11 +412,34 @@ export default function SolitaireView({ state: game, dispatch, services, activeM
       <div style={{ position: 'relative', flex: 1, minHeight: 0, minWidth: 0 }}>
         {layout && (
           <div style={{ position: 'absolute', inset: 0 }}>
-            <Board state={board} layout={layout} appearance={appearance} highlight={highlight} />
+            <Table
+              game={game}
+              dispatch={dispatch}
+              layout={layout}
+              appearance={appearance}
+              highlight={highlight}
+              settings={interaction}
+              reduced={reduced}
+              announce={announce}
+              onRefuse={onRefuse}
+              onInput={() => {
+                if (hint) setHint(null);
+              }}
+              onHint={onHint}
+              onNewGame={onNewGame ? requestNewGame : undefined}
+              onEscape={() => {
+                setHint(null);
+                setConfirmNew(null);
+              }}
+            />
           </div>
         )}
         <div role="status" aria-live="polite" style={VISUALLY_HIDDEN}>
           {message}
+        </div>
+        <div role="log" aria-live="polite" data-announce style={VISUALLY_HIDDEN}>
+          {said.text}
+          {said.n % 2 === 1 ? '\u200b' : ''}
         </div>
         {message !== '' && (
           <div
@@ -367,18 +456,35 @@ export default function SolitaireView({ state: game, dispatch, services, activeM
               padding: '8px 8px 8px 14px',
               borderRadius: 12,
               background: bar,
-              border: `1px solid ${shown ? FELT.token : `${FELT.muted}55`}`,
+              border: `1px solid ${shown || confirming ? FELT.token : `${FELT.muted}55`}`,
               font: `500 14px/1.3 ${FONT_BODY}`,
             }}
           >
             <span aria-hidden="true" style={{ flex: 1 }}>
               {message}
             </span>
-            {!shown && canUndo(game) && <BarButton label="Undo" icon={ICONS.undo} onClick={() => dispatch({ type: 'undo' })} />}
-            {shown && <BarButton label="Close" icon={ICONS.close} onClick={() => setHint(null)} />}
+            {confirming ? (
+              <>
+                <BarButton
+                  label="New game"
+                  icon={ICONS.newGame}
+                  accent
+                  onClick={() => {
+                    setConfirmNew(null);
+                    onNewGame?.();
+                  }}
+                />
+                <BarButton label="Keep" icon={ICONS.close} onClick={() => setConfirmNew(null)} />
+              </>
+            ) : (
+              <>
+                {!shown && canUndo(game) && <BarButton label="Undo" icon={ICONS.undo} onClick={() => dispatch({ type: 'undo' })} />}
+                {shown && <BarButton label="Close" icon={ICONS.close} onClick={() => setHint(null)} />}
+              </>
+            )}
           </div>
         )}
-        {menuOpen && <TableMenu appearance={appearance} onChange={changeAppearance} onClose={() => setMenuOpen(false)} />}
+        {menuOpen && <TableMenu appearance={appearance} interaction={interaction} onChange={changeSetting} onClose={() => setMenuOpen(false)} />}
       </div>
       {rail ? (
         <div
