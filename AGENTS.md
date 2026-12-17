@@ -37,7 +37,7 @@ All work is tracked in GitHub issues (`marinoscar/ludexa`). Nothing is implement
 - **No issue? File one** in the existing format (see #3): Phase/Parent/Sequence/Prerequisites header, Objective, Implementation contract, Acceptance criteria (checkboxes), Verification. Multi-PR work is an `epic` issue with child issues.
 - **Respect prerequisites.** Don't start an issue whose prerequisites aren't done.
 - **One issue, one branch, one PR.** Branch `issue/<n>-<slug>` from an up-to-date `main`; the PR body says `Fixes #<n>`. When an epic uses an integration branch, issue branches are `epic/<epic>/issue/<n>-<slug>` from `epic/<epic>-<slug>`, issue PRs target that branch and say `Implements #<n>` (closing keywords only work on `main`), and only the epic's PR reaches `main`.
-- **Never push to `main`.** Every change reaches `main` through a reviewed PR with green checks.
+- **Never push to `main`.** Every change reaches `main` through a reviewed PR with green checks. The one exception is the deploy's own release commit: `ludexa deploy install|update` bumps the version and, after the deploy is verified, pushes `chore(release): x.y.z` (the four manifests and the lockfile, nothing else) to the deployed ref, as Hexactra does ([apps/cli/README.md](apps/cli/README.md)).
 - **Update the issue** with what changed, the exact commands run and their real output. Never claim a test passed that you did not run.
 - **Report status as a table:** Issue # | Name | PR | Status (`Not started`, `In progress`, `Open — awaiting review`, `Merged`, `Blocked — <reason>`).
 
@@ -108,3 +108,5 @@ A Ludexa package or game defines exactly two scripts, `test:unit` (vitest run) a
 ## Commits
 
 Conventional Commits: `<type>(<scope>): <imperative summary>` (`feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `ci`). Small, single-intent commits; a behaviour change ships with its tests and docs in the same PR. Reference the issue in the PR and, where useful, in commits.
+
+**Version bump.** A PR that changes what users get (a game, a page, a CLI command, an API route) bumps the version in the same PR: minor for a new capability, patch for a fix, in all four manifests together (`apps/api`, `apps/web`, `apps/cli`, `packages/shared` `package.json`) plus `npm install --package-lock-only`. These are the files the deploy bumps, so they never drift apart; `ludexa --version`, Settings → About and Administration → About show it. A deploy's own `chore(release): x.y.z` is a patch on top.
