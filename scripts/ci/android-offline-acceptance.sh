@@ -35,6 +35,17 @@ wait_for_boot() {
   return 1
 }
 
+# Screen on, unlocked, no lock screen, no "app isn't responding" dialog stealing focus:
+# Espresso (and a player) needs the app's window to have focus.
+screen_ready() {
+  adb shell svc power stayon true || true
+  adb shell locksettings set-disabled true >/dev/null 2>&1 || true
+  adb shell settings put global hide_error_dialogs 1 >/dev/null 2>&1 || true
+  adb shell input keyevent KEYCODE_WAKEUP || true
+  adb shell wm dismiss-keyguard || true
+  adb shell input keyevent KEYCODE_HOME || true
+}
+
 network_off() {
   adb shell cmd connectivity airplane-mode enable
   adb shell svc wifi disable
@@ -75,6 +86,7 @@ log "device"
 wait_for_boot || { fail "the emulator did not boot"; exit 1; }
 adb shell getprop ro.build.version.release
 adb shell getprop ro.product.model
+screen_ready
 
 log "network off before the app exists on the device"
 network_off
@@ -117,6 +129,7 @@ boot_after=$(adb shell cat /proc/sys/kernel/random/boot_id | tr -d '\r')
 echo "boot_id before=$boot_before after=$boot_after"
 [ -n "$boot_after" ] && [ "$boot_before" != "$boot_after" ] || fail "the device did not reboot (same boot id)"
 sleep 5
+screen_ready
 assert_offline "after the reboot"
 instrument off04-verify 1 -e class "$PKG.OfflineResumeTest#off04_verify_profilesAndSavesAfterReboot"
 assert_offline "at the end"

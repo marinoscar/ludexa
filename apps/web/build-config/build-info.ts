@@ -44,7 +44,7 @@ export type WebShell = 'starter' | 'ludexa';
  * starter pages; the change that mounts it sets `ludexa` here and flips the Android test
  * default `ludexa.expectShell` (apps/android/app/build.gradle.kts) in the same commit.
  */
-export const WEB_SHELL: WebShell = 'starter';
+export const WEB_SHELL: WebShell = 'ludexa';
 
 export const BUILD_INFO_FILE = 'build-info.json';
 

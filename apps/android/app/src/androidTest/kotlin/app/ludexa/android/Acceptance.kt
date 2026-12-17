@@ -2,7 +2,6 @@ package app.ludexa.android
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.net.ConnectivityManager
 import android.os.SystemClock
 import android.util.Log
 import androidx.test.core.app.ActivityScenario
@@ -11,7 +10,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.rules.TestWatcher
@@ -43,7 +41,7 @@ object Acceptance {
      * to `ludexa` together with `WEB_SHELL` in apps/web/build-config/build-info.ts.
      * CI may override it with `-e ludexa.expectShell <shell>`.
      */
-    const val DEFAULT_EXPECT_SHELL = "starter"
+    const val DEFAULT_EXPECT_SHELL = "ludexa"
 
     val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     private val targetContext: Context get() = instrumentation.targetContext
@@ -56,15 +54,34 @@ object Acceptance {
             android.os.ParcelFileDescriptor.AutoCloseInputStream(fd).bufferedReader().readText()
         }
 
-    /** Airplane mode on (idempotent: CI turned it on before the first launch) and no active network. */
+    /**
+     * Airplane mode on (idempotent: CI turned it on before the first launch) and no active
+     * network. Checked through the shell (`settings`, `dumpsys connectivity`): the app holds
+     * no ACCESS_NETWORK_STATE permission, and must not gain one for a test.
+     */
     fun requireOffline() {
         shell("cmd connectivity airplane-mode enable")
         shell("svc wifi disable")
         shell("svc data disable")
-        val connectivity = targetContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         val deadline = SystemClock.uptimeMillis() + 15_000
-        while (connectivity.activeNetwork != null && SystemClock.uptimeMillis() < deadline) SystemClock.sleep(250)
-        assertNull("the device must be offline for an offline acceptance test", connectivity.activeNetwork)
+        var state = networkState()
+        while (!state.offline && SystemClock.uptimeMillis() < deadline) {
+            SystemClock.sleep(250)
+            state = networkState()
+        }
+        assertTrue("the device must be offline for an offline acceptance test ($state)", state.offline)
+    }
+
+    data class NetworkState(val airplaneMode: Boolean, val activeNetwork: String) {
+        val offline get() = airplaneMode && !activeNetwork.matches(Regex("\\d+"))
+    }
+
+    fun networkState(): NetworkState {
+        val airplane = shell("settings get global airplane_mode_on").trim() == "1"
+        val active = shell("dumpsys connectivity").lineSequence()
+            .firstOrNull { it.startsWith("Active default network:") }
+            ?.substringAfter(":")?.trim() ?: "none"
+        return NetworkState(airplane, active)
     }
 
     fun log(message: String) {
