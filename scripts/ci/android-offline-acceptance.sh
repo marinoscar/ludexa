@@ -58,14 +58,17 @@ network_off() {
   adb shell svc data disable
 }
 
-# Waits up to 30 s for airplane mode on and no active default network (the radios take a
-# few seconds to go down), then asserts it.
+# Waits up to 60 s for airplane mode on and no active default network (the radios take a
+# few seconds to go down), then asserts it. Right after boot a network can come up after
+# airplane mode was enabled, so the network-off commands are repeated every 10 s while one
+# is still active (#62). The assertion itself is unchanged.
 wait_offline() {
-  for _ in $(seq 1 30); do
+  for i in $(seq 1 60); do
     if [ "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = "1" ] &&
       ! adb shell dumpsys connectivity | grep -qE '^Active default network: [0-9]+'; then
       break
     fi
+    if [ $((i % 10)) -eq 0 ]; then network_off; fi
     sleep 1
   done
   assert_offline "$1"
