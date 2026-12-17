@@ -35,7 +35,7 @@ concurrency:
 env:
   # Set to '1' only to demonstrate the red path: a lazily loaded chunk is deleted from the web
   # build before Gradle packages it, and the APK asset check (OFF-08) must fail.
-  LUDEXA_CI_BREAK_ASSET: '0'
+  LUDEXA_CI_BREAK_ASSET: '1'
 
 jobs:
   build:
