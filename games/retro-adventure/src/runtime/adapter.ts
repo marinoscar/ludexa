@@ -1,0 +1,228 @@
+/**
+ * The typed adapter between a view and the legacy runtime (#83, spec §4.4).
+ * One adapter per mounted view; each `start` is a new generation with its own
+ * legacy session, and only the current generation's events reach listeners.
+ * `destroy` is idempotent and leaves nothing of any generation running.
+ */
+import type { InputReader, LegacyConfig, LegacyEvent } from './host';
+import type { LegacyProbe, LegacySession, MountOptions } from './legacy-runtime';
+import type { PreparedPack } from './pack';
+import type { RuntimeCheckpoint, RuntimeEvent, RuntimeEventPayload, RuntimeListener } from './runtime-events';
+
+export interface StartOptions {
+  readonly checkpoint: RuntimeCheckpoint;
+  /** Classic: the campaign clock counts down. */
+  readonly timed: boolean;
+  /** Guard strength 0–100. */
+  readonly strength?: number;
+}
+
+export interface RuntimeViewport {
+  readonly width: number;
+  readonly height: number;
+}
+
+export interface RuntimeAudio {
+  readonly muted: boolean;
+  /** 0–1. */
+  readonly volume: number;
+}
+
+export interface RuntimeSnapshot {
+  readonly sessionId: string;
+  readonly generation: number;
+  readonly paused: boolean;
+  readonly elapsedMs: number;
+  readonly probe: LegacyProbe | null;
+  /** What the view last set; reapplied to every generation (#94 uses them). */
+  readonly viewport: RuntimeViewport | null;
+  readonly audio: RuntimeAudio;
+}
+
+export interface AdventureRuntime {
+  readonly sessionId: string;
+  readonly generation: number;
+  readonly destroyed: boolean;
+  /** Start (or restart) play at a checkpoint: a new generation. Resolves when it runs, or quietly if superseded. */
+  start(options: StartOptions): Promise<void>;
+  setInput(reader: InputReader): void;
+  setViewport(viewport: RuntimeViewport): void;
+  setAudio(audio: RuntimeAudio): void;
+  /** Whether the original screen-region gestures drive the hero (#88's Classic gestures style). Off by default. */
+  setClassicGestures(on: boolean): void;
+  pause(): void;
+  resume(): void;
+  snapshot(): RuntimeSnapshot | null;
+  subscribe(listener: RuntimeListener): () => void;
+  destroy(): void;
+}
+
+export interface AdventureRuntimeOptions {
+  readonly container: HTMLElement;
+  /** The pack to play, prepared once per adapter. */
+  readonly loadPack: () => Promise<PreparedPack>;
+  /** The legacy mount (tests replace it). */
+  readonly mount: (options: MountOptions) => Promise<LegacySession>;
+  readonly sessionId?: string;
+}
+
+const NO_INPUT: InputReader = { held: () => false, consume: () => false };
+let sessions = 0;
+
+export function createAdventureRuntime(options: AdventureRuntimeOptions): AdventureRuntime {
+  const sessionId = options.sessionId ?? `adventure-${(sessions += 1)}`;
+  const listeners = new Set<RuntimeListener>();
+  let generation = 0;
+  let destroyed = false;
+  let session: LegacySession | null = null;
+  let input: InputReader = NO_INPUT;
+  let pausedWanted = false;
+  let classicGestures = false;
+  let viewport: RuntimeViewport | null = null;
+  let audio: RuntimeAudio = { muted: false, volume: 1 };
+  let pack: Promise<PreparedPack> | null = null;
+
+  const emit = (gen: number, payload: RuntimeEventPayload) => {
+    if (destroyed || gen !== generation) return;
+    const event = { ...payload, sessionId, generation: gen } as RuntimeEvent;
+    for (const listener of [...listeners]) {
+      try {
+        listener(event);
+      } catch {
+        // A listener's error never reaches the runtime.
+      }
+    }
+  };
+
+  const forward = (gen: number, start: StartOptions) => (event: LegacyEvent) => {
+    switch (event.type) {
+      case 'levelStarted':
+        emit(gen, event);
+        emit(gen, {
+          type: 'checkpoint',
+          checkpoint: { level: event.level, health: start.checkpoint.level === event.level ? start.checkpoint.health : null, maxHealth: event.maxHealth, elapsedMs: session?.clock.elapsedMs() ?? 0, clockStarted: session?.clock.started ?? false },
+        });
+        return;
+      case 'levelCompleted':
+      case 'died':
+      case 'campaignCompleted':
+      case 'timerExpired':
+        emit(gen, event);
+        return;
+      case 'assetMissing':
+        emit(gen, { type: 'recoverableError', code: 'asset_missing', detail: event.path });
+        return;
+      default:
+        return;
+    }
+  };
+
+  const stopSession = () => {
+    const current = session;
+    session = null;
+    current?.destroy();
+  };
+
+  const runtime: AdventureRuntime = {
+    sessionId,
+    get generation() {
+      return generation;
+    },
+    get destroyed() {
+      return destroyed;
+    },
+
+    async start(start) {
+      if (destroyed) return;
+      generation += 1;
+      const gen = generation;
+      stopSession();
+      let prepared: PreparedPack;
+      try {
+        pack ??= options.loadPack();
+        prepared = await pack;
+      } catch (error) {
+        pack = null;
+        emit(gen, { type: 'fatalError', code: 'pack_failed', detail: message(error) });
+        return;
+      }
+      if (destroyed || gen !== generation) return;
+      const { checkpoint } = start;
+      const config: LegacyConfig = {
+        level: checkpoint.level,
+        maxHealth: checkpoint.maxHealth,
+        health: checkpoint.health,
+        strength: start.strength ?? 100,
+        clockStarted: checkpoint.clockStarted,
+        autoStart: true,
+        entryState: 'Game',
+      };
+      let mounted: LegacySession;
+      try {
+        mounted = await options.mount({
+          container: options.container,
+          pack: prepared,
+          config,
+          timed: start.timed,
+          elapsedMs: checkpoint.elapsedMs,
+          input: { held: (a) => input.held(a), consume: (a) => input.consume(a), beginTick: () => input.beginTick?.() },
+          classicGestures: () => classicGestures,
+          onEvent: (event) => forward(gen, start)(event),
+        });
+      } catch (error) {
+        emit(gen, { type: 'fatalError', code: 'mount_failed', detail: message(error) });
+        return;
+      }
+      if (destroyed || gen !== generation) {
+        mounted.destroy();
+        return;
+      }
+      session = mounted;
+      if (pausedWanted) mounted.pause();
+      emit(gen, { type: 'ready' });
+    },
+
+    setInput(reader) {
+      input = reader;
+    },
+    setViewport(next) {
+      viewport = next;
+    },
+    setClassicGestures(on) {
+      classicGestures = on;
+    },
+    setAudio(next) {
+      audio = { muted: next.muted, volume: Math.min(1, Math.max(0, next.volume)) };
+    },
+    pause() {
+      pausedWanted = true;
+      session?.pause();
+    },
+    resume() {
+      pausedWanted = false;
+      session?.resume();
+    },
+    snapshot() {
+      if (destroyed || !session) return null;
+      return { sessionId, generation, paused: session.paused, elapsedMs: session.clock.elapsedMs(), probe: session.probe(), viewport, audio };
+    },
+    subscribe(listener) {
+      if (destroyed) return () => undefined;
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    destroy() {
+      if (destroyed) return;
+      destroyed = true;
+      generation += 1;
+      listeners.clear();
+      stopSession();
+      input = NO_INPUT;
+    },
+  };
+  return runtime;
+}
+
+function message(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}

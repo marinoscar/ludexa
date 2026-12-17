@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { createRng } from '@ludexa/game-sdk';
 import { campaignEngine as engine, SAVE_SCHEMA_VERSION, type CampaignState } from '../src/campaign/engine';
 import adventureModule, { adventureAvailability } from '../src/index';
-import { toCampaignAction } from '../src/view/AdventureView';
+import { toCampaignAction } from '../src/campaign/actions';
+import type { RuntimeEvent } from '../src/runtime/runtime-events';
+
+const tag = { sessionId: 's', generation: 1 } as const;
+const ev = (e: object) => ({ ...tag, ...e }) as RuntimeEvent;
 
 const rng = createRng(1);
 const play = (state: CampaignState, ...actions: Parameters<typeof engine.reduce>[1][]) =>
@@ -50,12 +54,12 @@ describe('campaign engine', () => {
 
 describe('runtime events to campaign actions', () => {
   it('keeps campaign events, drops the rest and ends the campaign past the last level', () => {
-    expect(toCampaignAction({ type: 'died', level: 2 }, 3)).toEqual({ type: 'died', level: 2 });
-    expect(toCampaignAction({ type: 'assetMissing', path: 'x' }, 3)).toBeNull();
-    expect(toCampaignAction({ type: 'progress', level: 1, maxHealth: 3, strength: 100 }, 3)).toBeNull();
-    const done = { type: 'levelCompleted', level: 3, nextLevel: 4, health: 3, maxHealth: 3, skipped: false } as const;
+    expect(toCampaignAction(ev({ type: 'died', level: 2 }), 3)).toEqual({ type: 'died', level: 2 });
+    expect(toCampaignAction(ev({ type: 'recoverableError', code: 'asset_missing', detail: 'x' }), 3)).toBeNull();
+    expect(toCampaignAction(ev({ type: 'checkpoint', checkpoint: { level: 1, health: null, maxHealth: 3, elapsedMs: 0, clockStarted: false } }), 3)).toBeNull();
+    const done = ev({ type: 'levelCompleted', level: 3, nextLevel: 4, health: 3, maxHealth: 3, skipped: false });
     expect(toCampaignAction(done, 3)).toEqual({ type: 'campaignCompleted', level: 3 });
-    expect(toCampaignAction({ ...done, level: 2, nextLevel: 3 }, 3)).toMatchObject({ type: 'levelCompleted', nextLevel: 3 });
+    expect(toCampaignAction({ ...done, level: 2, nextLevel: 3 } as RuntimeEvent, 3)).toMatchObject({ type: 'levelCompleted', nextLevel: 3 });
   });
 });
 

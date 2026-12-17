@@ -77,9 +77,15 @@ The owner chose spec §3 profile 2 (2026-12-17).
 | Opposite directions | Resolve to neutral. |
 | Time | One monotonic active clock. Background, pause, menus, loading and device clock changes consume no campaign time (#90). |
 
-## 7. Smallest generic SDK seam (proposed, decided in #84 and #96)
+## 7. Smallest generic SDK seam (#84 decided; #96 proposed)
 
-The SDK stays pure and turn-based. The adventure's durable state is a pure reducer over runtime checkpoint events, so it fits `GameEngine` without a new seam (#84). The personal pack's bytes need device storage that a game may not touch directly. #96 adds one optional, generic port to the services a view gets: `content`, the game's own locally imported content packs. It lists, reads and removes packs, has a separate IndexedDB database, and is never synced or exported. It is optional, so Solitaire and the test game are unchanged.
+The SDK stays pure and turn-based. The adventure's durable state is a pure reducer over runtime checkpoint events, so it fits `GameEngine` without a new seam (#84).
+
+**Decided in #84: no seam.**
+- The actions are the runtime's events: `levelStarted`, `levelCompleted`, `died`, `timerExpired` and `campaignCompleted`. They go through the existing `createGameController` and `SaveStorePort`.
+- One event is one committed revision, and events that arrive faster than the store writes coalesce into sequential saves (`games/retro-adventure/test/campaign-controller.test.ts`).
+- The state (`src/campaign/state.ts`) holds nine numeric and string fields. The validator refuses any other field, any non-plain object and any function, so no Phaser object can reach a save.
+- The one SDK addition so far is #82's optional `GameModule.availability`, which only affects the library card. The personal pack's bytes need device storage that a game may not touch directly. #96 adds one optional, generic port to the services a view gets: `content`, the game's own locally imported content packs. It lists, reads and removes packs, has a separate IndexedDB database, and is never synced or exported. It is optional, so Solitaire and the test game are unchanged.
 
 ## 8. Open questions and the issue that closes each
 
@@ -103,8 +109,23 @@ The spike ran the pinned upstream, unchanged, from a local static server that se
 | Network | No request left the origin. | #81 makes this a test with interception. |
 | Known vulnerabilities | `npm audit` on `phaser@2.6.2` alone: **found 0 vulnerabilities** (2026-12-17). | Pin exactly. Renovate must not upgrade it without a new audit; Phaser 3 is not a drop-in replacement. |
 | Deprecated APIs | Vendor-prefixed fallbacks (`webkitAudioContext`, `mozRequestAnimationFrame`) are unused on current engines. Canvas2D warns `willReadFrequently` on `getImageData` (a performance hint only). | Accept. |
-| Global side effects | Phaser registers window `resize`, `blur`/`focus`, `visibilitychange`, keyboard listeners on `window` and a RAF loop, and installs `window.Phaser` and `window.PIXI`. | #80 scopes keyboard capture to the game surface and proves `game.destroy()` plus Ludexa's own teardown leave no listener, timer or canvas behind (20-cycle test). |
+| Global side effects | Phaser registers window `resize`, `blur`/`focus`, `visibilitychange`, keyboard listeners on `window` and a RAF loop, and installs `window.Phaser` and `window.PIXI`. | #80 stops Phaser's own keyboard at boot and #86 scopes Ludexa's keyboard capture to the focused game screen and proves `game.destroy()` plus Ludexa's own teardown leave no listener, timer or canvas behind (20-cycle test). |
 | Web Audio | The context starts suspended until a user gesture; upstream resumes it on the first input. | Keep: the Play button is the gesture (#93/#94). |
 | Android System WebView | **Unverified here**: this container has no KVM, so no emulator runs locally. | The Android CI workflow's emulator run covers it once the engine is in the APK (#97). Until then the claim is not made. |
 
 No relaxation of CSP or of the Android navigation policy is needed.
+
+### 9.1 Two library-wide references to a destroyed game (#83)
+
+The heap check that #83 added found that every destroyed session kept its `Phaser.Game` alive, along with its sound manager and `AudioContext`. That was about 1.4 MB per game played, for the life of the page. Phaser 2.6.2 holds a game through two references that outlive it:
+
+- **`PIXI.game`.** It points to the last game constructed.
+- **`PIXI.CanvasPool.pool` entries whose `parent` is a game object.** The WebGL debug canvas (`Phaser.Utils.Debug`) is never handed back to the pool.
+
+`releaseGameReferences` (`src/runtime/legacy.ts`) clears both after `destroy()`. A freed pool entry is reused.
+
+The same test also exposed an `AudioContext.decodeAudioData` callback that fires after the player has left. It wrote to the destroyed game's `cache` and threw into the page. A destroyed game's `cache` is now `INERT_CACHE`, where every method is a no-op. Phaser itself is not edited (it is the pinned npm package).
+
+Two checks now guard this:
+- `games/retro-adventure/e2e/disposal.e2e.mjs`: 0 `Phaser.Game` retained after 20 destroys and a forced collection.
+- `apps/web/e2e/retro-adventure.e2e.mjs`: the heap is sampled every 5 cycles.
