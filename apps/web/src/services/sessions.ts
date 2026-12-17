@@ -49,6 +49,8 @@ export function useActiveSessions(gameId?: string): ActiveSessions {
 }
 
 /** The play route of a game and mode. */
-export function playPath(gameId: string, mode?: string): string {
-  return mode ? `/play/${encodeURIComponent(gameId)}?mode=${encodeURIComponent(mode)}` : `/play/${encodeURIComponent(gameId)}`;
+export function playPath(gameId: string, mode?: string, fresh = false): string {
+  const base = mode ? `/play/${encodeURIComponent(gameId)}?mode=${encodeURIComponent(mode)}` : `/play/${encodeURIComponent(gameId)}`;
+  // A new game the player already confirmed (the game's page, #93): the play page ends the saved one.
+  return fresh && mode ? `${base}&new=1` : base;
 }

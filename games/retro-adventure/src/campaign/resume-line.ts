@@ -1,10 +1,10 @@
 /**
  * The library's line for a campaign in progress (#91): mode, level, campaign time
  * and where a resume really starts. Honest by construction: the only checkpoint
- * kind is the start of a level, so the line says so (#92 may add others).
+ * kind is the start of a level, so the line says so (#92 kept it that way).
  */
 import { deserializeCampaign } from './codec';
-import { ADVENTURE_MODES } from './state';
+import { ADVENTURE_MODES, type CampaignState } from './state';
 
 export function formatCampaignTime(ms: number): string {
   const total = Math.floor(Math.max(0, ms) / 1000);
@@ -24,4 +24,14 @@ export function campaignResumeLine(save: { readonly state: unknown; readonly sav
   } catch {
     return null;
   }
+}
+
+/**
+ * What the host's New game asks before it ends a campaign in progress (#93). A
+ * finished campaign has nothing to lose, so it asks nothing.
+ */
+export function campaignNewGameQuestion(state: CampaignState): string | null {
+  if (state.status !== 'playing') return null;
+  const mode = ADVENTURE_MODES.find((m) => m.id === state.mode)?.label ?? state.mode;
+  return `Start a new campaign? Your ${mode} campaign on level ${state.level} (${formatCampaignTime(state.elapsedMs)} played) ends and is not kept.`;
 }

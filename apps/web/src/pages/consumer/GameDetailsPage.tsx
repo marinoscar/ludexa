@@ -1,11 +1,11 @@
 import ArrowBackRounded from '@mui/icons-material/ArrowBackRounded';
 import InsightsRounded from '@mui/icons-material/InsightsRounded';
 import TuneRounded from '@mui/icons-material/TuneRounded';
-import { Alert, Box, Button, Chip, CircularProgress, Modal, Paper, Stack, Typography } from '@mui/material';
+import { Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Modal, Paper, Stack, Typography } from '@mui/material';
 import { getGame, type AnyGameModule } from '@ludexa/game-registry';
 import { createGameSettings, type GameSettings, type GameSettingsViewProps } from '@ludexa/game-sdk';
 import { useEffect, useState, type ComponentType, type ReactElement } from 'react';
-import { Link as RouterLink, useParams } from 'react-router-dom';
+import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
 
 import { useProfiles } from '../../services/profiles';
 import { playPath, useActiveSessions } from '../../services/sessions';
@@ -18,6 +18,9 @@ export function GameDetailsPage(): ReactElement {
   const { gameId = '' } = useParams();
   const game = getGame(gameId);
   const { sessions } = useActiveSessions(gameId);
+  const navigate = useNavigate();
+  /** The mode whose saved game the player asked to replace (#93), while the question is open. */
+  const [replacing, setReplacing] = useState<{ id: string; label: string; line: string } | null>(null);
   if (!game) return <GameNotFound />;
   const { manifest } = game;
   const c = manifest.theme.colors;
@@ -69,6 +72,16 @@ export function GameDetailsPage(): ReactElement {
                     {active ? `${(game && savedGameLine(game, active)) ?? 'In progress'} · last played ${relativeTime(active.updatedAt)}` : 'New game'}
                   </Typography>
                 </Box>
+                {active && (
+                  <Button
+                    onClick={() => setReplacing({ id: mode.id, label: mode.label, line: savedGameLine(game, active) ?? 'In progress' })}
+                    aria-haspopup="dialog"
+                    aria-label={`New game of ${manifest.name}, ${mode.label}`}
+                    sx={{ minHeight: 48 }}
+                  >
+                    New game
+                  </Button>
+                )}
                 <Button
                   component={RouterLink}
                   to={playPath(manifest.id, mode.id)}
@@ -84,6 +97,29 @@ export function GameDetailsPage(): ReactElement {
           })}
         </Stack>
       </Box>
+      <Dialog open={replacing !== null} onClose={() => setReplacing(null)} aria-labelledby="replace-title" aria-describedby="replace-text">
+        <DialogTitle id="replace-title">Start a new game of {replacing?.label}?</DialogTitle>
+        <DialogContent>
+          <DialogContentText id="replace-text">Your saved game ({replacing?.line}) ends and is not kept.</DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setReplacing(null)} sx={{ minHeight: 48 }}>
+            Keep it
+          </Button>
+          <Button
+            variant="contained"
+            disableElevation
+            onClick={() => {
+              const mode = replacing?.id;
+              setReplacing(null);
+              if (mode) navigate(playPath(manifest.id, mode, true));
+            }}
+            sx={{ minHeight: 48 }}
+          >
+            New game
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Stack>
   );
 }

@@ -7,6 +7,7 @@
 import type { InputReader, LegacyConfig, LegacyEvent } from './host';
 import type { LegacyProbe, LegacySession, MountOptions } from './legacy-runtime';
 import type { PreparedPack } from './pack';
+import { clampMix, DEFAULT_MIX, type AudioMix } from './sound-mix';
 import type { RuntimeCheckpoint, RuntimeEvent, RuntimeEventPayload, RuntimeListener } from './runtime-events';
 
 export interface StartOptions {
@@ -22,11 +23,8 @@ export interface RuntimeViewport {
   readonly height: number;
 }
 
-export interface RuntimeAudio {
-  readonly muted: boolean;
-  /** 0–1. */
-  readonly volume: number;
-}
+/** Music and effects volumes (0–1) and mute (#93). */
+export type RuntimeAudio = AudioMix;
 
 export interface RuntimeSnapshot {
   readonly sessionId: string;
@@ -49,7 +47,12 @@ export interface AdventureRuntime {
   start(options: StartOptions): Promise<void>;
   setInput(reader: InputReader): void;
   setViewport(viewport: RuntimeViewport): void;
+  /** Music and effects volumes and mute (#93); applied to the running session and the next. */
   setAudio(audio: RuntimeAudio): void;
+  /** While on, the engine draws none of its full-screen flashes (#93). Read live. */
+  setReducedFlashing(on: boolean): void;
+  /** Restart the current level at its entry state; the campaign clock goes on (#93). */
+  restartLevel(): void;
   /** Whether the original screen-region gestures drive the hero (#88's Classic gestures style). Off by default. */
   setClassicGestures(on: boolean): void;
   pause(): void;
@@ -81,7 +84,8 @@ export function createAdventureRuntime(options: AdventureRuntimeOptions): Advent
   let pausedWanted = false;
   let classicGestures = false;
   let viewport: RuntimeViewport | null = null;
-  let audio: RuntimeAudio = { muted: false, volume: 1 };
+  let audio: RuntimeAudio = DEFAULT_MIX;
+  let reducedFlashing = false;
   let pack: Promise<PreparedPack> | null = null;
 
   const emit = (gen: number, payload: RuntimeEventPayload) => {
@@ -169,6 +173,8 @@ export function createAdventureRuntime(options: AdventureRuntimeOptions): Advent
           elapsedMs: checkpoint.elapsedMs,
           input: { held: (a) => input.held(a), consume: (a) => input.consume(a), beginTick: () => input.beginTick?.() },
           classicGestures: () => classicGestures,
+          audio,
+          reducedFlashing: () => reducedFlashing,
           onEvent: (event) => forward(gen, start)(event),
         });
       } catch (error) {
@@ -194,7 +200,15 @@ export function createAdventureRuntime(options: AdventureRuntimeOptions): Advent
       classicGestures = on;
     },
     setAudio(next) {
-      audio = { muted: next.muted, volume: Math.min(1, Math.max(0, next.volume)) };
+      audio = clampMix(next);
+      session?.setAudio(audio);
+    },
+    setReducedFlashing(on) {
+      reducedFlashing = on;
+    },
+    restartLevel() {
+      if (destroyed || !session) return;
+      session.restartLevel();
     },
     pause() {
       pausedWanted = true;

@@ -19,12 +19,18 @@
  * zero, and the view copies the runtime's active clock into the campaign
  * (`clockSynced`) on pause, every few seconds of play, before each campaign
  * event and on exit, so a restart or reload cannot refill a Classic countdown.
+ *
+ * Menus (#93): the pause menu restarts the level (the clock goes on) and starts
+ * a new campaign through the host, each after the player confirms; the sound
+ * and display settings drive the runtime's music and effects volumes, reduced
+ * flashing, the level and time line and the optional retro screen lines.
  */
 import type { GameViewProps } from '@ludexa/game-sdk';
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 import { toCampaignAction } from '../campaign/actions';
 import type { CampaignAction, CampaignState } from '../campaign/engine';
 import { HIGHEST_LEVEL_SETTING, readHighestLevel } from '../campaign/mode-settings';
+import { campaignNewGameQuestion, formatCampaignTime } from '../campaign/resume-line';
 import { practicePackManifest, practicePackSource } from '../content/bundled';
 import { createInputCore, type InputCore } from '../input/core';
 import { heroContext, TouchController, type HeroContext } from '../input/touch-controller';
@@ -44,10 +50,12 @@ import { STAGE_CSS, stageBoxStyle } from './stage';
 import { useLayoutMap } from './ControlsEditor';
 import { usePadSettings } from './usePadSettings';
 import { useTouchControls } from './useTouchControls';
+import { audioMixOf, flashingReduced } from './presentation';
+import { usePresentation } from './usePresentation';
 
 type Phase = { kind: 'loading' } | { kind: 'playing' } | { kind: 'error'; message: string } | { kind: 'needsContent'; packId: string; version: string };
 
-export default function GameView({ state, dispatch, services, theme, manifest, onExit, saveStatus, save }: GameViewProps<CampaignState, CampaignAction>): ReactElement {
+export default function GameView({ state, dispatch, services, theme, manifest, onExit, onNewGame, saveStatus, save }: GameViewProps<CampaignState, CampaignAction>): ReactElement {
   const host = useRef<HTMLDivElement>(null);
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' });
   const [paused, setPaused] = useState(false);
@@ -63,6 +71,8 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
   const padRef = useRef(pad);
   padRef.current = pad;
   const touch = tc.touch;
+  const pres = usePresentation(services.settings);
+  const hud = useRef<HTMLParagraphElement>(null);
   const [editing, setEditing] = useState(false);
   const [context, setContext] = useState<HeroContext>('moving');
   const entry = useRef({
@@ -212,9 +222,25 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
       el.setAttribute('data-clock-ms', String(snap?.elapsedMs ?? 0));
       el.setAttribute('data-hero-action', probe?.action ?? '');
       el.setAttribute('data-hero', probe ? JSON.stringify({ level: probe.level, room: probe.room, x: probe.blockX, alive: probe.alive }) : '');
+      const line = hud.current;
+      if (line) {
+        const elapsed = snap?.elapsedMs ?? 0;
+        const limit = entry.current.rules.timeLimitMs;
+        const time = limit === null ? `${formatCampaignTime(elapsed)} played` : `${formatCampaignTime(limit - elapsed)} left`;
+        line.textContent = `Level ${probe?.level ?? entry.current.level} · ${time}`;
+      }
     }, 100);
     return () => window.clearInterval(timer);
   }, [touch, live]);
+
+  // Sound and flashing (#93), re-applied when a new runtime starts.
+  const mix = audioMixOf(pres.value);
+  const reduced = flashingReduced(pres.value, pres.deviceReducedMotion);
+  useEffect(() => {
+    control.current?.runtime.setAudio(mix);
+    control.current?.runtime.setReducedFlashing(reduced);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [core, mix.muted, mix.music, mix.effects, reduced]);
 
   // Classic gestures (#88): the runtime reads the original screen regions only while that
   // style is chosen and the touch controls are not hidden; the visible controls are then
@@ -231,6 +257,15 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
     },
     [services.settings],
   );
+  const restartLevel = useCallback(() => {
+    control.current?.syncClock();
+    control.current?.runtime.restartLevel();
+    control.current?.resume();
+  }, []);
+  const newCampaign = useCallback(() => {
+    control.current?.syncClock();
+    onNewGame?.();
+  }, [onNewGame]);
   const saveAndExit = useCallback(async () => {
     control.current?.syncClock();
     const ok = save ? await save() : true;
@@ -254,6 +289,13 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
         onPointerDown={(event) => event.currentTarget.focus({ preventScroll: true })}
         style={{ width: '100%', aspectRatio: '8 / 5', background: '#000', outlineOffset: 2 }}
       />
+      {pres.value.retroScreen && (
+        <div
+          aria-hidden
+          data-retro-screen
+          style={{ position: 'absolute', inset: 0, pointerEvents: 'none', background: 'repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0) 0, rgba(0, 0, 0, 0) 2px, rgba(0, 0, 0, 0.28) 3px, rgba(0, 0, 0, 0) 4px)' }}
+        />
+      )}
       {paused && !editing && (
         <PauseMenu
           theme={theme}
@@ -264,6 +306,11 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
           onExit={onExit}
           saveStatus={saveStatus}
           onSaveAndExit={onExit && save ? saveAndExit : undefined}
+          presentation={{ value: pres.value, onChange: pres.change, deviceReducedMotion: pres.deviceReducedMotion }}
+          onRestartLevel={restartLevel}
+          restartNote={state.rules.credit ? 'The campaign clock keeps the time you have played.' : 'Practice restarts are free.'}
+          onNewCampaign={onNewGame ? newCampaign : undefined}
+          newCampaignQuestion={campaignNewGameQuestion(state) ?? undefined}
           touch={
             touch
               ? {
@@ -304,7 +351,7 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
           </button>
         </div>
       )}
-      {touch ? (
+      {touch && !finished ? (
         <TouchController
           core={core}
           theme={theme}
@@ -323,6 +370,7 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
       ) : (
         stage
       )}
+      <p ref={hud} data-hud style={{ margin: 0, fontVariantNumeric: 'tabular-nums', display: pres.value.hud && live ? 'block' : 'none' }} />
       <p id="adventure-keys-hint" style={{ margin: 0, color: c.muted, fontSize: 14, display: phase.kind === 'playing' && !finished && !touch ? 'block' : 'none' }}>
         {hint}
       </p>
