@@ -135,6 +135,12 @@ npm run build --workspace=web
 NODE_PATH=/path/to/node_modules npm run e2e:pwa --workspace=web
 ```
 
+**Against a deployment** (#16): `BASE_URL=https://<address>` runs steps 1 to 3 against that origin as it is served (its nginx and CSP, its `/sw.js` and precache manifest), from a clean browser profile, and skips 4 to 7, which must break or swap the server. "Offline" is then the browser context offline (the deployment stays up), and "nothing reached the network" counts every request the service worker did not answer. No `dist/` is needed. The deploy runbook ([docs/runbooks/deploy.md](../../docs/runbooks/deploy.md)) runs it after every deploy.
+
+```bash
+BASE_URL=https://<address> NODE_PATH=/path/to/node_modules npm run e2e:pwa --workspace=web
+```
+
 ## End-to-end: the Android account page (`e2e/native-account.e2e.mjs`)
 
 Headful Chromium against `vite preview` (port 5314) with a fake `ludexaNative` port whose state lives in the script (`exposeBinding`); every `/api` request is aborted and counted (must be 0). Sign in shows the code and asks the native side to open the browser; after approval Player 1 is backed up through the bridge; with the session expired, no network and the backend down, Tally plays to the end with no dialog and Settings says so in one line; Sign in again recovers; Sign out keeps every game. Screenshots and `results.json` go to `e2e/results/native-account/`.
