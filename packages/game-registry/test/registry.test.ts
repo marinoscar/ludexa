@@ -20,6 +20,13 @@ describe('the build registry', () => {
     const view = await getGame('solitaire')!.loadView();
     expect(typeof view.default).toBe('function');
   });
+
+  it('gives Solitaire its new-game options and its save summary', () => {
+    const solitaire = getGame('solitaire')!;
+    expect(solitaire.defaultOptions?.('draw-3')).toMatchObject({ drawMode: 3, scoring: 'standard' });
+    expect(solitaire.defaultOptions?.('draw-1')).toMatchObject({ drawMode: 1 });
+    expect(typeof solitaire.summarizeSave).toBe('function');
+  });
 });
 
 describe('defineRegistry', () => {
