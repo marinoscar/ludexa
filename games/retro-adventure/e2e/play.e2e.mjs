@@ -67,6 +67,8 @@ try {
   // Level 1: the training room.
   {
     const { page, state } = await open();
+    const where = () => page.evaluate(() => ({ href: location.href, history: history.length }));
+    const before = await where();
     await page.evaluate(() => window.play.start(1));
     check(await until(page, () => window.play.events.some((e) => e.type === 'levelStarted')), 'level 1 starts (levelStarted)');
     await page.waitForTimeout(800);
@@ -90,6 +92,8 @@ try {
     await until(page, () => window.play.events.some((e) => e.type === 'levelCompleted'), undefined, 16000);
     const done = await page.evaluate(() => window.play.events.find((e) => e.type === 'levelCompleted') ?? null);
     check(done !== null && done.level === 1 && done.nextLevel === 2, `level 1 completes through the exit (${JSON.stringify(done)})`);
+    const after = await where();
+    check(after.href === before.href && after.history === before.history, `play leaves location.href and history.length unchanged (${JSON.stringify(after)})`);
     // Cutscenes are optional: the engine skips a missing one (Cutscene.create), and the practice pack has none.
     const missing = await page.evaluate(() => [...new Set(window.play.events.filter((e) => e.type === 'assetMissing' && !e.path.startsWith('assets/cutscenes/')).map((e) => e.path))]);
     check(missing.length === 0, `the practice pack has every file the runtime asks for, cutscenes aside (${missing.slice(0, 5).join(', ') || 'none missing'})`);
