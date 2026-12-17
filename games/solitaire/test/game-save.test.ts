@@ -34,7 +34,7 @@ function playedGame(seed: number, steps: number, scoring: 'standard' | 'vegas' |
   return g;
 }
 
-function refusedWith(data: unknown, reason: SaveErrorCode, version = 2): void {
+function refusedWith(data: unknown, reason: SaveErrorCode, version = 3): void {
   try {
     deserializeGame(data, version);
   } catch (e) {
@@ -52,7 +52,7 @@ const corrupt = (edit: (d: any) => void) => {
   return d;
 };
 
-describe('save schema v2 (the game)', () => {
+describe('save schema v3 (the game)', () => {
   it('round-trips to a deep-equal game, through JSON text', () => {
     fc.assert(
       fc.property(
@@ -61,7 +61,7 @@ describe('save schema v2 (the game)', () => {
         fc.constantFrom('standard' as const, 'vegas' as const, 'none' as const),
         (seed, steps, scoring) => {
           const g = playedGame(seed, steps, scoring);
-          const back = solitaireEngine.deserialize(JSON.parse(JSON.stringify(solitaireEngine.serialize(g))), 2);
+          const back = solitaireEngine.deserialize(JSON.parse(JSON.stringify(solitaireEngine.serialize(g))), 3);
           expect(back).toEqual(g);
           expect(solitaireEngine.validate(back)).toBe(true);
         },
@@ -72,7 +72,7 @@ describe('save schema v2 (the game)', () => {
 
   it('the save carries the board, the start, the history, the score and the counters', () => {
     const d = base();
-    expect(Object.keys(d).sort()).toEqual(['board', 'everActed', 'hintsUsed', 'history', 'score', 'start']);
+    expect(Object.keys(d).sort()).toEqual(['board', 'everActed', 'hintsUsed', 'history', 'redo', 'redosUsed', 'score', 'start', 'undosUsed']);
     expect(d.history[0]).toEqual({ action: expect.any(Object), record: expect.any(Object), scoreBefore: 0 });
   });
 
@@ -96,7 +96,7 @@ describe('save schema v2 (the game)', () => {
 
   it('refuses a non-object and an unknown version', () => {
     refusedWith('x', 'not-an-object');
-    refusedWith(base(), 'unsupported-version', 3);
+    refusedWith(base(), 'unsupported-version', 4);
     expect(validateGame({})).toBe(false);
   });
 });
@@ -126,7 +126,7 @@ describe('migration from save schema v1 (a bare board)', () => {
     expect(() => migrateGame(v1, 0)).toThrow(SolitaireSaveError);
   });
 
-  it('the SDK controller resumes a v1 save and rewrites it as v2', async () => {
+  it('the SDK controller resumes a v1 save and rewrites it as v3', async () => {
     const store = new InMemorySaveStore();
     const clock = new FakeClock();
     await store.save({
@@ -160,7 +160,7 @@ describe('migration from save schema v1 (a bare board)', () => {
     expect(game.activeMs()).toBe(61_000);
     await game.flush();
     const saved = store.saves.get('old-session')!;
-    expect(saved.saveSchemaVersion).toBe(2);
-    expect(deserializeGame(saved.state, 2)).toEqual(game.getState());
+    expect(saved.saveSchemaVersion).toBe(3);
+    expect(deserializeGame(saved.state, 3)).toEqual(game.getState());
   });
 });

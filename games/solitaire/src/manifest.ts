@@ -43,7 +43,7 @@ export function optionsForMode(
 export const solitaireManifest: GameManifest = {
   id: 'solitaire',
   name: 'Solitaire',
-  version: '0.2.0',
+  version: '0.3.0',
   saveSchemaVersion: SAVE_SCHEMA_VERSION,
   category: 'cards',
   modes: SOLITAIRE_MODES,
