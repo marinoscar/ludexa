@@ -9,6 +9,7 @@ import type { LocalStore } from '@ludexa/local-storage';
 import { api, API_BASE_URL, REFRESH_LOCK_NAME } from '../api';
 import { deviceIdOf, setBackupAccount, setBackupStatus, writeDeviceAccount, type DeviceAccount } from '../services/backup';
 import { getNativeBridge } from '../native/bridge';
+import { getPackSync } from '../packs/runtime';
 import { createNativeTransport } from './nativeTransport';
 import { createSessionTransport } from './transport';
 
@@ -126,5 +127,7 @@ export function stopSyncRuntime(): void {
  */
 export async function endDeviceBackup(store: LocalStore): Promise<void> {
   stopSyncRuntime();
+  // The server's game packs stay on the device (they play offline); only the fetching stops.
+  getPackSync()?.stop();
   await writeDeviceAccount(store, null);
 }

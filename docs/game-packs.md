@@ -106,6 +106,21 @@ Every signed-in player (permission `game_packs:use`, held by every role). Both t
 - **While a rebuild runs, or after one failed,** the last good pack is still listed and served. A pack that never built is neither listed nor served.
 - **There is no download link.** The file is streamed through the route, so each download needs a current session: nothing can be passed on or fetched later without one. No game-pack route answers a caller who is not signed in (`apps/api/test/game-packs.db.spec.ts` scans every route of the module).
 
+## On players' devices
+
+A signed-in player's browser gets the server's packs by itself (#164). Nobody imports anything.
+
+- **When.** The pack sync starts after the library shows and the browser is idle, never on the launch path (`apps/web/src/sync/SyncBoot.tsx` starts it with backup sync, only on a device where a player signed in). It runs again when the device comes back online, when the app comes back to the front (at most every 10 minutes), and after a failure, with a growing pause (30 seconds up to 30 minutes).
+- **Never during a game.** It asks the server, installs and removes only while no game is open (the play page marks one open). A failure shows nothing: the library and the bundled practice levels play as usual, and the next attempt tries again.
+- **What it does** (`apps/web/src/packs/`). For each game that takes a pack type (`packs` on the game's module, `@ludexa/game-sdk`):
+  - the server lists a pack the device does not have, or a changed one: download it, check its sha256 against the list, and hand it to the game, which validates it again and stores it;
+  - the server lists none and the device holds a server pack: remove it.
+- **The card.** While a download runs, the card says "Getting ready · downloading the game files"; Play stays, because the bundled practice levels still play. Once the pack is stored, the card says, for example, "Prince of Persia · Ready offline on this device".
+- **Where it is stored.** In the game's own IndexedDB database (Retro Adventure: `ludexa-retro-adventure-packs`), marked as a server pack with its sha256. It is never in a save, a backup, an export or cloud sync. A server pack replaces a pack the player imported on that device; removal from the server never deletes an own import.
+- **Offline.** A stored pack plays with no network, like everything else on the device.
+- **Android.** The app gets its packs through the native bridge (#165).
+- **Proof.** `npm run e2e:pack-sync --workspace=web` (headful, real API and PostgreSQL): background download after the library shows, a failed attempt retried, offline play of the server pack, replacement and removal reaching the device.
+
 ## Rights
 
 A pack holds whatever files the administrator gives the server. The server serves them only to signed-in, invited players. It never puts them in a backup sync, an export, a log or a public address. What may be shared, and with whom, is the deployment owner's responsibility: see the decision record. Tests use only the cleared fixture pack.

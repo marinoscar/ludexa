@@ -4,6 +4,7 @@
 // server only pauses backup quietly. A refused session locks the device at the
 // next visit to the library (the sign-in screen, "Sign in again"), never in
 // front of a running game, and keeps every local record.
+import { getPackSync } from '../packs/runtime';
 import 'fake-indexeddb/auto';
 
 import { screen, waitFor, within } from '@testing-library/react';
@@ -43,6 +44,7 @@ const refreshAttempted = () =>
 
 afterEach(() => {
   stopSyncRuntime();
+  getPackSync()?.stop();
   resetBackupView();
   vi.unstubAllGlobals();
   setLocalStoreFactory(null);

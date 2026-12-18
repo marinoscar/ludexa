@@ -8,7 +8,7 @@
  */
 import type { PackManifest } from './manifest';
 import { ARCHIVE_LIMITS, PackImportError, validatePackArchive, type PackImportErrorCode, type ValidatedPack } from './import';
-import { hasRoomFor, PackStoreError, personalPackStore, type PersonalPackStore } from './personal-store';
+import { hasRoomFor, PackStoreError, personalPackStore, type PackOrigin, type PersonalPackStore } from './personal-store';
 
 export type StartWorker = () => Worker | null;
 
@@ -45,6 +45,8 @@ export interface ImportOptions {
   /** 0–1 while the files are checked. */
   readonly onProgress?: (progress: number) => void;
   readonly roomFor?: (bytes: number) => Promise<boolean>;
+  /** Where the archive came from (E04: the server pack's sha256); an own import by default. */
+  readonly origin?: PackOrigin;
 }
 
 /** Imports one archive; resolves with the stored manifest, or throws `PackImportError`. */
@@ -67,7 +69,7 @@ export async function importPackFile(file: Blob, options: ImportOptions = {}): P
   const total = pack.manifest.files.reduce((sum, f) => sum + f.bytes, 0);
   if (!(await (options.roomFor ?? hasRoomFor)(total))) throw new PackImportError('quota', String(total));
   try {
-    await store.save(pack.manifest, pack.files);
+    await store.save(pack.manifest, pack.files, options.origin);
   } catch (error) {
     throw new PackImportError(error instanceof PackStoreError && error.code === 'quota' ? 'quota' : 'storage', String(error));
   }
