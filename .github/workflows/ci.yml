@@ -1,19 +1,96 @@
 name: CI
 
+# Parallel jobs (#125). Every check runs on every pull request; the wall-clock time is the slowest
+# job, not the sum of all of them. A push runs CI only on main: a branch with a pull request is
+# already checked by its pull_request run (a push trigger on 'epic/**' also matched every child
+# issue branch, so each push ran twice).
 on:
   push:
-    branches: [main, 'epic/**']
+    branches: [main]
   pull_request:
     branches: [main, 'epic/**']
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# The API tests build their connection from POSTGRES_*; only the db job has a database. It runs as
+# the ordinary role created there, because row-level security is inert for a superuser.
+env:
+  POSTGRES_HOST: 127.0.0.1
+  POSTGRES_PORT: '5432'
+  POSTGRES_USER: app
+  POSTGRES_PASSWORD: postgres
+  POSTGRES_DB: ludexa_test
+  POSTGRES_SSL: 'false'
+  JWT_SECRET: ci-jwt-secret-not-a-real-secret-0000000000
+  COOKIE_SECRET: ci-cookie-secret-not-a-real-secret
+  GOOGLE_CLIENT_ID: ci-google-client-id
+  GOOGLE_CLIENT_SECRET: ci-google-client-secret
+  GOOGLE_CALLBACK_URL: http://127.0.0.1:3000/api/auth/google/callback
+  INITIAL_ADMIN_EMAIL: admin@example.test
+  OTEL_ENABLED: 'false'
+  # Playwright lives outside the workspace so the app's lockfile never pins a browser.
+  NODE_PATH: ${{ github.workspace }}/../pw/node_modules
+
 jobs:
-  ci:
-    name: Typecheck, test, build, platform checks
+  static:
+    name: Agents, rights, platform, typecheck, lint
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup
+      # CLAUDE.md imports AGENTS.md and copies none of it.
+      - run: npm run check:agents
+      # Retro Adventure rights gate (#77): no restricted upstream asset in
+      # the repository, vendored code matches its manifest, notices present.
+      - run: node --test scripts/check-retro-rights.test.mjs
+      - run: node scripts/check-retro-rights.mjs
+      # The platform's lock and drift checks: installed migrations, the
+      # composed schema and the infra fragments equal what the packages ship.
+      - run: npm run platform:check
+      - run: npm run prisma:generate --workspace=api
+      - run: npm run prisma:validate --workspace=api
+      - run: npm run typecheck
+      - run: npm run lint
+
+  unit:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup
+      - run: npm run prisma:generate --workspace=api
+      # Unit tests, runPlatformConformance(), web and CLI suites.
+      - run: npm test
+
+  build:
+    name: Build and build-output checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup
+      - run: npm run prisma:generate --workspace=api
+      - run: npm run build
+      # The build output carries no restricted asset and keeps the engine's license headers (#77).
+      - run: node scripts/check-retro-rights.mjs --scan apps/web/dist
+      # Retro Adventure's offline packaging (#97): every practice-pack file, the engine, the view
+      # and the import worker are in the build and the PWA precache list, within the size budget.
+      - run: node --test scripts/ci/check-retro-adventure-build.test.mjs
+      - run: node scripts/ci/check-retro-adventure-build.mjs apps/web/dist --report retro-adventure-size.json
+      - name: Retro Adventure size report
+        run: cat retro-adventure-size.json >> "$GITHUB_STEP_SUMMARY"
+      # The production web build loads nothing from the network (fonts, scripts, styles).
+      - run: npm run check:offline-assets --workspace=web
+
+  db:
+    name: Database tier
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:16-alpine
@@ -28,30 +105,8 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 12
-    env:
-      # The API builds its connection from POSTGRES_*; it runs as the ordinary
-      # role created below, because row-level security is inert for a superuser.
-      POSTGRES_HOST: 127.0.0.1
-      POSTGRES_PORT: '5432'
-      POSTGRES_USER: app
-      POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: ludexa_test
-      POSTGRES_SSL: 'false'
-      JWT_SECRET: ci-jwt-secret-not-a-real-secret-0000000000
-      COOKIE_SECRET: ci-cookie-secret-not-a-real-secret
-      GOOGLE_CLIENT_ID: ci-google-client-id
-      GOOGLE_CLIENT_SECRET: ci-google-client-secret
-      GOOGLE_CALLBACK_URL: http://127.0.0.1:3000/api/auth/google/callback
-      INITIAL_ADMIN_EMAIL: admin@example.test
-      OTEL_ENABLED: 'false'
     steps:
       - uses: actions/checkout@v6
-
-      - uses: actions/setup-node@v6
-        with:
-          node-version: '24'
-          cache: 'npm'
-
       - name: Create the ordinary application role
         env:
           PGPASSWORD: postgres
@@ -61,184 +116,88 @@ jobs:
           ALTER DATABASE "$POSTGRES_DB" OWNER TO app;
           ALTER SCHEMA public OWNER TO app;
           SQL
-
-      - run: npm ci
-
-      # CLAUDE.md imports AGENTS.md and copies none of it.
-      - run: npm run check:agents
-
-      # Retro Adventure rights gate (#77): no restricted upstream asset in
-      # the repository, vendored code matches its manifest, notices present.
-      - run: node --test scripts/check-retro-rights.test.mjs
-      - run: node scripts/check-retro-rights.mjs
-
-      # The platform's lock and drift checks: installed migrations, the
-      # composed schema and the infra fragments equal what the packages ship.
-      - run: npm run platform:check
-
+      - uses: ./.github/actions/setup
       - run: npm run prisma:generate --workspace=api
-      - run: npm run prisma:validate --workspace=api
-      - run: npm run typecheck
-      - run: npm run lint
-      # Unit tests, runPlatformConformance(), web and CLI suites.
-      - run: npm test
-      - run: npm run build
-      # The build output carries no restricted asset and keeps the engine's license headers (#77).
-      - run: node scripts/check-retro-rights.mjs --scan apps/web/dist
-      # Retro Adventure's offline packaging (#97): every practice-pack file, the engine, the view
-      # and the import worker are in the build and the PWA precache list, within the size budget.
-      - run: node --test scripts/ci/check-retro-adventure-build.test.mjs
-      - run: node scripts/ci/check-retro-adventure-build.mjs apps/web/dist --report retro-adventure-size.json
-      - name: Retro Adventure size report
-        run: cat retro-adventure-size.json >> "$GITHUB_STEP_SUMMARY"
-      # The production web build loads nothing from the network (fonts, scripts, styles).
-      - run: npm run check:offline-assets --workspace=web
-
-      # The game-first shell in real, headful Chromium under a virtual display:
-      # the library, play, resume and every layout width, with every /api request
-      # refused and counted (must be zero). Playwright lives outside the
-      # workspace so the app's lockfile never pins a browser.
-      - name: Install Playwright and Chromium (headful)
-        run: |
-          npm install --prefix "$RUNNER_TEMP/pw" --no-save --no-package-lock playwright@1.63.0
-          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps --no-shell chromium
-      - name: Shell e2e (headful, xvfb)
-        env:
-          NODE_PATH: ${{ runner.temp }}/pw/node_modules
-          SHOTS_DIR: ${{ runner.temp }}/shots
-        run: npm run e2e:shell --workspace=web
-      # The PWA's offline precache (#9): "Offline ready" only once every file is
-      # cached, a cold reload offline plays every game (OFF-09), eviction and
-      # denied storage (OFF-10), a failed precache and its recovery, an update
-      # across two builds while a game is open, and Chrome's installability check.
-      - name: PWA e2e (headful, xvfb)
-        env:
-          NODE_PATH: ${{ runner.temp }}/pw/node_modules
-          SHOTS_DIR: ${{ runner.temp }}/shots
-        run: npm run e2e:pwa --workspace=web
-      # Backup with a revoked session (#13): a fake API by request routing, no
-      # server and no OAuth provider; play never stops, nothing prompts.
-      - name: Backup e2e (headful, xvfb)
-        env:
-          NODE_PATH: ${{ runner.temp }}/pw/node_modules
-          SHOTS_DIR: ${{ runner.temp }}/shots/backup
-        run: npm run e2e:backup --workspace=web
-      - name: Native account e2e (headful, xvfb)
-        env:
-          NODE_PATH: ${{ runner.temp }}/pw/node_modules
-          SHOTS_DIR: ${{ runner.temp }}/shots/native-account
-        run: npm run e2e:native-account --workspace=web
-      # Retro Adventure (#80, INT-02): 20 mounts and destroys of the legacy runtime per
-      # renderer under the Android CSP, headful: no canvas, timer, frame or audio context left.
-      - name: Retro Adventure disposal e2e (headful, xvfb)
-        env:
-          NODE_PATH: ${{ runner.temp }}/pw/node_modules
-        run: xvfb-run -a -s "-screen 0 1920x1080x24" node games/retro-adventure/e2e/disposal.e2e.mjs
-      # Retro Adventure (#78): the original Practice pack plays three levels end to end on the
-      # legacy runtime under the Android CSP: the exit completes level 1, spikes kill on level 2.
-      - name: Retro Adventure practice pack e2e (headful, xvfb)
-        env:
-          NODE_PATH: ${{ runner.temp }}/pw/node_modules
-          SHOTS_DIR: ${{ runner.temp }}/shots/retro-practice
-        run: xvfb-run -a -s "-screen 0 1920x1080x24" node games/retro-adventure/e2e/play.e2e.mjs
-      # IN-01 (#86): real key presses drive the hero through the keyboard source and the
-      # input core: run, jump, running jump, careful step with either Shift, taps, remap,
-      # pause, focus loss, and no reaction to a text field, Tab or a Ctrl shortcut.
-      - name: Retro Adventure keyboard e2e (headful, xvfb)
-        env:
-          NODE_PATH: ${{ runner.temp }}/pw/node_modules
-          SHOTS_DIR: ${{ runner.temp }}/shots/retro-practice
-        run: xvfb-run -a -s "-screen 0 1920x1080x24" node games/retro-adventure/e2e/keyboard.e2e.mjs
-      # IN-02 (#87): real multi-touch (CDP touch events, so real pointer events) on the
-      # on-screen controller: running jump, three fingers lifted in every order, a D-pad
-      # drag, cancel, pause; the controls never cover the picture in three layouts.
-      - name: Retro Adventure touch e2e (headful, xvfb)
-        env:
-          NODE_PATH: ${{ runner.temp }}/pw/node_modules
-          SHOTS_DIR: ${{ runner.temp }}/shots/retro-practice
-        run: xvfb-run -a -s "-screen 0 1920x1080x24" node games/retro-adventure/e2e/touch.e2e.mjs
-      - name: Upload Retro Adventure practice pack evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: retro-practice-e2e
-          path: ${{ runner.temp }}/shots/retro-practice
-          if-no-files-found: ignore
-      # Retro Adventure in the library (#82): the card, the lazy engine load, Play and Back.
-      - name: Retro Adventure library e2e (headful, xvfb)
-        env:
-          NODE_PATH: ${{ runner.temp }}/pw/node_modules
-          SHOTS_DIR: ${{ runner.temp }}/shots/retro-library
-        run: npm run e2e:retro-adventure --workspace=web
-      - name: Upload shell e2e evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: shell-e2e
-          path: ${{ runner.temp }}/shots
-          if-no-files-found: ignore
-      - name: Solitaire board e2e (headful, xvfb)
-        env:
-          NODE_PATH: ${{ runner.temp }}/pw/node_modules
-          SHOTS_DIR: ${{ runner.temp }}/shots-solitaire
-        run: npm run e2e:solitaire-board --workspace=web
-      - name: Upload Solitaire board e2e evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: solitaire-board-e2e
-          path: ${{ runner.temp }}/shots-solitaire
-          if-no-files-found: ignore
-      # Solitaire play (#23): tap-to-move, drag, double-tap, undo, hint, rapid taps,
-      # reduced motion and announcements on a phone and a desktop size, and a whole
-      # game won three times: by taps only, by drag only and by the keyboard only.
-      - name: Solitaire play e2e (headful, xvfb)
-        env:
-          NODE_PATH: ${{ runner.temp }}/pw/node_modules
-          SHOTS_DIR: ${{ runner.temp }}/shots-solitaire-play
-        run: npm run e2e:solitaire-play --workspace=web
-      - name: Upload Solitaire play e2e evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: solitaire-play-e2e
-          path: ${{ runner.temp }}/shots-solitaire-play
-          if-no-files-found: ignore
-      # Solitaire settings (#26) in the whole app on a 360 px touch phone: the sheet fits
-      # and works by keyboard only, the next game follows the saved draw mode and scoring,
-      # a relaunch keeps them, a mid-game draw change waits for the player, and each
-      # profile keeps its own settings; no request leaves the dev server.
-      - name: Solitaire settings e2e (headful, xvfb)
-        env:
-          NODE_PATH: ${{ runner.temp }}/pw/node_modules
-          SHOTS_DIR: ${{ runner.temp }}/shots-solitaire-settings
-        run: npm run e2e:solitaire-settings --workspace=web
-      - name: Upload Solitaire settings e2e evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: solitaire-settings-e2e
-          path: ${{ runner.temp }}/shots-solitaire-settings
-          if-no-files-found: ignore
-
-      # Solitaire statistics (#27), headful under xvfb on the dev server: the library
-      # card's best and streak, the bests and the achievement flagged on the results
-      # screen, the statistics page at 360 px by the keyboard (mode and profile filters),
-      # a reset that asks first and deletes nothing; no request leaves the dev server.
-      - name: Solitaire statistics e2e (headful, xvfb)
-        env:
-          NODE_PATH: ${{ runner.temp }}/pw/node_modules
-          SHOTS_DIR: ${{ runner.temp }}/shots-solitaire-stats
-        run: npm run e2e:solitaire-stats --workspace=web
-      - name: Upload Solitaire statistics e2e evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: solitaire-stats-e2e
-          path: ${{ runner.temp }}/shots-solitaire-stats
-          if-no-files-found: ignore
-
       # The db tier: the whole app against the migrated, seeded database.
       - run: npm run prisma:migrate --workspace=api
       - run: npm run prisma:seed --workspace=api
       - run: npm run test:db --workspace=api
+
+  # The headful browser suites (real Chromium under a virtual display, never headless: AGENTS.md),
+  # sharded so the slowest shard sets the time. Each suite is unchanged and runs whole; a shard runs
+  # all its suites even after one fails, then fails. Shards marked `build` run against the
+  # production build (vite preview or dist/), the others against the dev server.
+  e2e:
+    name: e2e (${{ matrix.shard }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Retro Adventure in the library (#82): the card, the lazy engine load, Play and Back,
+          # input, pause, statistics, pacing and resume. About 4 minutes on its own.
+          - shard: retro-library
+            build: false
+            suites: |
+              retro-library   npm run e2e:retro-adventure --workspace=web
+          # Retro Adventure's legacy runtime under the Android CSP: disposal (#80, INT-02), the
+          # practice pack end to end (#78), the keyboard source (IN-01, #86), touch (IN-02, #87).
+          # Solitaire's board, play (#23), settings (#26) and statistics (#27).
+          - shard: retro-runtime-solitaire
+            build: false
+            suites: |
+              retro-disposal      xvfb-run -a -s "-screen 0 1920x1080x24" node games/retro-adventure/e2e/disposal.e2e.mjs
+              retro-practice      xvfb-run -a -s "-screen 0 1920x1080x24" node games/retro-adventure/e2e/play.e2e.mjs
+              retro-keyboard      xvfb-run -a -s "-screen 0 1920x1080x24" node games/retro-adventure/e2e/keyboard.e2e.mjs
+              retro-touch         xvfb-run -a -s "-screen 0 1920x1080x24" node games/retro-adventure/e2e/touch.e2e.mjs
+              solitaire-board     npm run e2e:solitaire-board --workspace=web
+              solitaire-settings  npm run e2e:solitaire-settings --workspace=web
+              solitaire-stats     npm run e2e:solitaire-stats --workspace=web
+          - shard: solitaire-play
+            build: false
+            suites: |
+              solitaire-play  npm run e2e:solitaire-play --workspace=web
+          # The game-first shell (every /api request refused and counted: must be zero), the PWA's
+          # offline precache (#9, OFF-09, OFF-10, updates, installability), backup with a revoked
+          # session (#13) and the native account, all against the production build.
+          - shard: shell-pwa-account
+            build: true
+            suites: |
+              shell           npm run e2e:shell --workspace=web
+              pwa             npm run e2e:pwa --workspace=web
+              backup          npm run e2e:backup --workspace=web
+              native-account  npm run e2e:native-account --workspace=web
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup
+      - name: Install Playwright and Chromium (headful)
+        run: |
+          npm install --prefix "$GITHUB_WORKSPACE/../pw" --no-save --no-package-lock playwright@1.63.0
+          "$GITHUB_WORKSPACE/../pw/node_modules/.bin/playwright" install --with-deps --no-shell chromium
+      - name: Build the web app
+        if: matrix.build
+        run: npm run build --workspace=web
+      - name: Run the suites (headful, xvfb)
+        env:
+          SUITES: ${{ matrix.suites }}
+        run: |
+          failed=()
+          while read -r name cmd; do
+            [ -n "$name" ] || continue
+            echo "::group::$name"
+            start=$SECONDS
+            if SHOTS_DIR="$RUNNER_TEMP/shots/$name" bash -c "$cmd"; then ok=passed; else ok=FAILED; failed+=("$name"); fi
+            echo "::endgroup::"
+            echo "$name: $ok in $((SECONDS - start)) s"
+            echo "| $name | $ok | $((SECONDS - start)) s |" >> "$RUNNER_TEMP/summary.md"
+          done <<< "$SUITES"
+          { echo "| Suite | Result | Time |"; echo "|---|---|---|"; cat "$RUNNER_TEMP/summary.md"; } >> "$GITHUB_STEP_SUMMARY"
+          if [ ${#failed[@]} -gt 0 ]; then echo "::error::failed: ${failed[*]}"; exit 1; fi
+      - name: Upload the evidence (screenshots)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-${{ matrix.shard }}
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore

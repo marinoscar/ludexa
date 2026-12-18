@@ -17,6 +17,14 @@
 # screenshots, logcat and the device state are kept in $OUT for the CI artifact.
 # Exit code: non-zero when any step or test failed (every step still runs, so the evidence
 # is complete).
+#
+# LUDEXA_ACCEPTANCE_PART runs one shard on its own clean device (CI runs three in parallel, #125):
+#   all     (default) everything below, in order, on one device;
+#   launch  OFF-01 (the very first launch) and every unphased test except OFF-02;
+#   games   OFF-02 alone (every registered game starts, plays and completes);
+#   phased  OFF-03 (force-stop), OFF-04 (reboot) and OFF-07 (the signed upgrade).
+# Each part installs fresh with the network off before the app exists. Run
+# scripts/ci/check-off-gates.mjs over every part's JUnit reports together.
 set -uo pipefail
 
 APP_ID=cr.marin.ludexa
@@ -26,6 +34,11 @@ PKG=app.ludexa.android
 EXPECT_SHELL=${LUDEXA_EXPECT_SHELL:-}
 OUT=${OUT:-android-evidence}
 HERE=$(cd "$(dirname "$0")" && pwd)
+PART=${LUDEXA_ACCEPTANCE_PART:-all}
+case "$PART" in all | launch | games | phased) ;; *) echo "unknown LUDEXA_ACCEPTANCE_PART: $PART"; exit 2 ;; esac
+runs() { [ "$PART" = all ] || [ "$PART" = "$1" ]; }
+OFF01="$PKG.OfflineAcceptanceTest#off01_libraryOpensOfflineWithNoSetup"
+OFF02="$PKG.OfflineAcceptanceTest#off02_everyRegisteredGameStartsPlaysAndCompletes"
 mkdir -p "$OUT/junit" "$OUT/raw" "$OUT/screenshots" "$OUT/logcat"
 status=0
 
@@ -178,13 +191,28 @@ adb install "$TEST_APK" || { fail "install $TEST_APK"; exit 1; }
 adb shell dumpsys package "$APP_ID" | grep -E 'firstInstallTime|versionName' | head -n 2
 adb logcat -c || true
 
-# OFF-01 first: the app's very first launch, offline.
-instrument_once_more off01-first-launch 1 first_launch_again -e class "$PKG.OfflineAcceptanceTest#off01_libraryOpensOfflineWithNoSetup"
-assert_offline "after OFF-01"
+log "part: $PART"
 
-# Everything else in one run, except the phased seed/verify tests and OFF-01 (already run).
-instrument_once_more main 2 true -e notAnnotation "$PKG.Phased" -e notClass "$PKG.OfflineAcceptanceTest#off01_libraryOpensOfflineWithNoSetup"
-assert_offline "after the main run"
+if runs launch; then
+  # OFF-01 first: the app's very first launch, offline.
+  instrument_once_more off01-first-launch 1 first_launch_again -e class "$OFF01"
+  assert_offline "after OFF-01"
+fi
+
+if [ "$PART" = all ]; then
+  # Everything else in one run, except the phased seed/verify tests and OFF-01 (already run).
+  instrument_once_more main 2 true -e notAnnotation "$PKG.Phased" -e notClass "$OFF01"
+  assert_offline "after the main run"
+elif [ "$PART" = launch ]; then
+  # Every other unphased test; OFF-02 runs on its own device (part "games").
+  instrument_once_more main 2 true -e notAnnotation "$PKG.Phased" -e notClass "$OFF01,$OFF02"
+  assert_offline "after the main run"
+elif [ "$PART" = games ]; then
+  instrument_once_more off02-games 1 first_launch_again -e class "$OFF02"
+  assert_offline "after OFF-02"
+fi
+
+if runs phased; then
 
 # OFF-03: save, force-stop, relaunch, exact resume.
 instrument off03-seed 1 -e class "$PKG.OfflineResumeTest#off03_seed_saveBeforeForceStop"
@@ -263,6 +291,8 @@ else
   fi
   pull_evidence off07-after-upgrade
 fi
+fi # runs phased
+
 assert_offline "at the very end"
 adb shell dumpsys connectivity > "$OUT/connectivity.txt" 2>&1 || true
 

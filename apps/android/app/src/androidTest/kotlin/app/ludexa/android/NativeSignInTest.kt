@@ -54,8 +54,11 @@ class NativeSignInTest {
     @Before
     fun fakeServer() {
         Intents.init()
-        // The system browser is not started for real; the intent is recorded.
-        intending(not(isInternal())).respondWith(Instrumentation.ActivityResult(Activity.RESULT_OK, null))
+        // The system browser is not started for real; the intent is recorded. Only a VIEW intent
+        // that leaves the app is stubbed: a bare not(isInternal()) also caught androidx.test's own
+        // bootstrap activity (it lives in the test APK's package), so every ActivityScenario.close()
+        // waited out its 45 s timeout (#125).
+        intending(allOf(hasAction(Intent.ACTION_VIEW), not(isInternal()))).respondWith(Instrumentation.ActivityResult(Activity.RESULT_OK, null))
         api = FakeApi(clock = ::now)
         store = EncryptedSessionStore(context).also { it.clear() }
         NativeBackup.reset()

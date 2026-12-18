@@ -5,9 +5,14 @@ name: Android
 # here is a THROWAWAY one generated for the run: never a real key, never committed, never uploaded.
 # Runs when anything that ends up in the APK changes: the web app, games, shared packages,
 # assets, the lockfile or the Android project.
+#
+# Scope (#125): the build, JVM tests, lint and the APK asset checks run on every pull request.
+# The emulator acceptance (and the signed release pair only it uses) runs where a change reaches
+# main or an epic integration branch: pull requests into main, pushes to main and to a top-level
+# epic branch ('epic/*' does not match a child 'epic/<n>/issue/...' branch), and manual dispatch.
 on:
   push:
-    branches: [main, 'epic/**']
+    branches: [main, 'epic/*']
     paths:
       - 'apps/web/**'
       - 'apps/android/**'
@@ -38,6 +43,8 @@ env:
   # Set to '1' only to demonstrate the red path: a lazily loaded chunk is deleted from the web
   # build before Gradle packages it, and the APK asset check (OFF-08) must fail.
   LUDEXA_CI_BREAK_ASSET: '0'
+  # Whether this run goes on to the emulator (see "Scope" above).
+  ACCEPTANCE: ${{ github.event_name != 'pull_request' || github.base_ref == 'main' }}
 
 jobs:
   build:
@@ -103,6 +110,7 @@ jobs:
       # re-signed with a second throwaway key (the refused-update path). The keystores live in
       # $RUNNER_TEMP for this step only and are deleted at its end.
       - name: Build the signed release pair (throwaway CI key)
+        if: env.ACCEPTANCE == 'true'
         working-directory: apps/android
         run: |
           set -euo pipefail
@@ -128,12 +136,15 @@ jobs:
           ls -la "$out"
 
       - name: OFF-07 build check, the pair is an upgrade (same id and key, higher code, under 150 MiB)
+        if: env.ACCEPTANCE == 'true'
         run: node scripts/ci/check-upgrade-apks.mjs "$RUNNER_TEMP/release/previous.apk" "$RUNNER_TEMP/release/newer.apk" --report "$RUNNER_TEMP/release/apk-report.json"
 
       - name: OFF-08 on the signed release APK
+        if: env.ACCEPTANCE == 'true'
         run: node scripts/ci/check-apk-assets.mjs "$RUNNER_TEMP/release/newer.apk" apps/web/dist
 
       - name: Keep the signed release pair (throwaway key; no keystore)
+        if: env.ACCEPTANCE == 'true'
         uses: actions/upload-artifact@v6
         with:
           name: android-release-apks
@@ -169,15 +180,22 @@ jobs:
           retention-days: 14
 
   offline-acceptance:
-    name: Offline acceptance (OFF-01 to OFF-04, OFF-07) on an emulator
+    name: Offline acceptance on an emulator (${{ matrix.part }})
     needs: build
+    if: github.event_name != 'pull_request' || github.base_ref == 'main'
     runs-on: ubuntu-latest
-    # About 10 minutes without Solitaire; every game plays twice (OFF-02, then OFF-07 on the
-    # upgraded build), and a won Solitaire deal takes 1.5 to 2 minutes, a lost one less. Typical
-    # 15 to 20 minutes; the headroom covers the rare run where several deals in a row are lost.
-    timeout-minutes: 75
+    # Sharded across three emulators (#125), each on a clean install with the network off before
+    # the app exists: "launch" is OFF-01 (the very first launch) and every other unphased test;
+    # "games" is OFF-02 (every game plays to its end); "phased" is OFF-03, OFF-04 (a reboot) and
+    # OFF-07 (the signed upgrade). The gate check below runs once over all three.
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [launch, games, phased]
     env:
       OUT: ${{ github.workspace }}/android-evidence
+      LUDEXA_ACCEPTANCE_PART: ${{ matrix.part }}
     steps:
       - uses: actions/checkout@v6
 
@@ -230,15 +248,38 @@ jobs:
           disable-animations: true
           script: bash scripts/ci/android-offline-acceptance.sh
 
-      - name: A skipped offline gate fails the job
-        if: always()
-        run: node scripts/ci/check-off-gates.mjs "$OUT/junit"
-
       - name: Keep the test evidence (reports, screenshots, logcat)
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: offline-acceptance-evidence
+          name: offline-acceptance-evidence-${{ matrix.part }}
           path: android-evidence/
           if-no-files-found: warn
           retention-days: 30
+
+  offline-gates:
+    name: Every OFF gate ran and passed
+    needs: offline-acceptance
+    if: ${{ !cancelled() && needs.offline-acceptance.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: offline-acceptance-evidence-*
+          path: evidence
+
+      - name: A skipped offline gate fails the job
+        run: |
+          mkdir -p junit
+          for d in evidence/*/; do
+            part=$(basename "$d"); part=${part#offline-acceptance-evidence-}
+            for f in "$d"junit/*.xml; do if [ -e "$f" ]; then cp "$f" "junit/$part-$(basename "$f")"; fi; done
+          done
+          ls -la junit
+          node scripts/ci/check-off-gates.mjs junit
