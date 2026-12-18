@@ -1,7 +1,7 @@
 import ArrowBackRounded from '@mui/icons-material/ArrowBackRounded';
 import { Box, Button, CircularProgress, Stack, Typography } from '@mui/material';
 import { useAuth, type AuthUser } from '@marinoscar/platform-web/identity/headless';
-import { useCallback, useEffect, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 import { Link as RouterLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 
 import { BrandLogo } from '../brand/BrandLogo';
@@ -186,10 +186,22 @@ export function AccountPage(): ReactElement {
 
   const [restoring, setRestoring] = useState<{ readonly account: DeviceAccount; skip(): void } | null>(null);
 
+  // A page that has gone (the player navigated away) starts no sync: the work it began
+  // finishes, but it must not stop a sync another page started since.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
   const adoptAccount = useCallback(
     async (next: DeviceAccount) => {
       // First sign-in of this account here (#139): its backup comes down before the library opens.
-      if (await needsRestore(store, next).catch(() => false)) {
+      const restoreFirst = await needsRestore(store, next).catch(() => false);
+      if (!mounted.current) return;
+      if (restoreFirst) {
         const restore = restorePlayer(store, next);
         setRestoring({ account: next, skip: restore.skip });
         await restore.done;
@@ -200,6 +212,7 @@ export function AccountPage(): ReactElement {
       // The account's profiles first (#138), so its first backup already holds them.
       await bindPlayer(store, next).catch(() => undefined);
       await writeDeviceAccount(store, next).catch(() => undefined);
+      if (!mounted.current) return;
       setDeviceAccount(next);
       const runtime = await startSyncRuntime({ store, account: next });
       void runtime.syncNow({ ignoreBackoff: true });
@@ -218,7 +231,7 @@ export function AccountPage(): ReactElement {
       if (next !== null && !switching) navigate(next, { replace: true });
     };
     if (deviceAccount === null) void adoptAccount(deviceAccountOf(user)).then(done);
-    else if (deviceAccount.accountId === user.id) {
+    else if (deviceAccount.accountId === user.id && mounted.current) {
       void startSyncRuntime({ store, account: deviceAccount })
         .then((runtime) => runtime.syncNow({ ignoreBackoff: true }))
         .then(done);

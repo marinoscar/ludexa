@@ -228,10 +228,14 @@ export function NativeAccountPage({ bridge }: { bridge: NativeBridge }): ReactEl
   const adopt = useCallback(
     async (next: DeviceAccount) => {
       // First sign-in of this account here (#139): its backup comes down before the library opens.
-      if (await needsRestore(store, next).catch(() => false)) {
+      const restoreFirst = await needsRestore(store, next).catch(() => false);
+      // A page that has gone (the player left, or a test ended) starts no sync.
+      if (!live.current) return;
+      if (restoreFirst) {
         const restore = restorePlayer(store, next);
         setRestoring({ account: next, skip: restore.skip });
         await restore.done;
+        if (!live.current) return;
         setRestoring(null);
         setDeviceAccount(next);
         return;
@@ -239,6 +243,7 @@ export function NativeAccountPage({ bridge }: { bridge: NativeBridge }): ReactEl
       // The account's own profiles are ready before the device plays as it (#138).
       await bindPlayer(store, next).catch(() => undefined);
       await writeDeviceAccount(store, next).catch(() => undefined);
+      if (!live.current) return;
       setDeviceAccount(next);
       const runtime = await startSyncRuntime({ store, account: next });
       void runtime.syncNow({ ignoreBackoff: true });
@@ -256,7 +261,7 @@ export function NativeAccountPage({ bridge }: { bridge: NativeBridge }): ReactEl
       if (returnTo !== null && !switching) navigate(returnTo, { replace: true });
     };
     if (deviceAccount === null) void adopt(deviceAccountOf(session.account)).then(done);
-    else if (deviceAccount.accountId === session.account.accountId) {
+    else if (deviceAccount.accountId === session.account.accountId && live.current) {
       void startSyncRuntime({ store, account: deviceAccount })
         .then((runtime) => runtime.syncNow({ ignoreBackoff: true }))
         .then(done);

@@ -29,6 +29,19 @@ import { fileURLToPath } from 'node:url';
 const WEB = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const API = resolve(WEB, '../api');
 const SHOTS = join(WEB, 'e2e', 'results', 'players');
+
+/**
+ * Evidence only: a screenshot that fails (CI's virtual display sometimes refuses a capture)
+ * is logged and the run goes on; the checks decide pass or fail.
+ */
+async function shot(target, name) {
+  try {
+    await target.screenshot({ path: join(SHOTS, name) });
+  } catch (error) {
+    console.log(`  (screenshot ${name} skipped: ${String(error?.message ?? error).split('\n')[0]})`);
+  }
+}
+
 mkdirSync(SHOTS, { recursive: true });
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -143,13 +156,13 @@ async function run(browser) {
   await page.goto(`${BASE}/`);
   await page.getByRole('heading', { name: 'Sign in to play' }).waitFor({ timeout: 30000 });
   check((await page.locator('[data-game-id]').count()) === 0, 'device 1 before signing in: only the sign-in screen');
-  await page.screenshot({ path: join(SHOTS, '1-sign-in-required.png') });
+  await shot(page, '1-sign-in-required.png');
 
   await signInContext(phone, PLAYER);
   await page.getByRole('link', { name: 'Sign in' }).click();
   await page.getByRole('article', { name: 'Tally' }).waitFor({ timeout: 30000 });
   check(new URL(page.url()).pathname === '/', `device 1 signed in: the library (${new URL(page.url()).pathname})`);
-  await page.screenshot({ path: join(SHOTS, '2-library.png') });
+  await shot(page, '2-library.png');
 
   let since = Date.now();
   await page.goto(`${BASE}/play/test-game`);
@@ -162,7 +175,7 @@ async function run(browser) {
   check(await playToEnd(page), 'device 1 offline: a second game plays to the end');
   check((await page.getByRole('dialog').count()) === 0, 'offline: no dialog in front of the game');
   check((await page.locator('[data-sign-in-required]').count()) === 0, 'offline: no sign-in screen');
-  await page.screenshot({ path: join(SHOTS, '3-offline-game.png') });
+  await shot(page, '3-offline-game.png');
   since = Date.now();
   await phone.setOffline(false);
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
@@ -188,7 +201,7 @@ async function run(browser) {
     .waitFor({ timeout: 30000 })
     .then(() => true, () => false);
   check(locked, 'deactivated: the next library visit asks to sign in again');
-  await page.screenshot({ path: join(SHOTS, '4-locked.png') });
+  await shot(page, '4-locked.png');
   const kept = await page.evaluate(
     () =>
       new Promise((resolve, reject) => {
@@ -216,7 +229,7 @@ async function run(browser) {
   check(new URL(page2.url()).pathname === '/', 'device 2 signed in: the library');
   const device2Games = await finishedGames(page2);
   check(device2Games >= 2, `device 2 has Player A's games from device 1 (${device2Games} finished)`);
-  await page2.screenshot({ path: join(SHOTS, '5-device-2-stats.png') });
+  await shot(page2, '5-device-2-stats.png');
 
   check(errors.length === 0, `no page error (${errors.join('; ')})`);
   Object.assign(results, { device1Games, device2Games, kept, pushes: pushes.length });

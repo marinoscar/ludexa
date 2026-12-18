@@ -160,6 +160,7 @@ class NativeSignInTest {
     fun signInUsesTheSystemBrowserAndKeepsTheTokenOnlyInTheEncryptedStore() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.awaitLibrary()
+            scenario.freshDevice()
             // The first launch: only the sign-in screen, naming the server built into the APK, and nothing sent.
             scenario.awaitSignInScreen("first")
             scenario.awaitTrue(scenario.text("Signs in to api.example.test."), timeoutMs = 10_000)
@@ -192,6 +193,7 @@ class NativeSignInTest {
     fun sec01_anUnknownOperationOrFieldIsRejectedOnTheDevice() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.awaitLibrary()
+            scenario.freshDevice()
             scenario.js(
                 "window.__r = []; ludexaNative.onmessage = e => window.__r.push(JSON.parse(e.data));" +
                     "ludexaNative.postMessage('{\"type\":\"session.getToken\",\"id\":\"a\"}');" +
@@ -213,6 +215,7 @@ class NativeSignInTest {
     fun gamesPlayFor365DaysOfflineThenTheSessionAsksToSignInAgain() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.awaitLibrary()
+            scenario.freshDevice()
             scenario.signIn()
 
             // 364 days later, no network: still signed in, the library opens, backup waits, games play.
@@ -244,6 +247,7 @@ class NativeSignInTest {
     fun off05_dnsFailureBackendDownAndRevokedLeaveGameplayWorking() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.awaitLibrary()
+            scenario.freshDevice()
             scenario.signIn()
             for ((label, breakIt, line) in listOf(
                 Triple("dns-failure", { api.network = FakeApi.Network.DNS_FAILURE }, "Backup paused: no connection. Games play as usual."),
@@ -262,6 +266,7 @@ class NativeSignInTest {
     fun signOutRemovesTheTokenAndKeepsLocalData() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.awaitLibrary()
+            scenario.freshDevice()
             scenario.signIn()
             scenario.playAGame("before-sign-out")
             val before = scenario.localCounts()
