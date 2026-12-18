@@ -15,11 +15,11 @@ The long-term product is one application, one game library, one consistent user 
 
 ### 1.1 Non-negotiable product promises
 
-1. **Offline by design:** a freshly installed Android APK must launch and play every bundled game in airplane mode, before any online setup or sign-in.
+1. **Offline by design, after one sign-in:** a device signs in once, online, to the owner's server (owner decision 2026-12-18, epic #134). From then on, the APK and the PWA launch and play every bundled game in airplane mode.
 2. **No runtime server dependency:** all game rules, random number generation, AI opponents, scores, settings, achievements, assets and game saves operate on-device.
 3. **No advertising:** no ads, sponsored interruptions, monetized lives, mandatory subscriptions, third-party ad SDKs or behavioral tracking.
-4. **No mandatory account:** local profiles work permanently. Online accounts are optional enhancements.
-5. **No interruption:** an expired session, API outage, failed sync, update availability or unreachable VPS must not block, reset or pause gameplay.
+4. **Invited players only:** playing requires an account the owner invited (the allowlist). Each player signs in with their own account. Their stats, saves and achievements belong to that account and follow it across devices. A session lasts 365 days, renewed by use. A removed player's devices lock the next time they are online, and their local data is kept. See [docs/decisions/sign-in-required.md](docs/decisions/sign-in-required.md).
+5. **No interruption:** an API outage, failed sync, update availability or unreachable VPS must not block, reset or pause gameplay. A revoked session takes effect only outside a game, at the next visit to the library.
 6. **One library:** adding a game must require a new module and registration, not a new APK package, backend or rewrite of existing games.
 7. **Data ownership:** local data is readable and exportable; cloud copies are optional and self-hosted. Users can play without uploading anything.
 8. **Durable progress:** normal app restarts, device reboots and signed in-place upgrades preserve saved games, statistics and preferences.
