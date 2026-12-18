@@ -129,16 +129,16 @@ owner's own import, locally (#98).
 
 ## Playing the original campaign (#145)
 
-> **Changing (epic #158):** game files move to the server: the owner adds them once on Administration → Game packs, and every invited player's device gets them. The per-device import below is being removed. Decision: [docs/decisions/game-packs-on-server.md](../../docs/decisions/game-packs-on-server.md).
+The owner adds the game files once, on the server: **Administration → Game packs → Prince of Persia → From a Git URL**, with the public repository address (for example `https://github.com/oklemenz/PrinceJS`). The server keeps the files from its `assets` folder and builds the pack; no CLI is needed. Every signed-in player's device downloads it by itself. Decision: [docs/decisions/game-packs-on-server.md](../../docs/decisions/game-packs-on-server.md).
 
-On your own computer, build the import file from your copy of the PrinceJS game files, then import it on each device:
+Fallback, for a private repository, a download over 256 MB or locally changed files: build the `.zip` on your own computer and use **Upload a .zip**:
 
 ```bash
 git clone https://github.com/oklemenz/PrinceJS
 ludexa retro pack ./PrinceJS --out ~/prince-of-persia-pack.zip   # apps/cli/src/retro-pack.ts
 ```
 
-Then upload the `.zip` once on **Administration → Game packs** (docs/game-packs.md); every signed-in player's device downloads it by itself. The original game's sounds are MP3; a required sound is satisfied by the same name in WAV, MP3 or Ogg (`provides` in `@ludexa/game-packs`, Retro Adventure's pack type). The card shows the pack's title on that device. `test/retro-pack-cli.test.ts` proves that a pack the command builds imports. Its files are the cleared fixture pack's, never the original game's.
+Either way, every signed-in player's device downloads the pack by itself. The original game's sounds are MP3; a required sound is satisfied by the same name in WAV, MP3 or Ogg (`provides` in `@ludexa/game-packs`, Retro Adventure's pack type). The card shows the pack's title on that device. `test/retro-pack-cli.test.ts` proves that a pack the command builds imports. Its files are the cleared fixture pack's, never the original game's.
 
 ## Pack format: your own game files (#96, #166)
 

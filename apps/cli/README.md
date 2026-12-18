@@ -292,7 +292,9 @@ See [apps/android/README.md](../android/README.md).
 
 ### `retro pack`
 
-Builds the file you upload on Administration → Game packs from **your own copy** of the PrinceJS game files (#145). Ludexa ships the PrinceJS engine; the original game's graphics, levels and sounds belong to their owner and are not part of Ludexa, so you bring them yourself. Run it on your own computer. It reads local files and writes one `.zip`; it uploads nothing.
+**Optional.** Administration → Game packs → **From a Git URL** builds the same pack on the server from a public repository address, with no CLI (docs/runbooks/game-packs.md). Use this command only when the files are in a private repository, the repository's download is over 256 MB, or you changed the files locally; then upload its `.zip` with **Upload a .zip**.
+
+Builds that file from **your own copy** of the PrinceJS game files (#145). Ludexa ships the PrinceJS engine; the original game's graphics, levels and sounds belong to their owner and are not part of Ludexa, so you bring them yourself. Run it on your own computer. It reads local files and writes one `.zip`; it uploads nothing.
 
 ```bash
 git clone https://github.com/oklemenz/PrinceJS

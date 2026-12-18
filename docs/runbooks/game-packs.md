@@ -17,11 +17,10 @@ Without storage, adding a pack answers "Set up object storage first (Administrat
 
 ## Prepare the game files
 
-- **Retro Adventure (PrinceJS):** on your own computer, build the `.zip` from your copy of the game files:
-  ```bash
-  ludexa retro pack ./PrinceJS --out ~/prince-of-persia-pack.zip
-  ```
-  ([apps/cli/README.md, "retro pack"](../../apps/cli/README.md)). The server builds the same pack from a Git address too, so you can skip this step if the files are in a public repository.
+- **Retro Adventure (PrinceJS): no preparation, no CLI.** On **Administration → Game packs → Prince of Persia**, choose **From a Git URL**, paste the public repository address (for example `https://github.com/oklemenz/PrinceJS`), leave the branch empty and choose **Add**. The server downloads the repository, keeps only the game's files from its `assets` folder and builds the pack itself.
+- **Fallback: build the `.zip` yourself** with `ludexa retro pack ./PrinceJS --out ~/prince-of-persia-pack.zip` ([apps/cli/README.md, "retro pack"](../../apps/cli/README.md)) and use **Upload a .zip**. You need it only when the files are in a private repository, the repository's download is over 256 MB, or you changed the files locally.
+- Use only game files you are entitled to use. The server serves the pack to signed-in, invited players only, never publicly.
+- The Git path is proven in tests with Ludexa's own cleared fixture pack, not with the original game's repository. If a download fails on size or time, use the fallback.
 - A Git address must be a **public** repository on github.com, gitlab.com or codeberg.org, or a direct `https://…/<file>.zip`. A private repository is not supported: upload a `.zip` instead.
 - Limits: 256 MB per upload or download, 2 minutes per download.
 
