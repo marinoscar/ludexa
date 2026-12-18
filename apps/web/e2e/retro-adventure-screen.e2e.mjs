@@ -162,11 +162,24 @@ try {
     ['fold-unfolded', { width: 673, height: 841 }, true],
     ['tablet', { width: 1024, height: 768 }, true],
     ['desktop', { width: 1280, height: 800 }, false],
+    // #188: the bigger the screen, the bigger the picture.
+    ['phone-portrait-390', { width: 390, height: 844 }, true],
+    ['tablet-portrait', { width: 768, height: 1024 }, true],
+    ['foldable-browser', { width: 690, height: 600 }, true],
+    ['foldable-900', { width: 900, height: 1000 }, true],
+    ['desktop-1440', { width: 1440, height: 900 }, false],
+    ['desktop-4k', { width: 3840, height: 2160 }, false],
   ];
   for (const [name, viewport, touch] of screens) {
     const { ctx, p } = await newPage({ viewport, hasTouch: touch, isMobile: touch });
     await openGame(p);
-    await layoutOk(p, name, viewport);
+    const { box } = await layoutOk(p, name, viewport);
+    // #188: the picture takes most of the screen in one direction (no fixed cap, controls beside or below).
+    const placement = (await p.locator('[data-touch-controls]').getAttribute('data-touch-placement').catch(() => null)) ?? 'none';
+    const share = box ? Math.max(box.width / viewport.width, box.height / viewport.height) : 0;
+    check(share >= 0.55, `${name}: the picture grows with the screen (${Math.round(share * 100)}% of the ${share === (box?.width ?? 0) / viewport.width ? 'width' : 'height'}; controls ${placement})`);
+    const scrolls = await p.evaluate(() => document.documentElement.scrollHeight > window.innerHeight + 1);
+    check(!scrolls, `${name}: the page does not scroll during play`);
     await p.screenshot({ path: join(SHOTS, `${name}.png`) });
     await ctx.close();
   }

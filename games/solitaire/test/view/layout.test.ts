@@ -40,9 +40,9 @@ describe('card metrics (A4)', () => {
     expect(card.downMin).toBeGreaterThanOrEqual(4);
   });
 
-  it('keeps the ratio 1.4 at every width (never stretched) and caps the width at 120', () => {
-    for (let w = 28; w <= 120; w += 1) expect(cardMetrics(w).height).toBe(Math.round(w * 1.4));
-    expect(computeLayout({ width: 4000, height: 3000 }).card.width).toBe(120);
+  it('keeps the ratio 1.4 at every width (never stretched) and caps the width at 220 (#188)', () => {
+    for (let w = 28; w <= 220; w += 1) expect(cardMetrics(w).height).toBe(Math.round(w * 1.4));
+    expect(computeLayout({ width: 4000, height: 3000 }).card.width).toBe(220);
   });
 });
 

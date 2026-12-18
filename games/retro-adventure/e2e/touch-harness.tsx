@@ -6,7 +6,10 @@
  */
 import { createRoot } from 'react-dom/client';
 import { createInputCore } from '../src/input/core';
-import { TouchController } from '../src/input/touch-controller';
+import { controlsMetrics, TouchController } from '../src/input/touch-controller';
+import { DEFAULT_TOUCH_LAYOUT } from '../src/input/touch-layout';
+import { useControlsPlacement } from '../src/view/useControlsPlacement';
+import { stageBelowPx, STAGE_RESERVED_PX } from '../src/view/stage';
 import { adventureTheme } from '../src/manifest';
 import { STAGE_CSS, stageBoxStyle } from '../src/view/stage';
 import { mountLegacySession, type LegacySession } from '../src/runtime/legacy-runtime';
@@ -39,15 +42,19 @@ const mount = document.getElementById('game')!;
 mount.style.cssText = 'width:100%;';
 const root = createRoot(mount);
 const stageRef: { current: HTMLDivElement | null } = { current: null };
-const draw = () =>
-  root.render(
-    <TouchController core={core} theme={adventureTheme} enabled={enabled}>
+/** The controller with the game view's own placement (#188): beside or below, whichever leaves the larger picture. */
+function Harness({ live }: { live: boolean }) {
+  const placement = useControlsPlacement(true, controlsMetrics(DEFAULT_TOUCH_LAYOUT, true), STAGE_RESERVED_PX - 56 + stageBelowPx(true));
+  return (
+    <TouchController core={core} theme={adventureTheme} enabled={live} placement={placement}>
       <div style={stageBoxStyle}>
         <style>{STAGE_CSS}</style>
         <div ref={(el) => void (stageRef.current = el)} data-adventure-stage style={{ width: '100%', aspectRatio: '8 / 5', background: '#000' }} />
       </div>
-    </TouchController>,
+    </TouchController>
   );
+}
+const draw = () => root.render(<Harness live={enabled} />);
 draw();
 
 async function start(level: number) {
