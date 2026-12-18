@@ -11,6 +11,7 @@ import { useProfiles } from '../../services/profiles';
 import { playPath, useActiveSessions } from '../../services/sessions';
 import { loadSettingsPort, type LoadedSettingsPort } from '../../services/settingsPort';
 import { savedGameLine } from '../../services/saveSummary';
+import { GameTile } from './GameTile';
 import { useGameTitle } from './useGameAvailability';
 import { relativeTime } from '../../services/time';
 
@@ -34,6 +35,9 @@ export function GameDetailsPage(): ReactElement {
         </Button>
       </Box>
       <Paper variant="outlined" sx={{ bgcolor: c.ground, color: c.text, borderColor: c.divider, p: { xs: 2, sm: 3 } }}>
+        <Box sx={{ maxWidth: 480, mb: 2, borderRadius: 1, overflow: 'hidden' }}>
+          <GameTile manifest={manifest} />
+        </Box>
         <Typography variant="h4" component="h1" sx={{ color: c.text }}>
           {name}
         </Typography>

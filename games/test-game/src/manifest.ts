@@ -1,4 +1,5 @@
 import type { GameManifest, GameTheme } from '@ludexa/game-sdk';
+import { tile } from './tile';
 import { SAVE_SCHEMA_VERSION } from './engine';
 
 /** A dark slate theme: deliberately unlike the shell, to prove a game owns its colors. */
@@ -28,5 +29,6 @@ export const tallyManifest: GameManifest = {
   offline: true,
   theme: tallyTheme,
   description: 'Reach the target exactly by taking or skipping dealt numbers.',
+  tile,
   minPlayers: 1,
 };

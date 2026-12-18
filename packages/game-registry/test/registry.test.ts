@@ -65,6 +65,18 @@ describe('defineRegistry', () => {
     expect(() => defineRegistry([withManifest(patch)])).toThrow(message);
   });
 
+  it('requires a tile picture for every game (E06.3, #189)', () => {
+    for (const game of listGames()) {
+      expect(game.manifest.tile.svg.startsWith('<svg')).toBe(true);
+      expect(game.manifest.tile.alt.trim().length).toBeGreaterThan(0);
+    }
+    expect(() => defineRegistry([withManifest({ tile: undefined })])).toThrow(/manifest.tile/);
+    expect(() => defineRegistry([withManifest({ tile: { svg: '<img src=x>', alt: 'A tile' } })])).toThrow(/tile/);
+    expect(() => defineRegistry([withManifest({ tile: { ...tallyModule.manifest.tile, alt: ' ' } })])).toThrow(/tile/);
+    const remote = '<svg xmlns="http://www.w3.org/2000/svg"><image href="https://example.test/a.png"/></svg>';
+    expect(() => defineRegistry([withManifest({ tile: { svg: remote, alt: 'A tile' } })])).toThrow(/tile/);
+  });
+
   it('rejects a theme with a failing contrast pair', () => {
     const theme = tallyModule.manifest.theme;
     const lowContrast = withManifest({ theme: { ...theme, colors: { ...theme.colors, text: '#3F4675' } } });
