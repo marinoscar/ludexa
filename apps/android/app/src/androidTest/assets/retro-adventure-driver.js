@@ -133,6 +133,9 @@
     await until(() => won() || (hero()?.level ?? level) !== level, 30000, `the end of level ${level}`);
   }
 
+  // OFF-01 evidence (#97): the Web Audio state the game reached on this device (logged, not asserted:
+  // an emulator may keep audio suspended).
+  log.push(`audio ${stage()?.getAttribute('data-audio') || 'none'}`);
   await until(won, 40000, 'the end of the practice levels');
   log.push('won');
   return log.join('; ');

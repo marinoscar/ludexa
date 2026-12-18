@@ -250,6 +250,28 @@ async function playTallyToEnd(page) {
   return page.getByRole('button', { name: 'Play again' }).isVisible();
 }
 
+/**
+ * Retro Adventure offline (#97): the legacy engine, the view and the bundled practice pack come from
+ * the precache only. The canvas appears, the pack is the practice pack and the hero runs right.
+ */
+async function playRetroAdventure(page) {
+  const stage = page.locator('[data-adventure-stage]');
+  const ready = await page
+    .waitForFunction(() => (document.querySelector('[data-adventure-stage]')?.getAttribute('data-hero') || '') !== '', null, { timeout: 60_000 })
+    .then(() => true, () => false);
+  if (!ready || !(await stage.locator('canvas').count())) return false;
+  const pack = await page.locator('[data-pack]').first().getAttribute('data-pack');
+  const hero = async () => JSON.parse((await stage.getAttribute('data-hero')) || '{}');
+  const start = await hero();
+  await stage.focus();
+  await page.keyboard.down('ArrowRight');
+  await page.waitForTimeout(1500);
+  await page.keyboard.up('ArrowRight');
+  await page.waitForTimeout(300);
+  const moved = await hero();
+  return pack === 'ludexa-practice' && (moved.x !== start.x || moved.room !== start.room);
+}
+
 const skipsLeft = async (page) => Number((await page.getByRole('region', { name: 'Tally' }).getByText(/skips left/).textContent()).match(/skips left (\d+)/)[1]);
 const tallyTotal = async (page) => Number(await page.getByRole('region', { name: 'Tally' }).locator('p[aria-live]').textContent());
 
@@ -328,6 +350,7 @@ async function firstLoadAndOffline(browser, server, manifest) {
       .then(() => true, () => false);
     check(opened, `OFF-09: offline cold launch opens ${name} (never opened before)`);
     if (name === 'Tally') check(await playTallyToEnd(cold), 'OFF-09: Tally played to the end offline');
+    if (name === 'Retro Adventure') check(await playRetroAdventure(cold), 'OFF-09: Retro Adventure starts its practice pack offline and the hero runs (#97)');
     await shot(cold, `offline-cold-${name.toLowerCase()}`);
     await cold.getByRole('link', { name: 'Back to the library' }).click();
     await cold.locator('article[data-game-id]').first().waitFor();

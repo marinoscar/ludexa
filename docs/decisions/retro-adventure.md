@@ -386,4 +386,20 @@ The owner's lawfully held game files arrive as a local `.zip` in the pack format
   - Ready offline after a reload;
   - a Classic campaign on the imported pack;
   - removal.
-- **Unverified** until #97 and #99: the import on an Android device or emulator in airplane mode, and storage persistence across an APK upgrade.
+- **Unverified** until #99: the import on an Android device or emulator in airplane mode, and storage persistence across an APK upgrade (#97 proves the import worker is in the APK and the precache, not the import on a device).
+
+## 17. Offline packaging (#97)
+
+- **The manifest is `pack.json`.** The Practice pack's own file list (path, size, SHA-256) is the deterministic asset manifest. No second list is generated, so the two can't drift apart.
+- **One gate, three outputs.** `scripts/ci/check-retro-adventure-build.mjs` checks the pack against its manifest (case included), the web build (emitted by hash, or inlined as a data URL), the PWA precache list and, with `--apk`, the APK bytes under `assets/web/`.
+  - It also requires the engine, view and import-worker chunks.
+  - A fail-then-pass test covers each gap (`scripts/ci/check-retro-adventure-build.test.mjs`).
+- **Budget.** The game's own files must stay under 4 MiB. At #97 they are 2.03 MiB: Phaser 0.75, vendored runtime 0.25, view 0.15, worker 0.01, pack files about 0.8. The APK must stay under the platform's 150 MiB upload limit. Raising the budget is a reviewed change.
+- **Already in place from epic #2, kept as is:**
+  - the service worker keeps the old build's cache until the new one is complete and never reloads an open game (pwa e2e step 7);
+  - OFF-08 checks that the APK equals the web build;
+  - the Android offline acceptance test plays the practice levels in airplane mode.
+- **What #97 adds:**
+  - the PWA e2e now plays Retro Adventure on an offline cold launch, checking that the practice pack loaded and the hero moved;
+  - the Android driver logs the Web Audio state.
+- **Unverified:** audio on a physical device, and importing a personal pack on Android in airplane mode. #99 holds the device matrix.
