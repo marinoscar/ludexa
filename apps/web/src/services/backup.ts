@@ -95,10 +95,10 @@ export function useBackupView(): BackupView {
 
 /** The one-line summary of backup in Settings (the Account row). Quiet: never an alarm. */
 export function backupSummary({ account, status }: BackupView): string {
-  if (!account) return 'Sign in to back up your progress (optional)';
+  if (!account) return 'Sign in to play';
   switch (status?.state) {
     case 'paused-unauthorized':
-      return 'Sign in again to resume backup';
+      return 'Sign in again to keep playing';
     case 'offline':
       return 'Backup paused: no connection. Games play as usual.';
     case 'deferred':

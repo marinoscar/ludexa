@@ -25,6 +25,7 @@ import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isBackupSync, signInDevice } from './signed-in.mjs';
 
 const WEB = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT ?? 5318);
@@ -71,6 +72,7 @@ const errors = [];
 
 async function newPage(options) {
   const ctx = await browser.newContext({ deviceScaleFactor: 1, ...options });
+  await signInDevice(ctx, server.base);
   await ctx.route('**/*', (route) => {
     const url = new URL(route.request().url());
     if (url.origin !== origin || url.pathname.startsWith('/api')) {
@@ -266,7 +268,8 @@ try {
   }
 
   check(errors.length === 0, `no page error (${errors.join(' | ') || 'none'})`);
-  check(offsite.length === 0, `no request left the dev server (${offsite.join(', ') || 'none'})`);
+  const leaked = offsite.filter((url) => !isBackupSync(url));
+  check(leaked.length === 0, `no request left the dev server, besides the app's backup sync (${leaked.join(', ') || 'none'})`);
 } finally {
   await browser.close();
   server.stop();

@@ -26,6 +26,7 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'no
 import { createServer } from 'node:http';
 import { dirname, extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { signInDevice } from './signed-in.mjs';
 
 const WEB = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(WEB, 'dist');
@@ -77,6 +78,7 @@ const card = (page) => page.locator('article[data-game-id="retro-adventure"]');
 
 async function measure(browser, server, profile) {
   const context = await browser.newContext(profile.context);
+  await signInDevice(context, server.base);
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));

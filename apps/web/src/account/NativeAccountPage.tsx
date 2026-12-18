@@ -1,7 +1,7 @@
 import ArrowBackRounded from '@mui/icons-material/ArrowBackRounded';
 import { Alert, Box, Button, CircularProgress, Stack, Typography } from '@mui/material';
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
-import { Link as RouterLink } from 'react-router-dom';
+import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
 
 import { BrandLogo } from '../brand/BrandLogo';
 import type { NativeBridge } from '../native/bridge';
@@ -16,6 +16,7 @@ import {
 import { readDeviceAccount, useBackupView, writeDeviceAccount, type DeviceAccount } from '../services/backup';
 import { useProfiles } from '../services/profiles';
 import { endDeviceBackup, startSyncRuntime } from '../sync/runtime';
+import { safeNext } from './AccountPage';
 import { BackupStatus, Card, ProfileLinks } from './BackupCards';
 
 /** How often the page asks the native side whether the browser approval arrived (no network: the native side polls the API). */
@@ -43,21 +44,21 @@ function SignInOffer({ again, account, busy, failed, onSignIn, onStop }: {
   onStop(): void;
 }): ReactElement {
   return (
-    <Card id="account-sign-in" title={again ? 'Backup is paused' : 'Back up your progress'}>
+    <Card id="account-sign-in" title={again ? 'Sign in again to keep playing' : 'Sign in to play'}>
       <Stack spacing={2} sx={{ alignItems: 'flex-start' }}>
         {again ? (
-          <Typography>Sign in again to resume backup{account?.displayName ? ` for ${account.displayName}` : ''}.</Typography>
+          <Typography>Sign in again{account?.displayName ? ` as ${account.displayName}` : ''} to keep playing and backing up.</Typography>
         ) : (
-          <Typography>Sign in to back up your progress (optional).</Typography>
+          <Typography>Ludexa is for invited players. Sign in with the account you were invited with.</Typography>
         )}
         <Typography variant="body2" color="text.secondary">
           {again
-            ? 'Your games, saves and progress on this device are not affected. Changes wait on this device and are backed up after you sign in.'
-            : 'Every game plays without an account. Signing in opens your browser; the game never shows a sign-in page. You stay signed in on this phone as long as you open Ludexa online at least once a year.'}
+            ? 'Your games, saves and progress on this device are kept. Changes wait on this device and are backed up after you sign in.'
+            : 'This phone needs the internet once, to sign in. Signing in opens your browser; after that, games play offline. You stay signed in on this phone as long as you open Ludexa online at least once a year.'}
         </Typography>
         {failed && (
           <Alert severity="info" sx={{ width: '100%' }}>
-            The server could not be reached. Try again when you are online; games play as usual.
+            The server could not be reached. Try again when you are online.
           </Alert>
         )}
         <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1 }}>
@@ -66,7 +67,7 @@ function SignInOffer({ again, account, busy, failed, onSignIn, onStop }: {
           </Button>
           {again && (
             <Button variant="text" sx={{ minHeight: 48 }} onClick={onStop}>
-              Stop backup on this device
+              Sign out on this device
             </Button>
           )}
         </Stack>
@@ -138,6 +139,9 @@ export function NativeAccountPage({ bridge }: { bridge: NativeBridge }): ReactEl
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const live = useRef(true);
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const returnTo = safeNext(searchParams.get('next'));
 
   const refresh = useCallback(async () => {
     try {
@@ -192,9 +196,15 @@ export function NativeAccountPage({ bridge }: { bridge: NativeBridge }): ReactEl
   const deviceKey = deviceAccount === undefined ? 'unread' : (deviceAccount?.accountId ?? 'none');
   useEffect(() => {
     if (session?.state !== 'signed-in' || deviceAccount === undefined) return;
-    if (deviceAccount === null) void adopt(deviceAccountOf(session.account));
+    // Back to where the sign-in screen was (`next`, #137), once this device plays as the account.
+    const done = () => {
+      if (returnTo !== null) navigate(returnTo, { replace: true });
+    };
+    if (deviceAccount === null) void adopt(deviceAccountOf(session.account)).then(done);
     else if (deviceAccount.accountId === session.account.accountId) {
-      void startSyncRuntime({ store, account: deviceAccount }).then((runtime) => runtime.syncNow({ ignoreBackoff: true }));
+      void startSyncRuntime({ store, account: deviceAccount })
+        .then((runtime) => runtime.syncNow({ ignoreBackoff: true }))
+        .then(done);
     }
     // Keyed on who is signed in, not on every state object.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -248,7 +258,7 @@ export function NativeAccountPage({ bridge }: { bridge: NativeBridge }): ReactEl
           <Stack spacing={2} sx={{ alignItems: 'flex-start' }}>
             <Typography>Signed in as {session.account.displayName ?? 'your account'}.</Typography>
             <Typography variant="body2" color="text.secondary">
-              Signing out stops backup on this phone. Everything on this device stays.
+              Signing out locks Ludexa on this phone until someone signs in. Everything on this device stays.
             </Typography>
             <Button variant="text" sx={{ minHeight: 48 }} disabled={busy} onClick={signOut}>
               Sign out

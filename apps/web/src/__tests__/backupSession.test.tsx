@@ -1,7 +1,9 @@
-// OFF-05 on the web (#13, docs/accounts.md): on a device that backs up with an
+// OFF-05 on the web (#13, #137, docs/accounts.md): on a device signed in with an
 // account whose session expired, was revoked, or whose server cannot be
-// reached, every game still starts, plays and saves; no dialog and no sign-in
-// page appears; backup pauses quietly and only Settings says "Sign in again".
+// reached, a running game still plays and saves with no dialog. An unreachable
+// server only pauses backup quietly. A refused session locks the device at the
+// next visit to the library (the sign-in screen, "Sign in again"), never in
+// front of a running game, and keeps every local record.
 import 'fake-indexeddb/auto';
 
 import { screen, waitFor, within } from '@testing-library/react';
@@ -76,38 +78,57 @@ describe.each<Server>(['revoked', 'unreachable'])('with a %s session', (server) 
     expect(fetchSpy.mock.calls.every(([url]) => String(url).endsWith('/auth/refresh'))).toBe(true);
   });
 
-  it('says so quietly in Settings, and only there', async () => {
+  it(server === 'revoked' ? 'locks the library with "Sign in again"' : 'says so quietly in Settings, and only there', async () => {
     await deviceSignedIn();
     serve(server);
-    renderConsumer('/settings');
+    const { container } = renderConsumer('/settings');
     await refreshAttempted();
-    const expected = server === 'revoked' ? 'Sign in again to resume backup' : 'Backup paused: no connection. Games play as usual.';
-    expect(await screen.findByText(expected, {}, { timeout: 4000 })).toBeInTheDocument();
+    if (server === 'revoked') {
+      expect(await screen.findByRole('heading', { name: 'Sign in again to keep playing' }, { timeout: 4000 })).toBeInTheDocument();
+      expect(container.querySelector('[data-sign-in-required="again"]')).not.toBeNull();
+      expect(screen.getByRole('link', { name: 'Sign in again' })).toHaveAttribute('href', '/account?next=%2F');
+    } else {
+      expect(await screen.findByText('Backup paused: no connection. Games play as usual.', {}, { timeout: 4000 })).toBeInTheDocument();
+    }
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });
 
-describe('no route outside Settings → Account starts a sign-in', () => {
-  it.each(['/', '/games/test-game', '/stats', '/achievements', '/profiles', '/settings', '/play/test-game'])(
-    '%s stays put with a revoked session',
-    async (path) => {
-      await deviceSignedIn();
-      serve('revoked');
-      const { router } = renderConsumer(path);
-      await refreshAttempted();
-      expect(router.state.location.pathname).toBe(path);
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      expect(screen.queryByText(/sign in with/i)).not.toBeInTheDocument();
-    },
-  );
+describe('a refused session locks at the next library visit, never during play', () => {
+  it.each(['/', '/games/test-game', '/stats', '/achievements', '/profiles', '/settings'])('%s shows the sign-in screen in place, keeping every record', async (path) => {
+    const store = await deviceSignedIn();
+    const profile = await store.ensureDefaultProfile();
+    serve('revoked');
+    const { router, container } = renderConsumer(path);
+    await refreshAttempted();
+    await waitFor(() => expect(container.querySelector('[data-sign-in-required="again"]')).not.toBeNull(), { timeout: 4000 });
+    expect(router.state.location.pathname).toBe(path);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(await store.getSyncMeta(DEVICE_ACCOUNT_KEY)).toEqual(ACCOUNT);
+    expect((await store.listProfiles()).map((p) => p.id)).toContain(profile.id);
+  });
+
+  it('/play/test-game keeps playing', async () => {
+    await deviceSignedIn();
+    serve('revoked');
+    const { router, container } = renderConsumer('/play/test-game');
+    await refreshAttempted();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(router.state.location.pathname).toBe('/play/test-game');
+    expect(container.querySelector('[data-sign-in-required]')).toBeNull();
+    expect(await screen.findByRole('region', { name: 'Tally' })).toBeInTheDocument();
+  });
 });
 
 describe('a device that never signed in', () => {
-  it('starts no backup and sends nothing', async () => {
-    await freshStore();
+  it.each(['/', '/settings', '/play/test-game'])('%s shows only the sign-in screen and sends nothing', async (path) => {
+    await freshStore({ signedIn: false });
     serve('revoked');
-    renderConsumer('/settings');
-    expect(await screen.findByText('Sign in to back up your progress (optional)')).toBeInTheDocument();
+    const { container } = renderConsumer(path);
+    expect(await screen.findByRole('heading', { name: 'Sign in to play' })).toBeInTheDocument();
+    expect(container.querySelector('[data-sign-in-required="first"]')).not.toBeNull();
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/account?next=%2F');
+    expect(screen.queryByRole('region', { name: 'Tally' })).not.toBeInTheDocument();
     await new Promise((resolve) => setTimeout(resolve, 2000));
     expect(fetchSpy).not.toHaveBeenCalled();
   });

@@ -120,15 +120,13 @@ describe('the play page', () => {
     expect((await store.listActiveSessions(profile.id)).sessions).toHaveLength(1);
   });
 
-  it('keeps playing when the device cannot store anything, with a quiet notice', async () => {
+  it('says how to fix a browser that keeps nothing, since a sign-in could not be remembered (#137)', async () => {
     setLocalStoreFactory(() => {
       throw new Error('IndexedDB is not available');
     });
-    const user = userEvent.setup();
     renderConsumer('/play/test-game');
-    expect(await screen.findByText(/Progress can't be saved on this device right now/)).toBeInTheDocument();
-    await user.click(await screen.findByRole('button', { name: 'Take' }));
-    expect(screen.getByRole('region', { name: 'Tally' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: "Ludexa can't store anything in this browser" })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Tally' })).not.toBeInTheDocument();
   });
 
   it('says so for a game that is not in this build', async () => {

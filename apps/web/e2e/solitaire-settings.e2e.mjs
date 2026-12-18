@@ -26,6 +26,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { signInDevice } from './signed-in.mjs';
 
 const WEB = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT ?? 5315);
@@ -132,6 +133,7 @@ async function waitTable(page) {
 
 async function run(browser, base) {
   const context = await browser.newContext({ viewport: PHONE, deviceScaleFactor: 1, hasTouch: true, isMobile: false });
+  await signInDevice(context, base);
   const origin = new URL(base).origin;
   const offsite = [];
   await context.route('**/*', (route) => {

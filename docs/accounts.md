@@ -1,21 +1,33 @@
-# Accounts: optional sign-in and the 365-day session
+# Accounts: sign-in to play and the 365-day session
 
-A player never needs an account (VISION §1.1, §7.2). Signing in is an explicit act in **Settings → Account** and only adds backup sync ([sync.md](sync.md)). Every game, profile, save, result and setting works the same signed in, signed out, offline, or with a session that expired or was revoked.
+Ludexa is for invited players: playing requires signing in with an account the owner invited (owner decision 2026-12-18, [decisions/sign-in-required.md](decisions/sign-in-required.md), VISION §1.1). A device needs the network once, to sign in; after that every game, profile, save, result and setting works offline, and progress backs up to the account ([sync.md](sync.md)). A session that expired or was revoked never stops a running game: it locks the device at the next visit to the library, and keeps everything on it.
 
 | Part | Where |
 |---|---|
 | The session lifetime (365 days, renewed on use) and the refresh cookie's lifetime | `apps/api/src/session/session-lifetime.ts`, `apps/api/src/config/configuration.ts`, `apps/api/src/main.ts` |
-| Settings → Account (sign-in offer, "Sign in again", backup status, linking profiles, switching, sign-out) | `apps/web/src/account/AccountPage.tsx`, `apps/web/src/account/AccountApp.tsx` |
+| The sign-in gate (the sign-in screen, "Sign in again", a browser that keeps nothing) | `apps/web/src/account/PlayerGate.tsx`, wrapping every consumer route in `apps/web/src/routes.tsx` |
+| Settings → Account (sign-in, "Sign in again", the return to `next`, backup status, linking profiles, switching, sign-out) | `apps/web/src/account/AccountPage.tsx`, `apps/web/src/account/AccountApp.tsx` |
 | The backup state the consumer app reads (no API client) | `apps/web/src/services/backup.ts` |
 | Starting backup in the background, the sync runtime and its transport | `apps/web/src/sync/SyncBoot.tsx`, `apps/web/src/sync/runtime.ts`, `apps/web/src/sync/transport.ts` |
 | Android: the device sign-in, its 365-day renewal and the native bridge | `apps/api/src/device-session/`, `apps/android/app/src/main/kotlin/app/ludexa/android/` (`NativeSession`, `EncryptedSessionStore`, `BridgePolicy`, `BridgeDispatcher`, `ApiOrigin`), `apps/web/src/native/`, `apps/web/src/sync/nativeTransport.ts`, `apps/web/src/account/NativeAccountPage.tsx` |
 
 ## Sign-in
 
-Sign-in is the platform's identity slice (`@marinoscar/platform-api/identity`, `@marinoscar/platform-web/identity`): OAuth providers, the email allowlist, the `/login` and `/auth/callback` pages. Ludexa mounts it only in the account module, which loads on its own paths (`/account`, `/login`, `/auth/callback`, `/admin`, …; `apps/web/README.md`). Nothing outside Settings → Account and administration starts a sign-in: no consumer route redirects to `/login`, and no sign-in prompt ever appears in front of a game.
+Sign-in is the platform's identity slice (`@marinoscar/platform-api/identity`, `@marinoscar/platform-web/identity`): OAuth providers, the email allowlist (who is invited), the `/login` and `/auth/callback` pages. Ludexa mounts it only in the account module, which loads on its own paths (`/account`, `/login`, `/auth/callback`, `/admin`, …; `apps/web/README.md`).
 
-- **Sign in** on Settings → Account goes to `/login` and comes back to `/account`.
-- **Sign out** (`AuthProvider` with `loginPath="/account"`) stops backup on this device, revokes the refresh token on the server and comes back to Settings → Account. Local profiles, games, results and their links are kept.
+**The gate (`PlayerGate`).** Every consumer route (the library, a game's page, Stats, Achievements, Profiles, Settings, `/play/...`) sits inside it. It decides from local data only, so it sends nothing and a signed-in device opens offline:
+
+| The device | What it shows |
+|---|---|
+| Has no account record (`device.account`): never signed in, or signed out | The sign-in screen, "Sign in to play", on every consumer route |
+| Signed in, session working, or the server unreachable (backup paused quietly) | The app |
+| Signed in, the server refused the session (`paused-unauthorized`: expired, signed out everywhere, deactivated) | "Sign in again to keep playing" on every consumer route **except a running game** (`/play/...`), which plays on; the lock applies at the next library visit |
+| A browser that keeps nothing (IndexedDB refused) | "Ludexa can't store anything in this browser", with how to fix it: a sign-in could not be remembered |
+
+**Android:** inside the APK (its app-local origin) the gate is turned on by E03.6 (#140), together with the emulator's offline acceptance tests; until then the APK built from the epic branch plays as before. The account pages are outside the gate, so signing in is always reachable. No consumer route redirects: the screen replaces the page in place, and local data is never touched.
+
+- **Sign in** on the sign-in screen opens Settings → Account with `?next=/`; its Sign in goes to `/login` and comes back to `/account?next=/`, which returns to the library once this device plays as the account (a first sign-in, or the same account again). `next` is only ever an in-app path.
+- **Sign out** (`AuthProvider` with `loginPath="/account"`) stops backup on this device, revokes the refresh token on the server and comes back to Settings → Account; the device then shows the sign-in screen. Local profiles, games, results and their links are kept, and signing in again finds them.
 
 ## The 365-day session
 
@@ -30,7 +42,7 @@ The lifetime is a **product rule**, set in code: `configuration.ts` sets `jwt.re
 
 **Platform gap (seam request).** The identity slice stores the token for `jwt.refreshTtlDays` but writes the cookie with a fixed 14-day `Max-Age` (`REFRESH_TOKEN_COOKIE_OPTIONS`). Until the platform derives the cookie's lifetime from `jwt.refreshTtlDays`, `registerRefreshCookieLifetime` (an `onSend` hook registered after `@fastify/cookie`) rewrites the `Max-Age` and `Expires` of a refresh cookie being set to 365 days. Clearing the cookie on sign-out and every other cookie pass through untouched.
 
-What a player sees: nothing, as long as they open the app online now and then. After 365 days away, or after a revoked session (sign-out elsewhere, "sign out everywhere", an administrator), backup pauses and Settings says **Sign in again**; play is unaffected.
+What a player sees: nothing, as long as they open the app online now and then. After 365 days away, or after a revoked session (sign-out elsewhere, "sign out everywhere", an administrator deactivating them), the next library visit says **Sign in again to keep playing**; a game already running plays on. Everything on the device is kept.
 
 ## Backup on this device
 

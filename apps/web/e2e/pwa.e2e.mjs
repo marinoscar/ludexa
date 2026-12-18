@@ -24,8 +24,9 @@
 //  4. OFF-10 eviction: the cache deleted while offline: the status leaves
 //     "Offline ready" at once, the saved game is still there; back online the
 //     worker refills the cache and "Offline ready" returns.
-//  5. OFF-10 storage denied (IndexedDB refused): "Not saving", never
-//     "Offline ready", even with the precache complete; the game still plays.
+//  5. OFF-10 storage denied (IndexedDB refused): a sign-in could not be
+//     remembered (#137), so the app says how to fix the browser; never
+//     "Offline ready", no game.
 //  6. Failed precache (one game chunk answers 500): never "Offline ready";
 //     once the file is back and the device is online, the install is retried
 //     and "Offline ready" appears.
@@ -50,6 +51,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isBackupSync, signInDevice } from './signed-in.mjs';
 
 const WEB = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(WEB, 'dist');
@@ -183,6 +185,7 @@ async function shot(page, name) {
 /** A context that refuses and counts every request to /api, and records page errors. */
 async function newContext(browser, options = {}) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, ...options });
+  await signedInFresh(context);
   const apiRequests = [];
   const errors = [];
   context.on('request', (request) => {
@@ -204,6 +207,25 @@ async function newContext(browser, options = {}) {
   context.on('page', (page) => page.on('pageerror', (error) => errors.push(String(error))));
   await context.route('**/api/**', (route) => route.abort());
   return { context, apiRequests, errors };
+}
+
+/**
+ * Signs the context's device in (#137: playing needs a sign-in), then puts the
+ * browser back to a first visit for everything the PWA checks: no service
+ * worker, no cache storage and an empty HTTP cache. Only the device's account
+ * record stays, as after a real sign-in.
+ */
+async function signedInFresh(context) {
+  await signInDevice(context, server.base);
+  const page = await context.newPage();
+  await page.goto(`${server.base}/manifest.webmanifest`);
+  await page.evaluate(async () => {
+    for (const registration of await navigator.serviceWorker.getRegistrations()) await registration.unregister();
+    for (const key of await caches.keys()) await caches.delete(key);
+  });
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Network.clearBrowserCache');
+  await page.close();
 }
 
 const statusOf = (page) => page.locator('[role="status"][data-status]').first().getAttribute('data-status');
@@ -361,7 +383,8 @@ async function firstLoadAndOffline(browser, server, manifest) {
   const reached = server.state.log.slice(logFrom).filter((entry) => !/\/(favicon\.svg|icons\/favicon-32\.png)$/.test(entry.path));
   check(reached.length === 0, `OFF-09: nothing reached the network while offline${reached.length ? ` (${reached.map((e) => e.path).join(', ')})` : ''}`);
   check(errors.length === 0, `first load + offline: no page errors${errors.length ? ` (${errors.join('; ')})` : ''}`);
-  check(apiRequests.length === 0, 'first load + offline: no request to /api');
+  const leaked = apiRequests.filter((request) => !isBackupSync(request.split(' ')[1]));
+  check(leaked.length === 0, `first load + offline: no request to /api besides the app's backup sync${leaked.length ? ` (${leaked.join(', ')})` : ''}`);
   await goOffline(server, context, false);
   results.firstLoad = { libraryMs, offlineReadyMs: readyMs, delayedFile: slow, delayMs: 2500, timeline, precachedUrls: manifest.urls.length, games };
   await context.close();
@@ -374,6 +397,7 @@ async function firstLoadAndOffline(browser, server, manifest) {
 async function installability(server) {
   const profile = mkdtempSync(join(tmpdir(), 'ludexa-profile-'));
   const context = await chromium.launchPersistentContext(profile, { headless: false, viewport: { width: 1280, height: 800 } });
+  await signedInFresh(context);
   try {
     await context.route('**/api/**', (route) => route.abort());
     const page = await context.newPage();
@@ -440,21 +464,13 @@ async function storageDenied(browser, server, manifest) {
   });
   const page = await context.newPage();
   await page.goto(`${server.base}/`);
-  await page.locator('article[data-game-id]').first().waitFor();
-  // Wait until the precache itself is complete, then give the status time to (wrongly) change.
-  await page.waitForFunction(async ({ version, urls }) => {
-    if (!(await caches.has(`ludexa-precache-${version}`))) return false;
-    const cache = await caches.open(`ludexa-precache-${version}`);
-    for (const url of urls) if (!(await cache.match(url))) return false;
-    return Boolean(navigator.serviceWorker.controller);
-  }, manifest, { timeout: 60_000, polling: 250 });
+  // A sign-in could not be remembered (#137): the device says how to fix it instead of offering play or sign-in.
+  await page.getByRole('heading', { name: "Ludexa can't store anything in this browser" }).waitFor({ timeout: 30_000 });
   await page.waitForTimeout(1500);
   const timeline = await page.evaluate(() => window.__statusTimeline);
-  check((await statusOf(page)) === 'not-saved', `OFF-10 storage denied: says "Not saving" (${await statusOf(page)})`);
-  check(!timeline.some((t) => t.status === 'offline-ready'), 'OFF-10 storage denied: never claimed "Offline ready", although the precache is complete');
-  await page.getByRole('link', { name: 'Play Tally' }).click();
-  await page.getByRole('button', { name: 'Take' }).click();
-  check(await playTallyToEnd(page), 'OFF-10 storage denied: the game still plays');
+  check(true, 'OFF-10 storage denied: says "Ludexa can\'t store anything in this browser", with how to fix it');
+  check(!timeline.some((t) => t.status === 'offline-ready'), 'OFF-10 storage denied: never claimed "Offline ready"');
+  check((await page.getByRole('article', { name: 'Tally' }).count()) === 0, 'OFF-10 storage denied: no game and no sign-in offered (it could not be remembered)');
   await shot(page, 'storage-denied');
   results.storageDenied = { timeline };
   await context.close();

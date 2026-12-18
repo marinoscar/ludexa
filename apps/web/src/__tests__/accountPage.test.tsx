@@ -13,7 +13,7 @@ import { AuthContext, type AuthContextValue, type AuthUser } from '@marinoscar/p
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 
 import { api } from '../api';
-import { AccountPage } from '../account/AccountPage';
+import { AccountPage, safeNext } from '../account/AccountPage';
 import { DEVICE_ACCOUNT_KEY, resetBackupView } from '../services/backup';
 import { setLocalStoreFactory } from '../services/appStore';
 import { ProfilesProvider } from '../services/profiles';
@@ -75,7 +75,7 @@ function serveFor(sub: string, refreshStatus = 200): void {
   );
 }
 
-function renderAccount(value: AuthContextValue) {
+function renderAccount(value: AuthContextValue, entry = '/account') {
   installMatchMedia();
   const router = createMemoryRouter(
     [
@@ -90,8 +90,9 @@ function renderAccount(value: AuthContextValue) {
         ),
       },
       { path: '/login', element: <p>Sign-in page</p> },
+      { path: '/', element: <p>The library</p> },
     ],
-    { initialEntries: ['/account'] },
+    { initialEntries: [entry] },
   );
   return { router, ...render(<ThemeRoot><RouterProvider router={router} /></ThemeRoot>) };
 }
@@ -112,29 +113,29 @@ afterEach(() => {
 });
 
 describe('signed out', () => {
-  it('offers sign-in, optional, and returns here after it', async () => {
-    await freshStore();
+  it('asks for sign-in to play, and returns here after it', async () => {
+    await freshStore({ signedIn: false });
     serveFor('account-a');
     const user = userEvent.setup();
     const { router } = renderAccount(auth(null));
-    expect(await screen.findByText('Sign in to back up your progress (optional).')).toBeInTheDocument();
+    expect(await screen.findByText('Ludexa is for invited players. Sign in with the account you were invited with.')).toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: 'Sign in' }));
     expect(router.state.location.pathname).toBe('/login');
     expect(router.state.location.state).toEqual({ from: { pathname: '/account', search: '' } });
   });
 
-  it('says "Sign in again" when the session of this device ended, and can stop backup (keeping everything local)', async () => {
-    const store = await freshStore();
+  it('says "Sign in again" when the session of this device ended, and can sign out (keeping everything local)', async () => {
+    const store = await freshStore({ signedIn: false });
     const profile = await store.ensureDefaultProfile();
     await finishedGame(store, profile.id);
     await store.setSyncMeta(DEVICE_ACCOUNT_KEY, { accountId: 'account-a', displayName: 'Player A' });
     serveFor('account-a', 401);
     const user = userEvent.setup();
     renderAccount(auth(null));
-    expect(await screen.findByText('Sign in again to resume backup for Player A.')).toBeInTheDocument();
+    expect(await screen.findByText('Sign in again as Player A to keep playing and backing up.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Sign in again' })).toHaveAttribute('href', '/login');
-    await user.click(screen.getByRole('button', { name: 'Stop backup on this device' }));
-    expect(await screen.findByText('Sign in to back up your progress (optional).')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Sign out on this device' }));
+    expect(await screen.findByText('Ludexa is for invited players. Sign in with the account you were invited with.')).toBeInTheDocument();
     expect(await store.getSyncMeta(DEVICE_ACCOUNT_KEY)).toBeNull();
     expect(await store.listResults(profile.id)).toHaveLength(1);
   });
@@ -142,7 +143,7 @@ describe('signed out', () => {
 
 describe('signed in', () => {
   it('backs up with the account, and links a profile only after explaining what is uploaded', async () => {
-    const store = await freshStore();
+    const store = await freshStore({ signedIn: false });
     const profile = await store.ensureDefaultProfile();
     const resultId = await finishedGame(store, profile.id);
     serveFor('account-a');
@@ -172,7 +173,7 @@ describe('signed in', () => {
   });
 
   it('stops backing up a profile without deleting anything', async () => {
-    const store = await freshStore();
+    const store = await freshStore({ signedIn: false });
     const profile = await store.ensureDefaultProfile();
     await finishedGame(store, profile.id);
     await store.setSyncMeta(DEVICE_ACCOUNT_KEY, { accountId: 'account-a', displayName: 'Player A' });
@@ -189,7 +190,7 @@ describe('signed in', () => {
   });
 
   it('resumes backup after signing in again (recovery)', async () => {
-    const store = await freshStore();
+    const store = await freshStore({ signedIn: false });
     const profile = await store.ensureDefaultProfile();
     await store.setSyncMeta(DEVICE_ACCOUNT_KEY, { accountId: 'account-a', displayName: 'Player A' });
     await store.setSyncMeta(PROFILE_ACCOUNTS_KEY, { [profile.id]: 'account-a' });
@@ -203,7 +204,7 @@ describe('signed in', () => {
   });
 
   it('switches accounts only when the player says so, and the new account never inherits the other one’s profiles', async () => {
-    const store = await freshStore();
+    const store = await freshStore({ signedIn: false });
     const profile = await store.ensureDefaultProfile();
     await finishedGame(store, profile.id);
     await store.setSyncMeta(DEVICE_ACCOUNT_KEY, { accountId: 'account-a', displayName: 'Player A' });
@@ -230,7 +231,7 @@ describe('signed in', () => {
   });
 
   it('signs out through the platform (which stops backup and keeps local data)', async () => {
-    const store = await freshStore();
+    const store = await freshStore({ signedIn: false });
     await store.ensureDefaultProfile();
     serveFor('account-a');
     const logout = vi.fn(async () => undefined);
@@ -238,5 +239,34 @@ describe('signed in', () => {
     renderAccount(auth(userA, { logout }));
     await user.click(await screen.findByRole('button', { name: 'Sign out' }));
     expect(logout).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('from the sign-in screen (#137)', () => {
+  it('keeps `next` through the sign-in page, and returns to it once this device plays as the account', async () => {
+    const store = await freshStore({ signedIn: false });
+    serveFor('account-a');
+    const user = userEvent.setup();
+    const first = renderAccount(auth(null), '/account?next=%2F');
+    await user.click(await screen.findByRole('link', { name: 'Sign in' }));
+    expect(first.router.state.location.state).toEqual({ from: { pathname: '/account', search: '?next=%2F' } });
+    first.unmount();
+
+    const { router } = renderAccount(auth(userA), '/account?next=%2F');
+    expect(await screen.findByText('The library')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/');
+    expect(await store.getSyncMeta(DEVICE_ACCOUNT_KEY)).toEqual({ accountId: 'account-a', displayName: 'Player A' });
+  });
+
+  it('never leaves the app for a `next` that is not an in-app path', async () => {
+    await freshStore({ signedIn: false });
+    serveFor('account-a');
+    for (const next of ['https://example.test/', '//example.test/', '/\\example.test']) {
+      expect(safeNext(next)).toBeNull();
+    }
+    expect(safeNext('/')).toBe('/');
+    const { router } = renderAccount(auth(userA), `/account?next=${encodeURIComponent('//example.test/')}`);
+    expect(await screen.findByText('Signed in as Player A.')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/account');
   });
 });

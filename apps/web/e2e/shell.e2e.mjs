@@ -23,6 +23,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { signInDevice } from './signed-in.mjs';
 
 const WEB = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT ?? 5310);
@@ -87,8 +88,9 @@ async function shot(page, options) {
 }
 
 /** A context that refuses and counts every request to /api. */
-async function newContext(browser, viewport) {
+async function newContext(browser, viewport, base) {
   const context = await browser.newContext({ viewport, deviceScaleFactor: 1 });
+  await signInDevice(context, base);
   const apiRequests = [];
   context.on('request', (request) => {
     if (new URL(request.url()).pathname.startsWith('/api')) apiRequests.push(`${request.method()} ${request.url()}`);
@@ -136,7 +138,7 @@ async function playToEnd(page) {
 }
 
 async function viewportRun(browser, base, viewport) {
-  const { context, apiRequests } = await newContext(browser, { width: viewport.width, height: viewport.height });
+  const { context, apiRequests } = await newContext(browser, { width: viewport.width, height: viewport.height }, base);
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (error) => errors.push(String(error)));
@@ -188,7 +190,7 @@ async function viewportRun(browser, base, viewport) {
 }
 
 async function offlineRun(browser, base) {
-  const { context, apiRequests } = await newContext(browser, { width: 390, height: 844 });
+  const { context, apiRequests } = await newContext(browser, { width: 390, height: 844 }, base);
   const page = await context.newPage();
   await page.goto(`${base}/`);
   await page.locator('article[data-game-id="test-game"]').waitFor();
@@ -216,16 +218,22 @@ async function offlineRun(browser, base) {
 }
 
 async function accountRun(browser, base) {
-  const { context } = await newContext(browser, { width: 390, height: 844 });
+  // A device that never signed in (#137): every page is the sign-in screen, and Sign in leads to Settings → Account.
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+  await context.route('**/api/**', (route) => route.abort());
   const page = await context.newPage();
-  await page.goto(`${base}/settings`);
-  await page.getByRole('link', { name: /Sign in to back up your progress/ }).click();
+  await page.goto(`${base}/play/test-game`);
+  await page.getByRole('heading', { name: 'Sign in to play' }).waitFor();
+  check((await page.getByRole('region', { name: 'Tally' }).count()) === 0, 'a device that never signed in: no game, only the sign-in screen');
+  await shot(page, { path: join(SHOTS, 'sign-in-required-390.png') });
+  await page.getByRole('link', { name: 'Sign in' }).click();
   await page.getByRole('heading', { level: 1, name: 'Account' }).waitFor();
+  check(new URL(page.url()).search === '?next=%2F', `Sign in opens Settings → Account with next=/ (${new URL(page.url()).search})`);
   const offer = await page
-    .getByText('Sign in to back up your progress (optional).')
+    .getByText('Ludexa is for invited players. Sign in with the account you were invited with.')
     .waitFor({ timeout: 10000 })
     .then(() => true, () => false);
-  check(offer, '/account offers optional sign-in (API unreachable: no error, no wall)');
+  check(offer, '/account asks for sign-in (API unreachable: no error)');
   await shot(page, { path: join(SHOTS, 'account-390.png') });
   await page.goto(`${base}/admin`);
   await page.waitForURL((url) => !url.pathname.startsWith('/admin'), { timeout: 10000 });
@@ -245,10 +253,13 @@ async function coldStart(browser, base) {
   const repeat = [];
   for (let i = 0; i < COLD_RUNS; i += 1) {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    await signInDevice(context, base);
     await context.route('**/api/**', (route) => route.abort());
     const page = await context.newPage();
     const cdp = await context.newCDPSession(page);
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+    // Signing the device in loaded the app once: a cold start starts from an empty HTTP cache.
+    await cdp.send('Network.clearBrowserCache');
     await page.goto(`${base}/`);
     await page.waitForFunction(() => performance.getEntriesByName('ludexa:library-interactive').length > 0);
     first.push(await read(page));

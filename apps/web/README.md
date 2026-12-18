@@ -1,6 +1,6 @@
 # web: the Ludexa app
 
-The web app and the code the Android APK bundles: React 19 + MUI + Vite. It opens straight into the game library, plays every game as a local guest profile, and never needs the network, the API or an account to play (VISION §1.1, §4). Sign-in and administration are a separate module that loads only on its own paths.
+The web app and the code the Android APK bundles: React 19 + MUI + Vite. Playing requires a sign-in with an invited account (#137, docs/decisions/sign-in-required.md): a device that never signed in sees only the sign-in screen. After one sign-in it opens straight into the game library from local data and plays every game offline, with no request on the launch path (VISION §1.1, §4). Sign-in and administration are a separate module that loads only on its own paths.
 
 ```bash
 npm run dev --workspace=web            # Vite on :5173 (/api proxied to :3000; the games need neither)
@@ -28,7 +28,7 @@ Path routes (`createBrowserRouter`, `src/routes.tsx`). The same build runs on th
 | `/stats/:gameId?profile=<id>&mode=<group>` | A game's statistics (`GameModule.statistics`): filters by profile and mode, the figures, the achievements with progress and earned date, and Reset statistics (asks first; writes only the game setting `stats.resetAt` of that profile). Linked from the game's page | consumer |
 | `/profiles` | List, add, rename and switch local profiles | consumer |
 | `/settings` | Theme, profile, Account, about/version | consumer |
-| `/account` | Settings → Account: optional sign-in; signed in: backup status, "Sync now", which profiles are backed up, sign out; after the session ended: "Sign in again" (docs/accounts.md) | account (lazy) |
+| `/account` | Settings → Account: sign-in (with `?next=/` from the sign-in screen, it returns to the library afterwards); signed in: backup status, "Sync now", which profiles are backed up, sign out; after the session ended: "Sign in again" (docs/accounts.md) | account (lazy) |
 | `/account/settings/...`, `/account/notes` | The EAB per-user settings hub and its pages (tokens, connected apps, notifications, profile, danger zone, ...) | account (lazy) |
 | `/admin`, `/admin/settings/...` | Administration: signed in **and** holding an administrator permission (`src/account/adminPermissions.ts`); each page also checks its own | account (lazy) |
 | `/login`, `/auth/callback`, `/activate`, `/oauth/*` | Sign-in, device activation, OAuth consent and error | account (lazy) |
@@ -89,7 +89,7 @@ The registry (`@ludexa/game-registry`) lists every bundled game. `/play/:gameId`
 
 ## End-to-end (`e2e/shell.e2e.mjs`)
 
-Headful Chromium (never headless), Playwright from the require path (`NODE_PATH`), against `vite preview` on port 5310 (or `BASE_URL`). Every request to `/api` is aborted and counted (must be 0). At 360, 390, 768, 1024, 1440 px and 640x360 / 844x390 landscape it plays Tally, leaves, resumes once and finishes; checks no horizontal overflow, no clipped navigation or status text, 48 px targets, and that the result was recorded once. Then, offline after the first load, it navigates the SPA and plays a whole game; checks `/account` offers optional sign-in with the API unreachable and `/admin` without a session leaves administration; and measures the cold start (navigation start to the `ludexa:library-interactive` mark, CPU throttled 4x, median of `COLD_RUNS`, first visit and repeat launch). Screenshots and `results.json` go to `SHOTS_DIR` (default `e2e/results/`, git-ignored).
+Headful Chromium (never headless), Playwright from the require path (`NODE_PATH`), against `vite preview` on port 5310 (or `BASE_URL`). Every request to `/api` is aborted and counted (must be 0). Each browser context is signed in first (`e2e/signed-in.mjs`, `signInDevice`: the device's account record, no server). At 360, 390, 768, 1024, 1440 px and 640x360 / 844x390 landscape it plays Tally, leaves, resumes once and finishes; checks no horizontal overflow, no clipped navigation or status text, 48 px targets, and that the result was recorded once. Then, offline after the first load, it navigates the SPA and plays a whole game; checks that a device that never signed in sees only the sign-in screen, whose Sign in opens `/account?next=%2F` asking for sign-in with the API unreachable, and `/admin` without a session leaves administration; and measures the cold start (navigation start to the `ludexa:library-interactive` mark, CPU throttled 4x, median of `COLD_RUNS`, first visit and repeat launch). Screenshots and `results.json` go to `SHOTS_DIR` (default `e2e/results/`, git-ignored).
 
 ```bash
 npm run build --workspace=web
@@ -126,7 +126,7 @@ Headful Chromium, Playwright from `NODE_PATH`, against `dist/` served by the scr
 2. OFF-09: offline, HTTP cache cleared, a cold launch opens the library, opens every registered game (never opened before), plays Tally to the end and opens a deep link; nothing reaches the server.
 3. Installability: Chrome's own check (`Page.getInstallabilityErrors`, as Lighthouse) on a regular profile reports no error.
 4. OFF-10 eviction: caches deleted while offline: the status leaves "Offline ready" at once and the saved game is still there; back online, the cache is refilled and "Offline ready" returns; the game resumes.
-5. OFF-10 storage denied (IndexedDB refused): "Not saving", never "Offline ready" although the precache is complete; the game plays.
+5. OFF-10 storage denied (IndexedDB refused): a sign-in could not be remembered (#137), so the app shows "Ludexa can't store anything in this browser" with how to fix it; never "Offline ready", no game.
 6. Failed precache (one chunk answers 500): never "Offline ready"; once fixed and online, the install is retried and "Offline ready" appears.
 7. Update across two builds (B: build A with a changed `index.html` and so a new version): with a game in progress, B is precached and activates; the open game is not reloaded and keeps playing; both caches exist; the next launch, offline, runs B and resumes the game.
 
