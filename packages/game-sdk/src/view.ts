@@ -219,6 +219,12 @@ export interface GameAvailability {
   /** True when every mode plays with what is on this device. */
   readonly ready: boolean;
   /**
+   * The name the library card, the resume card and the play screen show instead of
+   * the manifest's (#187): the game's own data on this device, for example the title
+   * of the game files a server added. Omitted: the manifest's name.
+   */
+  readonly title?: string;
+  /**
    * A button the card shows that opens the game's settings sheet on its page (#96: "Import
    * your game files"). Only for a game with `loadSettingsView`.
    */

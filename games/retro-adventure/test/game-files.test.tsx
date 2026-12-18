@@ -28,6 +28,12 @@ describe('game files on the device (#166)', () => {
     expect(await adventureAvailability(async () => false)).toEqual({ label: NOT_IMPORTED, ready: false });
   });
 
+  it('gives the server\'s game files their own name on the card and play screen (#187)', async () => {
+    expect(await adventureAvailability(async () => '  Prince of Persia ')).toEqual({ label: 'Prince of Persia · Ready offline on this device', ready: true, title: 'Prince of Persia' });
+    expect((await adventureAvailability(async () => true)).title).toBeUndefined();
+    expect((await adventureAvailability(async () => false)).title).toBeUndefined();
+  });
+
   it('keeps a pack imported before: it reads as ready offline, until the server replaces it', async () => {
     render(<GameFilesSettings theme={adventureTheme} store={store(MANIFEST, { source: 'import' })} />);
     expect(await screen.findByText('Ready offline: Fixture pack (version 1, 2 levels)')).toBeTruthy();

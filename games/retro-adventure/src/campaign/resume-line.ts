@@ -4,7 +4,7 @@
  * kind is the start of a level, so the line says so (#92 kept it that way).
  */
 import { deserializeCampaign } from './codec';
-import { ADVENTURE_MODES, type CampaignState } from './state';
+import { ADVENTURE_MODES, PRACTICE_PACK_ID, type CampaignState } from './state';
 
 export function formatCampaignTime(ms: number): string {
   const total = Math.floor(Math.max(0, ms) / 1000);
@@ -20,7 +20,9 @@ export function campaignResumeLine(save: { readonly state: unknown; readonly sav
     const state = deserializeCampaign(save.state, save.saveSchemaVersion);
     if (state.status !== 'playing') return null;
     const mode = ADVENTURE_MODES.find((m) => m.id === state.mode)?.label ?? state.mode;
-    return `${mode} · Level ${state.level} · ${formatCampaignTime(state.elapsedMs)} · Resume from start of level`;
+    // A campaign on the bundled practice levels says so (#187): its owner may expect the server's game.
+    const practice = state.mode !== 'training' && state.contentPackId === PRACTICE_PACK_ID ? 'Practice levels · ' : '';
+    return `${practice}${mode} · Level ${state.level} · ${formatCampaignTime(state.elapsedMs)} · Resume from start of level`;
   } catch {
     return null;
   }

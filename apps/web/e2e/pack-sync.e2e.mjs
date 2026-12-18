@@ -178,7 +178,7 @@ async function untilDeviceSha(page, sha, timeoutMs = 60000) {
   return false;
 }
 
-const card = (page) => page.getByRole('article', { name: 'Retro Adventure' });
+const card = (page) => page.locator('article[data-game-id="retro-adventure"]');
 
 async function run(browser, s3) {
   const owner = await apiSignIn(OWNER, 'admin');
@@ -231,6 +231,14 @@ async function run(browser, s3) {
   check((await deviceSha(page)) === null, 'nothing half-downloaded is kept');
   await shot(page, '1-after-failed-download.png');
 
+  // #187: a Classic game started before the server's files arrive plays the practice levels.
+  await page.goto(`${BASE}/play/retro-adventure?mode=classic`);
+  await page.locator('[data-pack]').first().waitFor({ timeout: 30000 });
+  check((await page.locator('[data-pack]').first().getAttribute('data-pack')) === 'ludexa-practice', 'before the files arrive, a Classic game plays the practice levels');
+  check((await page.locator('[data-practice-offer]').count()) === 0, 'with no server game on the device, no offer is shown');
+  await page.getByRole('link', { name: 'Back to the library' }).click();
+  await card(page).waitFor({ timeout: 30000 });
+
   // The device comes back online: the next attempt gets the pack.
   await phone.setOffline(true);
   await phone.setOffline(false);
@@ -239,6 +247,24 @@ async function run(browser, s3) {
   const readyLine = await card(page).locator('[data-availability]').textContent();
   check(/Prince of Persia · Ready offline on this device/.test(readyLine ?? ''), `the card says the pack is ready: "${readyLine}"`);
   await shot(page, '2-ready.png');
+
+  // #187: the server's game by name, the old practice save says so, one tap switches.
+  check(await card(page).getByRole('heading', { name: 'Prince of Persia' }).isVisible(), 'the card is titled with the server game\'s name');
+  const resumeLine = await page.locator('li', { has: page.getByRole('link', { name: /^Resume Prince of Persia/ }) }).first().textContent();
+  check(/Practice levels · Classic/.test(resumeLine ?? ''), `the resume card says the save is on the practice levels: "${resumeLine}"`);
+  await page.goto(`${BASE}/play/retro-adventure?mode=classic`);
+  await page.locator('[data-practice-offer]').waitFor({ timeout: 30000 });
+  check((await page.locator('header').getByText('Prince of Persia').count()) > 0, 'the play screen is titled with the server game\'s name');
+  check((await page.locator('[data-pack]').first().getAttribute('data-pack')) === 'ludexa-practice', 'the old save still plays the practice levels (its save is kept)');
+  await shot(page, '2b-practice-offer.png');
+  await page.locator('[data-practice-offer]').getByRole('button', { name: 'Start Prince of Persia' }).click();
+  await page.locator('[data-practice-offer]').getByRole('button', { name: 'Keep practising' }).waitFor({ timeout: 5000 });
+  await page.locator('[data-practice-offer]').getByRole('button', { name: 'Start Prince of Persia' }).click();
+  await page.locator('[data-pack="prince-of-persia"]').waitFor({ timeout: 30000 });
+  check(true, 'one confirmed tap starts a new Classic game on the server\'s files');
+  check((await page.locator('[data-practice-offer]').count()) === 0, 'the offer is gone on the server game');
+  await page.getByRole('link', { name: 'Back to the library' }).click();
+  await card(page).waitFor({ timeout: 30000 });
 
   // 3. Offline, it plays the server's pack.
   await phone.setOffline(true);
