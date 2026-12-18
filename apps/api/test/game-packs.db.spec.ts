@@ -3,6 +3,9 @@
 // @ludexa/game-packs (the CLI's own code), checks it with the device's importer and stores it.
 // A refused source ends Failed with its code and the last good pack stays served; a player who
 // is not an administrator gets 403; a pack being built cannot be replaced (409).
+// #162: every signed-in player (web session or the Android app's device token) lists the packs
+// and downloads them; a signed-out, deactivated or revoked caller gets 401, and no game-pack
+// route answers anyone who is not signed in.
 //
 // Faked: object storage (in memory) and the archive fetcher (it serves the cleared fixture pack
 // shaped like a host's archive download). The game files are the cleared CC0 fixture
@@ -18,6 +21,8 @@ import { deflateRawSync } from 'node:zlib';
 
 import fastifyCookie from '@fastify/cookie';
 import multipart from '@fastify/multipart';
+import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
+import { ModulesContainer } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { folderRoot, folderSource, validatePackArchive, writeZip } from '@ludexa/game-packs/node';
@@ -116,6 +121,7 @@ describeIfEnabled('Game packs on the server (#161)', () => {
     return new URL(res.headers.location).searchParams.get('token') ?? '';
   };
   const as = (token: string) => ({ authorization: `Bearer ${token}` });
+  const download = (id: string, token: string) => app.inject({ method: 'GET', url: `/api/game-packs/${id}/download`, headers: as(token) });
   /** Runs the build job the route enqueued (as the worker does) and returns the settled pack. */
   const build = async (pack: PackView): Promise<PackView> => {
     const job = await prisma.job.findFirst({ where: { type: 'game-packs.build', subjectId: pack.id }, orderBy: { createdAt: 'desc' } });
@@ -195,6 +201,92 @@ describeIfEnabled('Game packs on the server (#161)', () => {
     expect([...storage.objects.keys()].filter((key) => key.includes('/sources/'))).toEqual([]);
   });
 
+  it('players list the packs and download one with the web session or the device token (#162)', async () => {
+    const pack = await prisma.gamePack.findUniqueOrThrow({ where: { typeId: 'retro-adventure' } });
+    const list = await app.inject({ method: 'GET', url: '/api/game-packs', headers: as(player) });
+    expect(list.statusCode).toBe(200);
+    expect(list.json().data.packs).toEqual([
+      { id: pack.id, typeId: 'retro-adventure', title: 'Prince of Persia', version: 1, sha256: pack.sha256, sizeBytes: String(pack.sizeBytes) },
+    ]);
+    expect(JSON.stringify(list.json())).not.toMatch(/game-packs\/|sourceUrl|github/); // no storage key, no source
+
+    const file = await download(pack.id, player);
+    expect(file.statusCode).toBe(200);
+    expect(file.headers['content-type']).toBe('application/zip');
+    expect(file.headers['cache-control']).toBe('private, no-store');
+    expect(file.headers.etag).toBe(`"${pack.sha256}"`);
+    expect(String(file.headers['content-disposition'])).toBe('attachment; filename="retro-adventure-1.zip"');
+    expect(file.rawPayload.equals(storage.objects.get(pack.objectKey!)!)).toBe(true);
+
+    // The Android app's device token works the same; a revoked one is refused.
+    const pat = await app.inject({ method: 'POST', url: '/api/pat', headers: as(player), payload: { name: 'phone', durationValue: 30, durationUnit: 'days' } });
+    expect(pat.statusCode).toBe(201);
+    const device = pat.json().data as { id: string; token: string };
+    expect((await download(pack.id, device.token)).statusCode).toBe(200);
+    expect((await app.inject({ method: 'DELETE', url: `/api/pat/${device.id}`, headers: as(player) })).statusCode).toBeLessThan(300);
+    expect((await download(pack.id, device.token)).statusCode).toBe(401);
+
+    // Unknown pack: 404. Not signed in: 401 on both routes.
+    expect((await download('00000000-0000-4000-8000-000000000000', player)).statusCode).toBe(404);
+    expect((await app.inject({ method: 'GET', url: '/api/game-packs' })).statusCode).toBe(401);
+    expect((await app.inject({ method: 'GET', url: `/api/game-packs/${pack.id}/download` })).statusCode).toBe(401);
+  });
+
+  it('a deactivated player is refused, with the access token in hand and the device token (#162)', async () => {
+    const email = `packs-deactivated-${run}@example.test`;
+    const res = await app.inject({ method: 'POST', url: '/api/auth/test/login', payload: { email, role: 'viewer' } });
+    const access = new URL(String(res.headers.location)).searchParams.get('token') ?? '';
+    const pat = await app.inject({ method: 'POST', url: '/api/pat', headers: as(access), payload: { name: 'phone', durationValue: 30, durationUnit: 'days' } });
+    const device = (pat.json().data as { token: string }).token;
+    const pack = await prisma.gamePack.findUniqueOrThrow({ where: { typeId: 'retro-adventure' } });
+    expect((await download(pack.id, device)).statusCode).toBe(200);
+
+    const user = await prisma.user.findUniqueOrThrow({ where: { email } });
+    expect((await app.inject({ method: 'PATCH', url: `/api/users/${user.id}`, headers: as(admin), payload: { isActive: false } })).statusCode).toBe(200);
+    expect((await download(pack.id, access)).statusCode).toBe(401);
+    expect((await download(pack.id, device)).statusCode).toBe(401);
+    expect((await app.inject({ method: 'GET', url: '/api/game-packs', headers: as(device) })).statusCode).toBe(401);
+
+    // Recovery: reactivated, the device token works again.
+    expect((await app.inject({ method: 'PATCH', url: `/api/users/${user.id}`, headers: as(admin), payload: { isActive: true } })).statusCode).toBe(200);
+    expect((await download(pack.id, device)).statusCode).toBe(200);
+  });
+
+  it('no game-pack route answers a caller who is not signed in (route scan, #162)', async () => {
+    // Every handler of every controller whose path names game-packs, read from Nest's own metadata.
+    const verbs = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'ALL', 'OPTIONS', 'HEAD'];
+    const id = (await prisma.gamePack.findUniqueOrThrow({ where: { typeId: 'retro-adventure' } })).id;
+    const found: string[] = [];
+    for (const moduleRef of app.get(ModulesContainer).values()) {
+      for (const wrapper of moduleRef.controllers.values()) {
+        const type = wrapper.metatype as (new (...args: never[]) => unknown) | null;
+        if (!type) continue;
+        const base = String(Reflect.getMetadata(PATH_METADATA, type) ?? '');
+        if (!base.includes('game-packs')) continue;
+        for (const name of Object.getOwnPropertyNames(type.prototype)) {
+          const handler = type.prototype[name] as unknown;
+          if (name === 'constructor' || typeof handler !== 'function' || Reflect.getMetadata(PATH_METADATA, handler) === undefined) continue;
+          const method = verbs[Reflect.getMetadata(METHOD_METADATA, handler) as number];
+          const sub = String(Reflect.getMetadata(PATH_METADATA, handler)).replace(/^\/|\/$/g, '');
+          const url = `/api/${base.replace(/^\/|\/$/g, '')}${sub ? `/${sub}` : ''}`.replace(':id', id);
+          const res = await app.inject({ method: method as 'GET', url });
+          found.push(`${method} ${url.replace(id, ':id')} ${res.statusCode}`);
+        }
+      }
+    }
+    expect(found.sort()).toEqual(
+      [
+        'DELETE /api/admin/game-packs/:id 401',
+        'GET /api/admin/game-packs 401',
+        'GET /api/game-packs 401',
+        'GET /api/game-packs/:id/download 401',
+        'POST /api/admin/game-packs 401',
+        'POST /api/admin/game-packs/upload 401',
+        'PUT /api/admin/game-packs/:id 401',
+      ].sort(),
+    );
+  });
+
   it('a refused rebuild ends Failed with its code and keeps serving the last good pack', async () => {
     const before = await prisma.gamePack.findUniqueOrThrow({ where: { typeId: 'retro-adventure' } });
     fetcher.answers.set(`${REPO}/archive/broken.zip`, Buffer.from('not a zip'));
@@ -229,6 +321,8 @@ describeIfEnabled('Game packs on the server (#161)', () => {
     expect(res.statusCode).toBe(202);
     const queued = res.json().data as PackView;
     expect(queued).toMatchObject({ id: before.id, status: 'processing', title: 'Uploaded copy' });
+    // While it rebuilds, players keep the last good pack.
+    expect((await download(before.id, player)).statusCode).toBe(200);
     expect([...storage.objects.keys()].some((key) => key.includes('/sources/'))).toBe(true);
 
     const ready = await build(queued);
@@ -250,5 +344,13 @@ describeIfEnabled('Game packs on the server (#161)', () => {
     expect(removed.statusCode).toBe(204);
     expect([...storage.objects.keys()].filter((key) => key.startsWith('game-packs/'))).toEqual([]);
     expect((await app.inject({ method: 'DELETE', url: `/api/admin/game-packs/${before.id}`, headers: as(admin) })).statusCode).toBe(404);
+    expect((await download(before.id, player)).statusCode).toBe(404);
+    expect((await app.inject({ method: 'GET', url: '/api/game-packs', headers: as(player) })).json().data.packs).toEqual([]);
+
+    // A pack that has never built (Processing, no file) is neither listed nor served.
+    const fresh = await app.inject({ method: 'POST', url: '/api/admin/game-packs', headers: as(admin), payload: { typeId: 'retro-adventure', url: REPO } });
+    expect(fresh.statusCode).toBe(202);
+    expect((await app.inject({ method: 'GET', url: '/api/game-packs', headers: as(player) })).json().data.packs).toEqual([]);
+    expect((await download((fresh.json().data as PackView).id, player)).statusCode).toBe(404);
   });
 });

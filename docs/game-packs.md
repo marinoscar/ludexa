@@ -1,6 +1,6 @@
 # Game packs on the server
 
-A **game pack** is a game's files (levels, graphics, sounds) in the pack format the game reads. Some games, Retro Adventure first, ship without their full game files. The server holds one pack per such game: an administrator adds it once, and every invited player's devices download it (#162–#165) and play it offline.
+A **game pack** is a game's files (levels, graphics, sounds) in the pack format the game reads. Some games, Retro Adventure first, ship without their full game files. The server holds one pack per such game: an administrator adds it once, and every invited player's devices download it (see "Player routes") and play it offline.
 
 Decision record: [docs/decisions/game-packs-on-server.md](decisions/game-packs-on-server.md) (epic #158). The pack format, the builder and the checks live in [`packages/game-packs`](../packages/game-packs/README.md), the same code `ludexa retro pack` runs.
 
@@ -9,11 +9,12 @@ Decision record: [docs/decisions/game-packs-on-server.md](decisions/game-packs-o
 | What | Where |
 |---|---|
 | Admin routes `/api/admin/game-packs` | `apps/api/src/game-packs/game-packs.controller.ts` |
+| Player routes `/api/game-packs` (list, download) | `apps/api/src/game-packs/game-packs-player.controller.ts` |
 | Adding, replacing, removing (the row and the stored files) | `apps/api/src/game-packs/game-packs.service.ts` |
 | The build job `game-packs.build` | `apps/api/src/game-packs/game-packs-build.job.ts` |
 | Fetching a Git or `.zip` address (egress guard) | `apps/api/src/game-packs/git-source.ts` |
 | Table `game_packs` | `apps/api/prisma/fragments/game-packs.prisma` |
-| Permissions `game_packs:read`, `game_packs:write` (administrators) | `apps/api/src/game-packs/game-packs.permissions.ts` |
+| Permissions `game_packs:read`, `game_packs:write` (administrators), `game_packs:use` (every player) | `apps/api/src/game-packs/game-packs.permissions.ts` |
 
 The module is mounted only with the storage slice: packs are kept in the deployment's object storage, under `game-packs/`.
 
@@ -79,7 +80,20 @@ All under `/api/admin/game-packs`, administrators only. Adding or replacing answ
 | `PUT /:id` `{ title?, url?, ref? }` | A title alone renames; anything else rebuilds from the (new or saved) address. |
 | `DELETE /:id` | Remove the pack and its files. |
 
-A pack's view never carries a storage key. Players get packs through their own route (#162), never through these.
+A pack's view never carries a storage key. Players get packs through their own routes, below, never through these.
+
+## Player routes
+
+Every signed-in player (permission `game_packs:use`, held by every role). Both the web session's access token and the Android app's device token work. A signed-out, deactivated or revoked caller gets 401.
+
+| Route | What it does |
+|---|---|
+| `GET /api/game-packs` | `{ packs: [{ id, typeId, title, version, sha256, sizeBytes }] }`: every pack with a built file. |
+| `GET /api/game-packs/:id/download` | The pack `.zip`, streamed: `Cache-Control: private, no-store`, `ETag: "<sha256>"`, an attachment. 404 when the pack has no built file. |
+
+- **`version`** goes up by one at every successful build. A device compares it (and `sha256`) with what it holds and downloads only when they differ.
+- **While a rebuild runs, or after one failed,** the last good pack is still listed and served. A pack that never built is neither listed nor served.
+- **There is no download link.** The file is streamed through the route, so each download needs a current session: nothing can be passed on or fetched later without one. No game-pack route answers a caller who is not signed in (`apps/api/test/game-packs.db.spec.ts` scans every route of the module).
 
 ## Rights
 
