@@ -18,7 +18,8 @@ import { bindPlayer } from '../services/players';
 import { useProfiles } from '../services/profiles';
 import { endDeviceBackup, startSyncRuntime } from '../sync/runtime';
 import { safeNext } from './AccountPage';
-import { BackupStatus, Card, PlayerProfiles } from './BackupCards';
+import { BackupStatus, Card, PlayerProfiles, Restoring } from './BackupCards';
+import { needsRestore, restorePlayer } from './restore';
 
 /** How often the page asks the native side whether the browser approval arrived (no network: the native side polls the API). */
 export const PENDING_POLL_MS = 2000;
@@ -205,8 +206,19 @@ export function NativeAccountPage({ bridge }: { bridge: NativeBridge }): ReactEl
     };
   }, [pending, refresh]);
 
+  const [restoring, setRestoring] = useState<{ readonly account: DeviceAccount; skip(): void } | null>(null);
+
   const adopt = useCallback(
     async (next: DeviceAccount) => {
+      // First sign-in of this account here (#139): its backup comes down before the library opens.
+      if (await needsRestore(store, next).catch(() => false)) {
+        const restore = restorePlayer(store, next);
+        setRestoring({ account: next, skip: restore.skip });
+        await restore.done;
+        setRestoring(null);
+        setDeviceAccount(next);
+        return;
+      }
       // The account's own profiles are ready before the device plays as it (#138).
       await bindPlayer(store, next).catch(() => undefined);
       await writeDeviceAccount(store, next).catch(() => undefined);
@@ -258,7 +270,8 @@ export function NativeAccountPage({ bridge }: { bridge: NativeBridge }): ReactEl
     });
 
   let body: ReactElement;
-  if (session === null || deviceAccount === undefined) body = <CircularProgress aria-label="Checking your sign-in" />;
+  if (restoring) body = <Restoring name={restoring.account.displayName ?? 'your account'} onSkip={restoring.skip} />;
+  else if (session === null || deviceAccount === undefined) body = <CircularProgress aria-label="Checking your sign-in" />;
   else if (session.state === 'unavailable') body = <Unavailable />;
   else if (session.state === 'pending')
     body = <Pending userCode={session.userCode} onReopen={signIn} onCancel={() => void act(() => nativeCancelSignIn(bridge))} />;
@@ -275,6 +288,7 @@ export function NativeAccountPage({ bridge }: { bridge: NativeBridge }): ReactEl
         onStop={signOut}
       />
     );
+  else if (deviceAccount === null && !switching) body = <CircularProgress aria-label="Getting ready to play" />;
   else if (switching && (!deviceAccount || deviceAccount.accountId === session.account.accountId))
     body = <SwitchPlayer name={session.account.displayName ?? 'this player'} busy={busy} onSignOut={signOut} />;
   else if (deviceAccount && deviceAccount.accountId !== session.account.accountId)

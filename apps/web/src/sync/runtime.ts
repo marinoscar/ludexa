@@ -25,6 +25,12 @@ export interface StartSyncOptions {
   readonly account: DeviceAccount;
   /** Tests: another transport (the default is the app's HTTP client). */
   readonly transport?: SyncTransport;
+  /**
+   * Whether the app shows this account as the device's player at once (the
+   * default). A restore on a first sign-in (#139) says no: the device plays as
+   * the account only once the download ends or the player skips.
+   */
+  readonly announce?: boolean;
   /** Tests: the triggers' window and document (default the page's). */
   readonly triggerTargets?: { readonly window?: Window; readonly document?: Document };
 }
@@ -51,7 +57,7 @@ export function startSyncRuntime(options: StartSyncOptions): Promise<SyncRuntime
   if (starting !== null && currentAccountId === account.accountId) return starting;
   stopSyncRuntime();
   currentAccountId = account.accountId;
-  setBackupAccount(account);
+  if (options.announce !== false) setBackupAccount(account);
   const mine = ++generation;
   const start = (async () => {
     const deviceId = await deviceIdOf(store).catch(() => crypto.randomUUID());

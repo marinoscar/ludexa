@@ -30,6 +30,14 @@ export function profilesOfAccount(profiles: readonly Profile[], owners: Readonly
   return profiles.filter((profile) => owners[profile.id] === accountId);
 }
 
+/** Whether a profile holds anything a player would miss: a finished game or a game in progress. */
+async function holdsProgress(store: LocalStore, profileId: string): Promise<boolean> {
+  const results = await store.listResults(profileId).catch(() => []);
+  if (results.length > 0) return true;
+  const active = await store.listActiveSessions(profileId).catch(() => ({ sessions: [] }));
+  return active.sessions.length > 0;
+}
+
 /** Links profiles to an account the way backup does (metadata only: the transport is never called). */
 async function link(store: LocalStore, accountId: string, profileIds: readonly string[], uploadExisting: boolean): Promise<void> {
   const unused: SyncTransport = {
@@ -47,6 +55,8 @@ async function link(store: LocalStore, accountId: string, profileIds: readonly s
  * - No other account has a profile on this device: the account also takes
  *   over every profile no account has (the guest's progress, or a profile a
  *   device signed in before #138 never backed up), uploaded on its next backup.
+ *   Once the account already has profiles (restored from its backup, #139),
+ *   only such a profile that holds a game is taken; an empty one is left.
  * - Otherwise, an account with no profile here gets a new one, named after it.
  *
  * The active profile is the remembered one when it is the account's, else its
@@ -55,8 +65,11 @@ async function link(store: LocalStore, accountId: string, profileIds: readonly s
 export async function bindPlayer(store: LocalStore, account: DeviceAccount): Promise<{ profiles: Profile[]; activeId: string }> {
   let all = await store.listProfiles();
   let owners = await profileOwners(store);
-  const guests = all.filter((profile) => owners[profile.id] === undefined);
   const someoneElsePlaysHere = Object.values(owners).some((owner) => owner !== account.accountId);
+  const hasOwn = Object.values(owners).includes(account.accountId);
+  // Once the account has profiles (restored from its backup, #139), an empty guest profile is not worth keeping for it.
+  const guests: Profile[] = [];
+  for (const profile of all) if (owners[profile.id] === undefined && (!hasOwn || (await holdsProgress(store, profile.id)))) guests.push(profile);
   let changed = false;
   if (guests.length > 0 && !someoneElsePlaysHere) {
     // The device's only player takes over the profiles no account has (the guest's progress), uploaded on its next backup.
