@@ -51,6 +51,7 @@ export const RULES = [
   { test: /^scripts\/ci\/check-retro-adventure-build/, jobs: ['build'] },
   { test: /^scripts\/ci\/(android-|check-android|check-apk|check-off|check-upgrade|instrumentation-)/, jobs: [] },
   { test: /^scripts\/ci\/changed-areas/, jobs: ALL },
+  { test: /^scripts\/ci\/warm-chromium/, jobs: E2E },
   { test: /^scripts\/check-cli-docs\.mjs$/, jobs: ['build'] },
   { test: /^scripts\/check-agent-sync\.mjs$/, jobs: ['static'] },
   { test: /^scripts\/check-retro-rights/, jobs: ['static', 'build'] },

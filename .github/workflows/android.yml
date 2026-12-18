@@ -30,6 +30,7 @@ on:
       - '!apps/web/e2e/**'
       - '!games/*/e2e/**'
       - '!scripts/ci/changed-areas*'
+      - '!scripts/ci/warm-chromium*'
   pull_request:
     branches: [main, 'epic/**']
     paths:
@@ -49,6 +50,7 @@ on:
       - '!apps/web/e2e/**'
       - '!games/*/e2e/**'
       - '!scripts/ci/changed-areas*'
+      - '!scripts/ci/warm-chromium*'
   workflow_dispatch:
 
 concurrency:
