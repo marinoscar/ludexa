@@ -162,3 +162,48 @@ Two checks now guard this:
 - A change to a mode setting applies to the next campaign. Display, audio and control changes apply immediately.
 - Free restart in Practice uses the runtime's `restartLevel`; the pause menu's Restart level comes with #93.
 
+## 11. Saves: format, moments, upgrades and recovery (#91)
+
+**The checkpoint.** A campaign save is a level-start checkpoint (spec §8.1), save schema version 3 (`src/campaign/state.ts`). It holds:
+- mode and rules (time limit, guard strength, completion credit);
+- level, health and maximum health to enter it with;
+- active campaign time and whether the clock started;
+- deaths, levels completed and skipped, and the highest level reached;
+- the content pack id and version and the engine build it was played with (`src/runtime/engine-version.ts`);
+- `checkpointKind: 'level-start'`.
+
+The validator refuses any other field and any value out of range: an unknown checkpoint kind, a level past the highest reached, or a content tag that is not short plain text. Nothing of the engine (objects, functions, frames) can reach a save.
+
+**When it is written.** One write per committed change, through the SDK controller:
+- a level starts, a level completes, a death, the end of the campaign;
+- the clock copy (on pause, every 5 s of play, before each campaign event, on leaving);
+- the content binding;
+- the host's own `pagehide` and background flush.
+
+Writes run one at a time, and a burst coalesces. In the unit test, 61 events in a burst made fewer than 10 writes. In the browser, 10 s of play made 2 writes. Nothing is written per frame, and nothing relies on `unload`.
+
+**Upgrades.** `migrateCampaign` upgrades one version at a time: 1 → 2 (time zero, the mode's default rules), then 2 → 3 (unbound content, level start, the current level as the highest). The host rewrites an upgraded save in the current version, under the same record, so there is no duplicate. Fixtures for every version are in `test/fixtures/saves/`.
+
+**Recovery.**
+- **A save from a newer version, or one that fails validation:** the SDK sets it aside (marked abandoned, with its bytes kept) and a new campaign starts. It is never deleted.
+- **A save made with other content** (another pack id or version): it is kept, the engine does not start, and the game names the files it needs. A newer engine build on the same files is recorded and plays, because a level start does not depend on engine internals.
+- **A failed write:** the pause menu says *Not saved*, play goes on, and the next change or Save and exit retries. Save and exit leaves only once the save is confirmed; otherwise it says so, and leaving without saving is the player's choice.
+- **New game:** the host's New game asks before it ends a campaign in progress. No campaign is overwritten silently.
+
+**What Continue says.** The library's Resume card and the game's page show `GameModule.resumeLine` (a new optional SDK field), for example *Classic · Level 2 · 0:30 · Resume from start of level*. The pause menu says *Continue starts again at the beginning of this level.* #92 decides whether anything finer than a level start is offered.
+
+**SDK seam (generic, optional).**
+- `SessionSnapshot.saveStatus` (`saved` | `pending` | `failed`) and `GameController.save()`.
+- On the view: `GameViewProps.saveStatus` and `save`.
+- `GameModule.resumeLine`.
+
+A game that ignores them is unchanged.
+
+**Sync.** Backup sync carries the session as the host stores it: this structured state and no pack bytes. The pack itself is never synced (§3).
+
+**Evidence.**
+- Vitest: `test/saves.test.ts`, `test/pause-save.test.tsx`, and the SDK's controller test.
+- The library e2e, section 12: no per-frame writes; a reload after level 1 resumes at level 2; Saved, then Save and exit; the library line; a campaign made with other files is kept.
+- Android: OFF-03 (force-stop) and OFF-04 (reboot) seed a Classic campaign, Save and exit, and verify that it comes back on the same level with at least its time (`OfflineResumeTest`).
+- A signed in-place upgrade (OFF-07) is #97's.
+

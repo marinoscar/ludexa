@@ -35,6 +35,11 @@
 // 11. TIME-01 (#90): the campaign clock runs at the 80 ms world cadence whatever the display
 //     rate (measured with frames paced at 30 Hz and at up to 120 Hz), stops while hidden, and a
 //     pause and reload resume it where it was: the Classic countdown is never refilled.
+// 12. SAVE-01/SAVE-03 (#91): ten seconds of play write to IndexedDB only a few times (no
+//     per-frame writes); level 1 completed, then a reload with no pause resumes at the start
+//     of level 2; the pause menu says Saved; Save and exit leaves; the library's Resume line
+//     says "Level 2 … Resume from start of level"; a campaign made with other game files is
+//     kept and says which files it needs, never played with the wrong ones.
 // Screenshots go to SHOTS_DIR (default e2e/results/retro-adventure/).
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -704,6 +709,128 @@ try {
     check(paused > 2000 && reloaded >= paused && reloaded - paused < 1500, `a reload resumes the clock where the pause left it (${paused} → ${reloaded} ms): no refill`);
     await pg.screenshot({ path: join(SHOTS, 'clock-resumed.png') });
     await player.close();
+  }
+
+  // 12. Saves (#91). IndexedDB writes are counted by an init script (IDBObjectStore put/add).
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+    await ctx.route('**/*', (route) => (new URL(route.request().url()).origin !== origin ? (offsite.push(route.request().url()), route.abort()) : route.continue()));
+    await ctx.addInitScript(() => {
+      window.__writes = 0;
+      for (const name of ['put', 'add']) {
+        const original = IDBObjectStore.prototype[name];
+        IDBObjectStore.prototype[name] = function (...args) {
+          if (this.name === 'sessions') window.__writes += 1;
+          return original.apply(this, args);
+        };
+      }
+    });
+    const p = await ctx.newPage();
+    p.on('pageerror', (e) => errors.push(String(e)));
+    const hero = async () => JSON.parse((await p.locator('[data-adventure-stage]').getAttribute('data-hero')) || '{}');
+    await p.goto(`${server.base}/play/retro-adventure?mode=classic`);
+    await p.locator('[data-adventure-stage] canvas').waitFor({ timeout: 60000 });
+    await p.waitForFunction(() => Number(document.querySelector('[data-adventure-stage]')?.getAttribute('data-clock-ms') ?? 0) > 0, null, { timeout: 30000 });
+    const w0 = await p.evaluate(() => window.__writes);
+    await p.waitForTimeout(10000);
+    const w1 = await p.evaluate(() => window.__writes);
+    check(w1 - w0 <= 6, `ten seconds of play write the campaign ${w1 - w0} times (the 5 s clock save), never per frame`);
+
+    // Level 1: run right to the exit stairs of the Practice pack's training room, then climb.
+    await p.locator('[data-adventure-stage]').focus();
+    await p.keyboard.down('ArrowRight');
+    await p
+      .waitForFunction(() => {
+        const h = JSON.parse(document.querySelector('[data-adventure-stage]')?.getAttribute('data-hero') || '{}');
+        return h.room === 2 && h.x >= 7;
+      }, null, { timeout: 30000 })
+      .catch(() => undefined);
+    await p.keyboard.up('ArrowRight');
+    await p.waitForTimeout(500);
+    await p.keyboard.down('ArrowUp');
+    await p.waitForTimeout(600);
+    await p.keyboard.up('ArrowUp');
+    const reached = await p.waitForFunction(() => JSON.parse(document.querySelector('[data-adventure-stage]')?.getAttribute('data-hero') || '{}').level === 2, null, { timeout: 30000 }).then(() => true, () => false);
+    check(reached, 'running right and climbing the stairs completes level 1');
+    await p.waitForTimeout(300);
+    // A reload with no pause and no exit: the save made at the level change is what comes back.
+    await p.reload();
+    await p.locator('[data-adventure-stage] canvas').waitFor({ timeout: 60000 });
+    await p.waitForFunction(() => (document.querySelector('[data-adventure-stage]')?.getAttribute('data-hero') || '') !== '', null, { timeout: 30000 });
+    const back = await hero();
+    check(back.level === 2 && back.room !== undefined, `a reload resumes at the start of level 2 (${JSON.stringify(back)})`);
+
+    await p.locator('[data-adventure-stage]').focus();
+    await p.keyboard.press('Escape');
+    const status = p.locator('[data-pause-menu] [data-save-status]');
+    check(await status.waitFor({ timeout: 5000 }).then(() => true, () => false), 'the pause menu says whether the campaign is saved');
+    await p.waitForFunction(() => document.querySelector('[data-pause-menu] [data-save-status]')?.getAttribute('data-save-status') === 'saved', null, { timeout: 5000 }).catch(() => undefined);
+    check((await status.getAttribute('data-save-status')) === 'saved' && /beginning of this level/.test(await status.textContent()), 'it says Saved, and that Continue starts at the beginning of the level');
+    await p.getByRole('button', { name: 'Save and exit' }).click();
+    await p.waitForURL((url) => url.pathname === '/', { timeout: 10000 });
+    const resumeLine = p.getByRole('article', { name: 'Retro Adventure' }).or(p.locator('li', { hasText: 'Resume from start of level' })).first();
+    await p.locator('li', { hasText: 'Retro Adventure' }).first().waitFor({ timeout: 10000 });
+    const line = await p.locator('li', { hasText: 'Resume from start of level' }).first().textContent().catch(() => '');
+    check(/Classic · Level 2 · \d+:\d\d · Resume from start of level/.test(line ?? ''), `Save and exit returns to the library, whose Resume line says where it starts (${(line ?? '').trim()})`);
+    void resumeLine;
+    const writesBeforeTamper = await p.evaluate(() => window.__writes);
+
+    // The same campaign, as if it had been played with other game files: kept, never played.
+    const tampered = await p.evaluate(
+      () =>
+        new Promise((resolve) => {
+          const open = indexedDB.open('ludexa');
+          open.onsuccess = () => {
+            const db = open.result;
+            const tx = db.transaction('sessions', 'readwrite');
+            const store = tx.objectStore('sessions');
+            let changed = 0;
+            store.openCursor().onsuccess = (event) => {
+              const cursor = event.target.result;
+              if (!cursor) return;
+              const row = cursor.value;
+              if (row.gameId === 'retro-adventure' && row.status === 'active') {
+                // The session keeps its state as JSON text: the host's envelope around the game's state.
+                const envelope = JSON.parse(row.stateJson);
+                envelope.game = { ...envelope.game, contentPackId: 'player-pack', contentVersion: '2.0.0' };
+                row.stateJson = JSON.stringify(envelope);
+                cursor.update(row);
+                changed += 1;
+              }
+              cursor.continue();
+            };
+            tx.oncomplete = () => {
+              db.close();
+              resolve(changed);
+            };
+          };
+          open.onerror = () => resolve(-1);
+        }),
+    );
+    check(tampered === 1, `one saved campaign to mark as made with other files (${tampered})`);
+    await p.goto(`${server.base}/play/retro-adventure?mode=classic`);
+    const needs = p.locator('[data-needs-content]');
+    check(await needs.waitFor({ timeout: 30000 }).then(() => true, () => false), 'a campaign made with other game files is not played with these');
+    check(/player-pack/.test(await needs.textContent()) && /2\.0\.0/.test(await needs.textContent()) && /kept/.test(await needs.textContent()), 'it names the files it needs and says the save is kept');
+    check((await p.locator('[data-adventure-stage] canvas').count()) === 0, 'and no engine runs for it');
+    await p.waitForTimeout(1500);
+    const kept = await p.evaluate(
+      () =>
+        new Promise((resolve) => {
+          const open = indexedDB.open('ludexa');
+          open.onsuccess = () => {
+            const req = open.result.transaction('sessions').objectStore('sessions').getAll();
+            req.onsuccess = () => {
+              const rows = req.result.filter((r) => r.gameId === 'retro-adventure' && r.status === 'active');
+              open.result.close();
+              resolve(rows.map((r) => JSON.parse(r.stateJson).game).map((g) => `${g.contentPackId}:${g.level}`));
+            };
+          };
+        }),
+    );
+    check(JSON.stringify(kept) === JSON.stringify(['player-pack:2']), `the save is unchanged on the device (${JSON.stringify(kept)}, ${writesBeforeTamper} writes before)`);
+    await p.screenshot({ path: join(SHOTS, 'needs-content.png') });
+    await ctx.close();
   }
 
   check(errors.length === 0, `no page error (${errors.join(' | ') || 'none'})`);

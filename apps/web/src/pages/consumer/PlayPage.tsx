@@ -279,6 +279,8 @@ function GameRunner({ game }: { game: AnyGameModule }): ReactElement {
             onRestart={(request) => void newGame({ seed: request.seed, options: request.options })}
             onExit={() => void navigate('/')}
             pastResults={pastResults}
+            saveStatus={snapshot.saveStatus}
+            save={() => loaded.session.controller.save()}
           />
         ) : (
           <Box sx={{ flex: 1, display: 'grid', placeItems: 'center' }}>

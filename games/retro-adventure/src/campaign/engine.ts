@@ -1,6 +1,7 @@
 import type { GameEngine } from '@ludexa/game-sdk';
 import { deserializeCampaign, migrateCampaign, serializeCampaign } from './codec';
 import {
+  isContentTag,
   isAdventureMode,
   MAX_ELAPSED_MS,
   rulesFor,
@@ -51,6 +52,11 @@ export const campaignEngine: GameEngine<CampaignState, CampaignAction, CampaignO
       elapsedMs: 0,
       clockStarted: false,
       rules: rulesFor(mode, options.guardStrength),
+      contentPackId: null,
+      contentVersion: null,
+      engineVersion: null,
+      checkpointKind: 'level-start',
+      highestLevel: level,
     };
   },
 
@@ -64,11 +70,23 @@ export const campaignEngine: GameEngine<CampaignState, CampaignAction, CampaignO
       if (elapsedMs === state.elapsedMs && clockStarted === state.clockStarted) return { error: 'unchanged' };
       return { state: { ...state, elapsedMs, clockStarted } };
     }
+    if (action.type === 'contentBound') {
+      if (!isContentTag(action.contentPackId) || !isContentTag(action.contentVersion) || !isContentTag(action.engineVersion)) return { error: 'bad_content' };
+      // A campaign is bound once: another pack never continues it (the view says what it needs).
+      if (state.contentPackId !== null) {
+        return state.contentPackId === action.contentPackId && state.contentVersion === action.contentVersion && state.engineVersion === action.engineVersion
+          ? { error: 'unchanged' }
+          : state.contentPackId === action.contentPackId && state.contentVersion === action.contentVersion
+            ? { state: { ...state, engineVersion: action.engineVersion } }
+            : { error: 'content_mismatch' };
+      }
+      return { state: { ...state, contentPackId: action.contentPackId, contentVersion: action.contentVersion, engineVersion: action.engineVersion } };
+    }
     const moves = state.moves + 1;
     switch (action.type) {
       case 'levelStarted':
         if (!isIntIn(action.level, 1, MAX_LEVEL)) return { error: 'bad_level' };
-        return { state: { ...state, level: action.level, maxHealth: clampMax(action.maxHealth, state.maxHealth), moves } };
+        return { state: { ...state, level: action.level, highestLevel: Math.max(state.highestLevel, action.level), maxHealth: clampMax(action.maxHealth, state.maxHealth), moves } };
       case 'levelCompleted': {
         if (action.level !== state.level || !isIntIn(action.nextLevel, 1, MAX_LEVEL)) return { error: 'bad_level' };
         const maxHealth = clampMax(action.maxHealth, state.maxHealth);
@@ -77,6 +95,7 @@ export const campaignEngine: GameEngine<CampaignState, CampaignAction, CampaignO
           state: {
             ...state,
             level: action.nextLevel,
+            highestLevel: Math.max(state.highestLevel, action.nextLevel),
             health,
             maxHealth,
             levelsCompleted: state.levelsCompleted + (action.skipped ? 0 : 1),

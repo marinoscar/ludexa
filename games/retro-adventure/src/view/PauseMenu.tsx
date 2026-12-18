@@ -1,12 +1,13 @@
 /**
  * The pause menu (#86; #89 adds the controller settings and controller
- * navigation; #93 adds save, restart and the rest of the settings).
+ * navigation; #91 the save status and Save and exit; #93 adds restart and the
+ * rest of the settings).
  * It covers the stage, takes focus on Resume when it opens, keeps Tab inside
  * itself, and Esc resumes (unless the controls editor is waiting for a key,
  * which keeps Esc to cancel). Nothing here reaches the game while it is open:
  * the keyboard source only acts while the game is playing.
  */
-import type { GameTheme } from '@ludexa/game-sdk';
+import type { GameTheme, PersistStatus } from '@ludexa/game-sdk';
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactElement } from 'react';
 import type { KeyBindings } from '../input/bindings';
 import { ControlsEditor } from './ControlsEditor';
@@ -23,14 +24,25 @@ export interface PauseMenuProps {
   readonly touch?: Omit<TouchSettingsProps, 'theme'> & { readonly onMoveControls?: () => void };
   /** The controller settings (#89). */
   readonly gamepad?: Omit<GamepadSettingsProps, 'theme'>;
+  /** Whether the campaign is on the device (#91), from the host. */
+  readonly saveStatus?: PersistStatus;
+  /** Save, then leave only once the save is confirmed (#91); resolves false when it could not be saved. */
+  readonly onSaveAndExit?: () => Promise<boolean>;
 }
+
+const SAVE_TEXT: Record<PersistStatus, string> = {
+  saved: 'Progress saved. Continue starts again at the beginning of this level.',
+  pending: 'Saving…',
+  failed: 'Not saved: this device’s storage is not available. Play goes on, and the game tries again.',
+};
 
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-export function PauseMenu({ theme, bindings, onBindingsChange, onResume, onExit, touch, gamepad }: PauseMenuProps): ReactElement {
+export function PauseMenu({ theme, bindings, onBindingsChange, onResume, onExit, touch, gamepad, saveStatus, onSaveAndExit }: PauseMenuProps): ReactElement {
   const resume = useRef<HTMLButtonElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const [controls, setControls] = useState(false);
+  const [leaving, setLeaving] = useState<'idle' | 'saving' | 'failed'>('idle');
   const c = theme.colors;
 
   useEffect(() => {
@@ -85,12 +97,41 @@ export function PauseMenu({ theme, bindings, onBindingsChange, onResume, onExit,
               Move touch controls
             </button>
           )}
-          {onExit && (
-            <button type="button" onClick={onExit} style={button}>
-              Back to library
+          {onSaveAndExit ? (
+            <button
+              type="button"
+              disabled={leaving === 'saving'}
+              onClick={() => {
+                setLeaving('saving');
+                void onSaveAndExit().then((ok) => setLeaving(ok ? 'idle' : 'failed'));
+              }}
+              style={button}
+            >
+              {leaving === 'saving' ? 'Saving…' : 'Save and exit'}
             </button>
+          ) : (
+            onExit && (
+              <button type="button" onClick={onExit} style={button}>
+                Back to library
+              </button>
+            )
           )}
         </div>
+        {saveStatus && (
+          <p role="status" data-save-status={saveStatus} style={{ margin: 0, color: saveStatus === 'failed' ? c.text : c.muted }}>
+            {SAVE_TEXT[saveStatus]}
+          </p>
+        )}
+        {leaving === 'failed' && (
+          <div role="alert" data-save-exit-failed style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+            <p style={{ margin: 0, flex: 1, minWidth: 200 }}>The game could not be saved, so it did not leave. Try again, or leave without saving the last few seconds.</p>
+            {onExit && (
+              <button type="button" onClick={onExit} style={button}>
+                Leave without saving
+              </button>
+            )}
+          </div>
+        )}
         <div id="adventure-pause-controls" hidden={!controls}>
           {controls && touch && <TouchSettings layout={touch.layout} onChange={touch.onChange} physical={touch.physical} onPhysicalChange={touch.onPhysicalChange} theme={theme} />}
           {controls && <ControlsEditor bindings={bindings} onChange={onBindingsChange} theme={theme} />}

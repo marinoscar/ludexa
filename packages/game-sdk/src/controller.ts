@@ -9,6 +9,13 @@ import { createRng, randomSeed } from './rng';
 
 export type SessionStatus = 'idle' | 'playing' | 'paused' | 'finished' | 'abandoned';
 
+/**
+ * Whether the latest state is on the device: `saved` (the store confirmed it),
+ * `pending` (a change is waiting for its write) or `failed` (the last write
+ * failed and the change is still pending; the next change or `save()` retries).
+ */
+export type PersistStatus = 'saved' | 'pending' | 'failed';
+
 /** What the controller exposes to subscribers. */
 export interface SessionSnapshot<State, Result> {
   readonly status: SessionStatus;
@@ -19,6 +26,7 @@ export interface SessionSnapshot<State, Result> {
   readonly mode: string;
   /** The last revision the store confirmed (0 before the first save). */
   readonly revision: number;
+  readonly saveStatus: PersistStatus;
   readonly activeMs: number;
   readonly background: boolean;
   readonly result: Result | null;
@@ -91,6 +99,11 @@ export interface GameController<State, Action, Result> {
   abandon(options?: { readonly result?: Result | null }): Promise<{ recorded: boolean }>;
   /** Wait until every pending save is written. */
   flush(): Promise<void>;
+  /**
+   * Write the latest state now if it is not on the device yet (a retry after a failed
+   * write, or a game's own "Save and exit"), and say whether it is saved.
+   */
+  save(): Promise<boolean>;
   activeMs(): number;
 }
 
@@ -135,6 +148,7 @@ export function createGameController<State, Action, Options, Result>(
     seed,
     mode,
     revision,
+    saveStatus: persistedVersion >= version ? 'saved' : persistFailed ? 'failed' : 'pending',
     activeMs: active.elapsedMs(),
     background: isBackground,
     result,
@@ -173,8 +187,11 @@ export function createGameController<State, Action, Options, Result>(
         const saved = await store.save(buildSave(), revision);
         revision = saved.revision;
         persistedVersion = target;
+        persistFailed = false;
         notify();
       } catch (error) {
+        persistFailed = true;
+        notify();
         emit({ type: 'persist-failed', error });
         throw error;
       }
@@ -186,6 +203,7 @@ export function createGameController<State, Action, Options, Result>(
   const markDirty = (): void => {
     version += 1;
   };
+  let persistFailed = false;
 
   const requireStarted = (): void => {
     if (sessionId === null || state === null) throw new Error('The session has not started');
@@ -380,6 +398,11 @@ export function createGameController<State, Action, Options, Result>(
     },
 
     flush: () => chain,
+    async save() {
+      if (sessionId === null || state === null) return false;
+      await persist().catch(() => undefined);
+      return persistedVersion >= version;
+    },
     activeMs: () => active.elapsedMs(),
   };
 }

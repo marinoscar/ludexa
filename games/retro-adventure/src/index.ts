@@ -8,6 +8,7 @@
 import type { GameModule } from '@ludexa/game-sdk';
 import { campaignEngine, type CampaignAction, type CampaignOptions, type CampaignResult, type CampaignState } from './campaign/engine';
 import { campaignOptions } from './campaign/mode-settings';
+import { campaignResumeLine } from './campaign/resume-line';
 import { adventureAvailability, noPersonalPack } from './content/availability';
 import { adventureManifest } from './manifest';
 
@@ -20,6 +21,8 @@ export const adventureModule: GameModule<CampaignState, CampaignAction, Campaign
   engine: campaignEngine,
   // The mode's rules come from the profile's settings when the campaign starts (#90).
   defaultOptions: (mode, settings) => campaignOptions(mode, settings),
+  // Where Continue really starts: the start of the saved level (#91).
+  resumeLine: campaignResumeLine,
   availability: () => adventureAvailability(noPersonalPack),
   loadView: () => import('./view/GameView'),
   loadSettingsView: () => import('./view/SettingsView'),

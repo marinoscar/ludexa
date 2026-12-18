@@ -1,3 +1,4 @@
+import type { PersistStatus } from './controller';
 import type { GameEngine } from './engine';
 import type { GameManifest } from './manifest';
 import type { GameResultRecord } from './ports';
@@ -44,6 +45,16 @@ export interface GameViewProps<State, Action> {
    * Optional: a host without results omits it and the view shows none of them.
    */
   readonly pastResults?: () => Promise<readonly GameResultRecord[]>;
+  /**
+   * Whether the game's latest state is on the device (the controller's snapshot), for a
+   * view that shows it (a pause menu's "Saved"). Optional: a host without it omits it.
+   */
+  readonly saveStatus?: PersistStatus;
+  /**
+   * Write the latest state now and resolve whether it is saved (a "Save and exit" that
+   * leaves only once the save is confirmed). Optional, like `saveStatus`.
+   */
+  readonly save?: () => Promise<boolean>;
 }
 
 /** What a view asks of the host's New game (`GameViewProps.onNewGame`). */
@@ -113,6 +124,13 @@ export interface GameModule<State = unknown, Action = unknown, Options = unknown
    * read (the shell then sets it aside; it never deletes it). Pure: no storage.
    */
   readonly summarizeSave?: (save: SaveSummaryInput) => SaveSummary | null;
+  /**
+   * One line the library's Resume card and the game's page show for a saved game in
+   * progress, from the save alone (for example "Classic · Level 2 · 3:05 · Resume from
+   * start of level": where a resume really starts). Null when the save cannot be read;
+   * the card then names the mode. Optional; pure: no storage.
+   */
+  readonly resumeLine?: (save: Omit<SaveSummaryInput, 'activeMs'>) => string | null;
   /**
    * The result of a played attempt the player ends without finishing it (new game,
    * restart), or null when it does not count. The host passes it to the controller's
