@@ -3,6 +3,7 @@ import { useSyncExternalStore, type ReactElement, type ReactNode } from 'react';
 import { Link as RouterLink, useLocation } from 'react-router-dom';
 
 import { BrandLogo } from '../brand/BrandLogo';
+import { ANDROID_APP_HOST } from '../pwa/precacheWorker';
 import { useBackupView } from '../services/backup';
 import { useProfiles } from '../services/profiles';
 
@@ -89,6 +90,17 @@ const opening = (
 );
 
 /**
+ * Inside the Android app (its app-local origin) the gate waits for E03.6 (#140),
+ * which turns it on together with the emulator's offline acceptance tests.
+ * Until then the APK built from the epic branch plays as before. The page's
+ * own code path with a native bridge is the same, and the web e2e suite with a
+ * fake bridge (`e2e/native-account.e2e.mjs`) covers it.
+ */
+export function gateDeferredOnThisOrigin(hostname: string = typeof location === 'undefined' ? '' : location.hostname): boolean {
+  return hostname === ANDROID_APP_HOST;
+}
+
+/**
  * Sign-in required to play (#137, docs/decisions/sign-in-required.md).
  *
  * The decision is local: the device's account (`device.account`, written at
@@ -104,6 +116,7 @@ export function PlayerGate({ children }: { children: ReactNode }): ReactElement 
   const { account, status } = useBackupView();
   const { health } = useProfiles();
   const { pathname } = useLocation();
+  if (gateDeferredOnThisOrigin()) return <>{children}</>;
   if (health === 'unavailable') return <StorageUnavailable />;
   if (account === undefined) return opening;
   if (account === null) return <SignInRequired again={false} />;

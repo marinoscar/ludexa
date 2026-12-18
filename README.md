@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-Ludexa is an extensible, offline-first, advertisement-free gaming platform built with HTML5, TypeScript and [EnterpriseAppBase (EAB)](https://github.com/marinoscar/EnterpriseAppBase). One application brings together a growing library of classic games on Android and the web, with optional cloud synchronization.
+Ludexa is an extensible, offline-first, advertisement-free gaming platform built with HTML5, TypeScript and [EnterpriseAppBase (EAB)](https://github.com/marinoscar/EnterpriseAppBase). One application brings together a growing library of classic games on Android and the web, for invited players: sign in once, then play offline, with progress backed up to your account.
 
 > **Offline is the product, not a fallback.** An installed Android APK must launch and play every included game without internet access, a server, an account or an active login.
 
