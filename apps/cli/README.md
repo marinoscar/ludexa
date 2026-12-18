@@ -25,7 +25,7 @@ export PATH="$HOME/.local/bin:$PATH"
 Check it:
 
 ```bash
-ludexa --version        # e.g. 0.2.0 (platform 0.1.0-next.46)
+ludexa --version        # e.g. 0.2.1 (platform 0.1.0-next.46)
 ```
 
 ### Install a branch or tag
@@ -139,11 +139,11 @@ Nothing to configure:
 
 That is how **Administration → About** and **Settings → About** on any device show which version is live.
 
-| You want | Pass | Result with `main` at 0.2.0 |
+| You want | Pass | Result with `main` at 0.2.1 |
 |---|---|---|
-| The release number exactly as merged | `--no-version-bump` | 0.2.0; no write, no commit, no push |
-| The next patch (default) | nothing | 0.2.1, committed and pushed |
-| A version you choose | `--app-version 0.3.0` | 0.3.0, committed and pushed. It must sort **above** the current version: `--app-version 0.2.0` is refused ("does not sort above the current version") |
+| The release number exactly as merged | `--no-version-bump` | 0.2.1; no write, no commit, no push |
+| The next patch (default) | nothing | 0.2.2, committed and pushed |
+| A version you choose | `--app-version 0.3.0` | 0.3.0, committed and pushed. It must sort **above** the current version: `--app-version 0.2.1` is refused ("does not sort above the current version") |
 
 - **The push needs write access to the repository from the server.** Use a GitHub deploy key with write access for the deploy account, and install with `--repo git@github.com:marinoscar/ludexa.git`.
 - **A failed push is a warning, not a failure.** The deployment keeps its new version, and the server's checkout is reset to match the repository, so the next update bumps from there.
@@ -155,6 +155,9 @@ That is how **Administration → About** and **Settings → About** on any devic
 ### `ludexa` (no arguments)
 
 In a terminal, opens the menu: install, update and status of a deployment, sign-in, and Android. Every screen has a command below.
+
+- **Deploy → Install asks every environment value.** That includes the database, JWT and cookie secrets, the encryption key, Google sign-in and the admin email; "Review every variable" asks all of them. The screen reads its questions from `infra/compose/.env.example`, so when you open the menu outside a Ludexa checkout (for example from `$HOME` on a server), the CLI runs it from its own checkout (`~/.ludexa/app`) to find that file (#130). Before 0.2.1, the screen asked only 7 questions there and the install stopped with every essential value missing.
+- Subcommands never change folder: their paths are relative to where you typed them.
 
 ### `deploy doctor`
 
