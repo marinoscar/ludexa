@@ -1,7 +1,7 @@
 // #94: the picture's fit, full screen and the wake lock.
 import { describe, expect, it, vi } from 'vitest';
 import { createWakeLock, enterFullscreen } from '../src/view/screen';
-import { fitStage, INTEGER_KEEP } from '../src/view/viewport';
+import { controlsPlacement, fitStage, INTEGER_KEEP } from '../src/view/viewport';
 
 describe('fitStage (#94)', () => {
   it('keeps 8:5 and never exceeds the box', () => {
@@ -101,5 +101,58 @@ describe('full screen and the wake lock (#94)', () => {
     await Promise.resolve();
     await Promise.resolve();
     expect(refusing.held).toBe(false);
+  });
+});
+
+describe('controlsPlacement (#188)', () => {
+  // The default controls: a 184 px column beside, a 180 px row below; 136 px of page bars.
+  const metrics = { columnWidth: 184, rowHeight: 180 };
+  const at = (w: number, h: number, dpr = 1) => controlsPlacement({ width: w - 16, height: h - 80 - 44, ...metrics, topRowHeight: 56, dpr });
+
+  it('puts the controls below on upright and near-square screens', () => {
+    expect(at(360, 640, 3)).toBe('below');
+    expect(at(390, 844, 3)).toBe('below');
+    expect(at(768, 1024, 2)).toBe('below');
+    // An unfolded foldable in the browser: about 690 × 600 CSS px.
+    expect(at(690, 600, 2.6)).toBe('below');
+    // A 4:3 tablet on its side: below still leaves the larger picture.
+    expect(at(1024, 768, 2)).toBe('below');
+  });
+
+  it('puts them beside on wide screens', () => {
+    expect(at(844, 390, 3)).toBe('beside');
+    expect(at(1440, 900, 1)).toBe('beside');
+    expect(at(3840, 2160, 1)).toBe('beside');
+  });
+
+  it('always picks the arrangement with the larger picture', () => {
+    for (const [w, h] of [
+      [360, 640],
+      [690, 600],
+      [900, 1000],
+      [1024, 768],
+      [1440, 900],
+      [3840, 2160],
+    ] as const) {
+      const width = w - 16;
+      const height = h - 124;
+      const beside = fitStage(width - 2 * (metrics.columnWidth + 8), height - 56).width;
+      const below = fitStage(width, height - metrics.rowHeight - 8).width;
+      expect(controlsPlacement({ width, height, ...metrics, topRowHeight: 56 })).toBe(below > beside ? 'below' : 'beside');
+    }
+  });
+
+  it('with no controls shown, the picture fills the area (beside, zero-width columns)', () => {
+    expect(controlsPlacement({ width: 1904, height: 944, columnWidth: 0, rowHeight: 0 })).toBe('beside');
+    expect(fitStage(3840 - 16, 2160 - 136, 1).width).toBeGreaterThan(3000);
+  });
+});
+
+describe('controlsMetrics (#188)', () => {
+  it('matches the default layout, and takes no space when the controls are hidden', async () => {
+    const { controlsMetrics } = await import('../src/input/touch-controller');
+    const { DEFAULT_TOUCH_LAYOUT } = await import('../src/input/touch-layout');
+    expect(controlsMetrics(DEFAULT_TOUCH_LAYOUT, true)).toEqual({ columnWidth: 184, rowHeight: 180 });
+    expect(controlsMetrics(DEFAULT_TOUCH_LAYOUT, false)).toEqual({ columnWidth: 0, rowHeight: 0 });
   });
 });

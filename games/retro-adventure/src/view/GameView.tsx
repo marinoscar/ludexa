@@ -53,7 +53,7 @@ import { PRACTICE_PACK_ID, practicePackManifest, practicePackSource } from '../c
 import { personalPackSource, sharedPersonalStore } from '../content/personal';
 import type { PackSource } from '../runtime/pack';
 import { createInputCore, type InputCore } from '../input/core';
-import { heroContext, TouchController, type HeroContext } from '../input/touch-controller';
+import { controlsMetrics, heroContext, TouchController, type HeroContext } from '../input/touch-controller';
 import { withoutPositions } from '../input/touch-layout';
 import { BINDINGS_SETTING, parseBindings, serializeBindings, type KeyBindings } from '../input/bindings';
 import { keyLabel } from '../input/key-labels';
@@ -68,9 +68,10 @@ import type { AdventureRuntime } from '../runtime/adapter';
 import { guessDevice } from './HelpPanel';
 import { PauseMenu } from './PauseMenu';
 import { CUE_MS, cueFor } from './sound-cues';
-import { STAGE_CSS, STAGE_RESERVED_PX, stageBoxStyle } from './stage';
+import { stageBelowPx, STAGE_CSS, STAGE_RESERVED_PX, stageBoxStyle } from './stage';
 import { createWakeLock, enterFullscreen, exitFullscreen } from './screen';
 import { useStageFit } from './useStageFit';
+import { TOP_ROW_PX, useControlsPlacement } from './useControlsPlacement';
 import { useLayoutMap } from './ControlsEditor';
 import { usePadSettings } from './usePadSettings';
 import { useTouchControls } from './useTouchControls';
@@ -112,7 +113,12 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
   const [fullscreen, setFullscreen] = useState(false);
   const [fullscreenRefused, setFullscreenRefused] = useState(false);
   // Full screen has no app bar: only the touch controls' top row (or a margin) is reserved.
-  const fit = useStageFit(fitBox, fullscreen ? (touch ? 72 : 16) : STAGE_RESERVED_PX);
+  const baseReserved = fullscreen ? (touch ? 72 : 16) : STAGE_RESERVED_PX;
+  // Touch controls beside or below the picture, whichever leaves it larger (#188).
+  const metrics = controlsMetrics(tc.layout, touch && !tc.hidden && tc.layout.style !== 'gestures');
+  const below = stageBelowPx(touch);
+  const placement = useControlsPlacement(touch && state.status === 'playing', metrics, baseReserved - TOP_ROW_PX + below);
+  const fit = useStageFit(fitBox, placement === 'below' ? below + metrics.rowHeight + 8 : below, fullscreen ? 8 : null);
   // The campaign's latest level start, for a recovery after a lost picture (#94).
   const latest = useRef(state);
   latest.current = state;
@@ -143,6 +149,9 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
   lessonsRef.current = lessons;
   const [roomAgain, setRoomAgain] = useState(false);
   const [cue, setCue] = useState<string | null>(null);
+  /** The server's game, by title, when this campaign still plays the practice levels (#187). */
+  const [practiceOffer, setPracticeOffer] = useState<string | null>(null);
+  const [switchQuestion, setSwitchQuestion] = useState<string | null>(null);
   const cuesOn = useRef(false);
 
   useEffect(() => {
@@ -276,6 +285,15 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
         }
         const { manifest } = choice.pack;
         packSource = choice.pack.source;
+        // A campaign started on the practice levels before the game files arrived keeps
+        // playing them; say so and offer the full game (#187). Training is always practice.
+        if (manifest.contentPackId === PRACTICE_PACK_ID && entry.current.mode !== 'training') {
+          void PACKS.personal()
+            .then((personal) => {
+              if (personal && !runtime.destroyed) setPracticeOffer(personal.manifest.title?.trim() || 'The full game');
+            })
+            .catch(() => undefined);
+        }
         // Which pack plays, for the checks that play the game (an id, never a file's content).
         container.setAttribute('data-pack', manifest.contentPackId);
         lastLevel = Math.max(...manifest.levels.map((l) => l.number));
@@ -542,7 +560,7 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
       }}
     >
       {editing && (
-        <div role="region" aria-label="Move touch controls" data-touch-editor style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, width: '100%', maxWidth: 960 }}>
+        <div role="region" aria-label="Move touch controls" data-touch-editor style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, width: '100%', }}>
           <p style={{ margin: 0, flex: 1, minWidth: 200 }}>Drag the direction pad and the Jump and Action buttons to where your thumbs rest.</p>
           <button type="button" onClick={() => tc.setLayout(withoutPositions(tc.layout, tc.key))} style={{ ...button, background: c.surface, color: c.text, border: `1px solid ${c.muted}` }}>
             Reset positions
@@ -553,7 +571,7 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
         </div>
       )}
       {touch && tc.offer && !editing && (
-        <div role="status" data-touch-offer style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, width: '100%', maxWidth: 960 }}>
+        <div role="status" data-touch-offer style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, width: '100%', }}>
           <p style={{ margin: 0, flex: 1, minWidth: 200 }}>A keyboard or controller is in use. Hide the touch controls?</p>
           <button type="button" onClick={() => tc.answerOffer(true)} style={button}>
             Hide touch controls
@@ -576,6 +594,7 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
           onLayoutChange={tc.setLayout}
           hidden={tc.hidden}
           onShow={tc.show}
+          placement={placement}
         >
           {stage}
         </TouchController>
@@ -583,7 +602,7 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
         stage
       )}
       {training && !finished && phase.kind === 'playing' && (
-        <section aria-label="Training" data-training style={{ width: '100%', maxWidth: 960, display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <section aria-label="Training" data-training style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 4 }}>
           <p role="status" data-lesson-next={nextLesson?.id ?? 'done'} style={{ margin: 0, fontWeight: 600 }}>
             {nextLesson
               ? `${nextLesson.title}: ${fillControls(nextLesson.how, names)}`
@@ -608,6 +627,33 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
       <p id="adventure-keys-hint" style={{ margin: 0, color: c.muted, fontSize: 14, display: phase.kind === 'playing' && !finished && !touch ? 'block' : 'none' }}>
         {hint}
       </p>
+      {practiceOffer && !finished && !editing && onNewGame && (
+        <div role="status" data-practice-offer style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, width: '100%' }}>
+          <p style={{ margin: 0, flex: 1, minWidth: 200 }}>{switchQuestion ?? `You're on the practice levels. ${practiceOffer} is ready on this device.`}</p>
+          {switchQuestion === null ? (
+            <button
+              type="button"
+              onClick={() => {
+                const question = campaignNewGameQuestion(state);
+                if (question) setSwitchQuestion(question);
+                else newCampaign();
+              }}
+              style={button}
+            >
+              Start {practiceOffer}
+            </button>
+          ) : (
+            <>
+              <button type="button" onClick={() => setSwitchQuestion(null)} style={{ ...button, background: c.surface, color: c.text, border: `1px solid ${c.muted}` }}>
+                Keep practising
+              </button>
+              <button type="button" onClick={newCampaign} style={button}>
+                Start {practiceOffer}
+              </button>
+            </>
+          )}
+        </div>
+      )}
       {phase.kind === 'loading' && !finished && <p role="status">Loading…</p>}
       {phase.kind === 'recovering' && (
         <p role="status" data-recovering>

@@ -1,4 +1,4 @@
-export type { GameManifest, GameMode } from './manifest';
+export type { GameManifest, GameMode, GameTile } from './manifest';
 export type { GameEngine, GameEvent, ReduceAccepted, ReduceRefused, ReduceResult } from './engine';
 export { InvalidStateError, decodeState, isRefused } from './engine';
 export type { Rng } from './rng';

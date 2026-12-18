@@ -40,6 +40,7 @@ export const counterManifest: GameManifest = {
   modes: [{ id: 'classic', label: 'Classic' }],
   offline: true,
   description: 'Counts.',
+  tile: { svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 9"/>', alt: 'A blank tile.' },
   theme: {
     id: 'counter',
     mode: 'light',

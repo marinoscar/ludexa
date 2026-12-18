@@ -9,9 +9,12 @@ import { savedGameLine } from '../../services/saveSummary';
 import { playPath, useActiveSessions } from '../../services/sessions';
 import { relativeTime } from '../../services/time';
 import { GameCard } from './GameCard';
+import { GameTile } from './GameTile';
+import { useGameTitle } from './useGameAvailability';
 
 function ResumeCard({ session }: { session: GameSession }): ReactElement | null {
   const game = getGame(session.gameId);
+  const name = useGameTitle(game);
   if (!game) return null;
   const { manifest } = game;
   const c = manifest.theme.colors;
@@ -19,10 +22,13 @@ function ResumeCard({ session }: { session: GameSession }): ReactElement | null 
   return (
     <Card component="li" variant="outlined" sx={{ listStyle: 'none', display: 'flex', alignItems: 'stretch', overflow: 'hidden' }}>
       <Box aria-hidden sx={{ width: 8, flexShrink: 0, bgcolor: c.primary }} />
+      <Box sx={{ display: 'flex', alignItems: 'center', pl: 2 }}>
+        <GameTile manifest={manifest} width={96} />
+      </Box>
       <CardContent sx={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap', '&:last-child': { pb: 2 } }}>
         <Box sx={{ flex: 1, minWidth: 160 }}>
           <Typography variant="subtitle1" component="h3" sx={{ fontWeight: 700 }}>
-            {manifest.name}
+            {name}
           </Typography>
           <Typography variant="body2" color="text.secondary">
             {savedGameLine(game, session) ?? mode} · last played {relativeTime(session.updatedAt)}
@@ -33,7 +39,7 @@ function ResumeCard({ session }: { session: GameSession }): ReactElement | null 
           to={playPath(manifest.id, session.mode)}
           variant="contained"
           disableElevation
-          aria-label={`Resume ${manifest.name}, ${mode}`}
+          aria-label={`Resume ${name}, ${mode}`}
           sx={{ minHeight: 48, minWidth: 112 }}
         >
           Resume

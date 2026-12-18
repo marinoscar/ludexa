@@ -12,6 +12,14 @@ export interface GameMode {
  * What a game declares about itself (VISION §5.2). The registry validates it
  * at build time (`defineRegistry`).
  */
+/** A game's tile picture (#189). */
+export interface GameTile {
+  /** Inline SVG markup, 16:9, original art; never a link to anything outside the game. */
+  readonly svg: string;
+  /** What the picture shows, for screen readers. */
+  readonly alt: string;
+}
+
 export interface GameManifest {
   /** Stable, kebab-case, never reused, never renamed: saves and results key on it. */
   readonly id: string;
@@ -34,6 +42,11 @@ export interface GameManifest {
   readonly theme: GameTheme;
   /** One or two sentences for the library card. */
   readonly description: string;
+  /**
+   * The game's tile on the home page (#189): original art bundled with the game, as
+   * SVG markup (no remote URL: it shows offline), and the words that describe it.
+   */
+  readonly tile: GameTile;
   /** Defaults to 1. */
   readonly minPlayers?: number;
 }

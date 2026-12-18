@@ -1,4 +1,5 @@
 import type { GameManifest, GameTheme } from '@ludexa/game-sdk';
+import { tile } from './tile';
 import { ADVENTURE_MODES, GAME_ID, SAVE_SCHEMA_VERSION } from './campaign/engine';
 
 /**
@@ -31,5 +32,6 @@ export const adventureManifest: GameManifest = {
   offline: true,
   theme: adventureTheme,
   description: 'A cinematic platformer of traps, gates and sword fights. Practice levels included; the campaign plays once your server has its game files.',
+  tile,
   minPlayers: 1,
 };

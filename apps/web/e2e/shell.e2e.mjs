@@ -147,6 +147,15 @@ async function viewportRun(browser, base, viewport) {
   await page.goto(`${base}/`);
   await page.locator('article[data-game-id="test-game"]').waitFor();
   const layout = await checkLayout(page, `${tag} library`);
+  // #189: every game card carries its tile picture, loaded from the bundle.
+  const tiles = await page.evaluate(() => {
+    const cards = [...document.querySelectorAll('article[data-game-id]')];
+    return cards.map((card) => {
+      const img = card.querySelector('img[data-game-tile]');
+      return { id: card.getAttribute('data-game-id'), ok: Boolean(img && img.complete && img.naturalWidth > 0 && img.getBoundingClientRect().height > 40) };
+    });
+  });
+  check(tiles.length >= 3 && tiles.every((t) => t.ok), `${tag}: every game card shows its tile (${tiles.map((t) => `${t.id}:${t.ok ? 'ok' : 'missing'}`).join(', ')})`);
   await shot(page, { path: join(SHOTS, `${tag}-library.png`), fullPage: true });
 
   await page.getByRole('link', { name: 'Play Tally' }).click();

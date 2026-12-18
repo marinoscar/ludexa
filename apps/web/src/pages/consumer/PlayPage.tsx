@@ -15,6 +15,7 @@ import { syncAchievements } from '../../services/statistics';
 import { useProfiles } from '../../services/profiles';
 import { focusStyles, SkipLink } from '../../shell/ConsumerShell';
 import { GameNotFound } from './GameDetailsPage';
+import { useGameTitle } from './useGameAvailability';
 
 export const STORAGE_FAILURE_NOTICE = "Progress can't be saved on this device right now.";
 
@@ -53,6 +54,7 @@ export function PlayPage(): ReactElement {
 
 function GameRunner({ game }: { game: AnyGameModule }): ReactElement {
   const { manifest } = game;
+  const name = useGameTitle(game);
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const asked = params.get('mode');
@@ -227,7 +229,7 @@ function GameRunner({ game }: { game: AnyGameModule }): ReactElement {
           <ArrowBackRounded />
         </IconButton>
         <Typography component="p" sx={{ flex: 1, minWidth: 0, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          {manifest.name}
+          {name}
           {modeLabel && (
             <Box component="span" sx={{ color: c.muted, fontWeight: 400 }}>
               {' · '}
@@ -304,7 +306,7 @@ function GameRunner({ game }: { game: AnyGameModule }): ReactElement {
           />
         ) : (
           <Box sx={{ flex: 1, display: 'grid', placeItems: 'center' }}>
-            <CircularProgress aria-label={`Loading ${manifest.name}`} sx={{ color: c.primary }} />
+            <CircularProgress aria-label={`Loading ${name}`} sx={{ color: c.primary }} />
           </Box>
         )}
       </Box>

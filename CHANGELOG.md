@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-18
+
+### Fixed
+
+- **Play opens the right game** (#187). Once the server has a game's files, the library card, the Resume card, the play screen and the details page use the game's own name (for example **Prince of Persia**). A game started earlier on the built-in practice levels says so: **"Practice levels · Classic …"**, and its play screen offers **Start Prince of Persia** in one tap. A new game always uses the server's files.
+
+### Changed
+
+- **The game area grows with the screen** (#188). The 960 px limit is gone: the picture fills the space it has, from a phone to a 4K screen. On touch screens the controls sit beside the picture in landscape and below it in portrait, on tablets and on foldables, whichever leaves the bigger picture. Solitaire's cards grow on large screens too.
+
+### Added
+
+- **A tile picture for every game** (#189). Each game in the library, on the Resume card and on its details page now has its own picture, bundled with the app so it shows offline. A new game must declare one (`tile` in its manifest).
+
+### Upgrade notes
+
+- No new environment variables and no migration. `ludexa deploy update` is all it takes.
+
 ## [0.5.0] - 2026-12-18
 
 ### Added

@@ -1,0 +1,10 @@
+/**
+ * The game's tile on the home page (#189): original art, drawn for Ludexa, bundled with
+ * the game so it shows offline.
+ */
+import type { GameTile } from '@ludexa/game-sdk';
+
+export const tile: GameTile = {
+  svg: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 180\" shape-rendering=\"crispEdges\"><rect width=\"320\" height=\"180\" fill=\"#14121f\"/><g fill=\"#2b2742\"><rect x=\"0\" y=\"0\" width=\"320\" height=\"28\"/><rect x=\"0\" y=\"140\" width=\"320\" height=\"40\"/></g><g fill=\"#3a3557\"><rect x=\"8\" y=\"6\" width=\"44\" height=\"16\"/><rect x=\"58\" y=\"6\" width=\"44\" height=\"16\"/><rect x=\"108\" y=\"6\" width=\"44\" height=\"16\"/><rect x=\"158\" y=\"6\" width=\"44\" height=\"16\"/><rect x=\"208\" y=\"6\" width=\"44\" height=\"16\"/><rect x=\"258\" y=\"6\" width=\"54\" height=\"16\"/></g><path d=\"M196 140V72a34 34 0 0 1 68 0v68z\" fill=\"#0b0a12\"/><path d=\"M196 140V72a34 34 0 0 1 68 0v68\" fill=\"none\" stroke=\"#3a3557\" stroke-width=\"6\"/><g><rect x=\"60\" y=\"54\" width=\"8\" height=\"22\" fill=\"#6b5a3a\"/><rect x=\"58\" y=\"48\" width=\"12\" height=\"8\" fill=\"#8a7550\"/><path d=\"M64 26c-8 10-9 16-4 22h8c5-6 4-12-4-22z\" fill=\"#f2b544\"/><path d=\"M64 34c-4 6-4 10-1 14h2c3-4 3-8-1-14z\" fill=\"#fff1c4\"/><circle cx=\"64\" cy=\"40\" r=\"34\" fill=\"#f2b544\" opacity=\".08\"/></g><g><rect x=\"132\" y=\"58\" width=\"12\" height=\"12\" fill=\"#f5f1e6\"/><rect x=\"128\" y=\"70\" width=\"20\" height=\"34\" fill=\"#2f8fc0\"/><rect x=\"128\" y=\"104\" width=\"8\" height=\"34\" fill=\"#2f8fc0\"/><rect x=\"140\" y=\"104\" width=\"8\" height=\"34\" fill=\"#2f8fc0\"/><rect x=\"148\" y=\"78\" width=\"26\" height=\"4\" fill=\"#c9c1dd\"/><rect x=\"146\" y=\"74\" width=\"4\" height=\"12\" fill=\"#f2b544\"/></g><rect x=\"0\" y=\"138\" width=\"320\" height=\"6\" fill=\"#b0956a\"/><rect x=\"280\" y=\"128\" width=\"20\" height=\"10\" fill=\"#f2b544\"/></svg>",
+  alt: "A hero with a sword in a torch-lit stone hall, beside a dark archway.",
+};

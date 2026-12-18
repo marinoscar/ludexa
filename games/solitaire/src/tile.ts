@@ -1,0 +1,10 @@
+/**
+ * The game's tile on the home page (#189): original art, drawn for Ludexa, bundled with
+ * the game so it shows offline.
+ */
+import type { GameTile } from '@ludexa/game-sdk';
+
+export const tile: GameTile = {
+  svg: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 180\"><defs><radialGradient id=\"f\" cx=\"50%\" cy=\"40%\" r=\"75%\"><stop offset=\"0\" stop-color=\"#1f7a5a\"/><stop offset=\"1\" stop-color=\"#0b3f2e\"/></radialGradient></defs><rect width=\"320\" height=\"180\" fill=\"url(#f)\"/><g stroke=\"#0b2a20\" stroke-width=\"1.5\"><g transform=\"rotate(-16 160 170)\"><rect x=\"118\" y=\"38\" width=\"72\" height=\"100\" rx=\"8\" fill=\"#fbf7ee\"/><text x=\"128\" y=\"62\" font-family=\"Georgia,serif\" font-size=\"20\" font-weight=\"700\" fill=\"#1a1a1a\" stroke=\"none\">K</text><path d=\"M154 92l10 14-10 14-10-14z\" fill=\"#1a1a1a\" stroke=\"none\"/></g><g transform=\"rotate(-4 160 170)\"><rect x=\"124\" y=\"34\" width=\"72\" height=\"100\" rx=\"8\" fill=\"#fbf7ee\"/><text x=\"134\" y=\"58\" font-family=\"Georgia,serif\" font-size=\"20\" font-weight=\"700\" fill=\"#c8312f\" stroke=\"none\">Q</text><path d=\"M160 104c-14-10-18-16-18-22 0-6 5-10 10-10 4 0 7 3 8 6 1-3 4-6 8-6 5 0 10 4 10 10 0 6-4 12-18 22z\" fill=\"#c8312f\" stroke=\"none\"/></g><g transform=\"rotate(9 160 170)\"><rect x=\"130\" y=\"34\" width=\"72\" height=\"100\" rx=\"8\" fill=\"#fbf7ee\"/><text x=\"140\" y=\"58\" font-family=\"Georgia,serif\" font-size=\"20\" font-weight=\"700\" fill=\"#1a1a1a\" stroke=\"none\">A</text><path d=\"M166 74c-14 14-20 20-20 27 0 6 5 10 10 10 4 0 7-2 8-5l-3 12h10l-3-12c1 3 4 5 8 5 5 0 10-4 10-10 0-7-6-13-20-27z\" fill=\"#1a1a1a\" stroke=\"none\"/></g></g><g fill=\"#f4c542\" opacity=\".9\"><rect x=\"22\" y=\"22\" width=\"40\" height=\"56\" rx=\"6\"/><rect x=\"258\" y=\"22\" width=\"40\" height=\"56\" rx=\"6\"/></g><g fill=\"#0b3f2e\" opacity=\".55\"><rect x=\"28\" y=\"28\" width=\"28\" height=\"44\" rx=\"3\"/><rect x=\"264\" y=\"28\" width=\"28\" height=\"44\" rx=\"3\"/></g></svg>",
+  alt: "Three playing cards, a king, a queen and an ace, fanned on green felt.",
+};

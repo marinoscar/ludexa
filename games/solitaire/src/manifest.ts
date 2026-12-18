@@ -1,4 +1,5 @@
 import type { GameManifest, GameTheme } from '@ludexa/game-sdk';
+import { tile } from './tile';
 import { SAVE_SCHEMA_VERSION } from './engine/game';
 import type { SolitaireOptions } from './engine/types';
 
@@ -50,5 +51,6 @@ export const solitaireManifest: GameManifest = {
   offline: true,
   theme: solitaireFelt,
   description: 'Klondike: build the four foundations from Ace to King. Draw 1 or draw 3.',
+  tile,
   minPlayers: 1,
 };

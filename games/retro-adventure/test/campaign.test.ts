@@ -78,8 +78,8 @@ describe('the game module', () => {
     expect(await adventureModule.availability!()).toEqual({ label: 'Practice levels included · Game files not on this device yet', ready: false });
     expect(await adventureAvailability(async () => true)).toEqual({ label: 'Ready offline · your game files are on this device', ready: true });
     expect(await adventureAvailability(async () => Promise.reject(new Error('locked')))).toMatchObject({ ready: false });
-    // #145: an imported pack's own title names the card on this device.
-    expect(await adventureAvailability(async () => 'Prince of Persia')).toEqual({ label: 'Prince of Persia · Ready offline on this device', ready: true });
+    // #145: an imported pack's own title names the card on this device (#187: and its title).
+    expect(await adventureAvailability(async () => 'Prince of Persia')).toEqual({ label: 'Prince of Persia · Ready offline on this device', ready: true, title: 'Prince of Persia' });
     expect(await adventureAvailability(async () => null)).toMatchObject({ ready: false });
   });
 });

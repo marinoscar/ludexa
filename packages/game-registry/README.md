@@ -7,7 +7,7 @@ import { getGame, listGames, registry } from '@ludexa/game-registry';
 import { defineRegistry, RegistryError, gameManifestSchema, moduleProblems } from '@ludexa/game-registry';
 ```
 
-- `defineRegistry(modules)` validates at import time and throws `RegistryError` with every problem: duplicate ids, a manifest that fails `gameManifestSchema` (zod: kebab-case ids, semver version, integer `saveSchemaVersion` ≥ 1, at least one mode with unique kebab ids, `offline: true`, a description, `#RRGGBB` theme colors), a theme that fails the brand contrast rule (`themeProblems` of `@ludexa/game-sdk`), an engine missing a method, a missing `loadView`.
+- `defineRegistry(modules)` validates at import time and throws `RegistryError` with every problem: duplicate ids, a manifest that fails `gameManifestSchema` (zod: kebab-case ids, semver version, integer `saveSchemaVersion` ≥ 1, at least one mode with unique kebab ids, `offline: true`, a description, `#RRGGBB` theme colors, a `tile` whose `svg` is an inline `<svg>` of at most 32 KB with no remote `href`/`src` and whose `alt` is not empty), a theme that fails the brand contrast rule (`themeProblems` of `@ludexa/game-sdk`), an engine missing a method, a missing `loadView`.
 - `getGame(id)` returns the module or `undefined`; `listGames()` returns every module in registration order.
 
 Tests: `npm run test:unit --workspace=@ludexa/game-registry`; types: `npm run check:types --workspace=@ludexa/game-registry`.
@@ -26,7 +26,7 @@ The fixture tree `test/fixtures/arch-violations` holds one of each forbidden imp
 
 1. Create `games/<id>` as the workspace `@ludexa/game-<id>` (copy `games/test-game`): `package.json` with `test:unit` and `check:types`, a `tsconfig.json`, and a dependency on `@ludexa/game-sdk` only (plus `@ludexa/game-ui` and bundled libraries).
 2. Write the engine (`GameEngine`): pure, seeded through the given `Rng`, `deserialize` through `decodeState` with a full `validate`.
-3. Write the manifest: a new, permanent kebab-case id; semver version; `saveSchemaVersion: 1`; modes; `offline: true`; a description; the game's own `GameTheme` from the brand doc's roles that passes `assertThemeContrast`.
+3. Write the manifest: a new, permanent kebab-case id; semver version; `saveSchemaVersion: 1`; modes; `offline: true`; a description; the game's own `GameTheme` from the brand doc's roles that passes `assertThemeContrast`; and a `tile` (`src/tile.ts`): an original 16:9 SVG drawn for this game, never art from another game, with alt text. The library card, the resume card and the details page show it (#189).
 4. Write the view as a component of `GameViewProps<State, Action>` and export the module: `{ manifest, engine, defaultOptions?, loadView: () => import('./view') }` as the default export.
 5. Test legal and illegal actions, the end states, deterministic replay (same seed and actions, same state), the save codec (round trip, invalid payloads refused, every older schema version migrated) and a full session through `createGameController` with `@ludexa/game-sdk/testing`.
 6. Register it: one import and one entry in `packages/game-registry/src/games.ts`, and add `@ludexa/game-<id>` to this package's dependencies.

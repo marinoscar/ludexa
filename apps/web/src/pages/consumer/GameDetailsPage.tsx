@@ -11,6 +11,8 @@ import { useProfiles } from '../../services/profiles';
 import { playPath, useActiveSessions } from '../../services/sessions';
 import { loadSettingsPort, type LoadedSettingsPort } from '../../services/settingsPort';
 import { savedGameLine } from '../../services/saveSummary';
+import { GameTile } from './GameTile';
+import { useGameTitle } from './useGameAvailability';
 import { relativeTime } from '../../services/time';
 
 /** A game's page: what it is, its modes, and Play or Resume per mode. */
@@ -18,6 +20,7 @@ export function GameDetailsPage(): ReactElement {
   const { gameId = '' } = useParams();
   const game = getGame(gameId);
   const { sessions } = useActiveSessions(gameId);
+  const name = useGameTitle(game);
   const navigate = useNavigate();
   /** The mode whose saved game the player asked to replace (#93), while the question is open. */
   const [replacing, setReplacing] = useState<{ id: string; label: string; line: string } | null>(null);
@@ -32,8 +35,11 @@ export function GameDetailsPage(): ReactElement {
         </Button>
       </Box>
       <Paper variant="outlined" sx={{ bgcolor: c.ground, color: c.text, borderColor: c.divider, p: { xs: 2, sm: 3 } }}>
+        <Box sx={{ maxWidth: 480, mb: 2, borderRadius: 1, overflow: 'hidden' }}>
+          <GameTile manifest={manifest} />
+        </Box>
         <Typography variant="h4" component="h1" sx={{ color: c.text }}>
-          {manifest.name}
+          {name}
         </Typography>
         <Typography sx={{ color: c.muted, mt: 1 }}>{manifest.description}</Typography>
         <Stack direction="row" spacing={1} sx={{ mt: 2 }}>
@@ -50,7 +56,7 @@ export function GameDetailsPage(): ReactElement {
               variant="outlined"
               sx={{ minHeight: 48, color: c.text, borderColor: c.muted }}
             >
-              {manifest.name} statistics
+              {name} statistics
             </Button>
           )}
         </Stack>
@@ -76,7 +82,7 @@ export function GameDetailsPage(): ReactElement {
                   <Button
                     onClick={() => setReplacing({ id: mode.id, label: mode.label, line: savedGameLine(game, active) ?? 'In progress' })}
                     aria-haspopup="dialog"
-                    aria-label={`New game of ${manifest.name}, ${mode.label}`}
+                    aria-label={`New game of ${name}, ${mode.label}`}
                     sx={{ minHeight: 48 }}
                   >
                     New game
@@ -87,7 +93,7 @@ export function GameDetailsPage(): ReactElement {
                   to={playPath(manifest.id, mode.id)}
                   variant="contained"
                   disableElevation
-                  aria-label={`${active ? 'Resume' : 'Play'} ${manifest.name}, ${mode.label}`}
+                  aria-label={`${active ? 'Resume' : 'Play'} ${name}, ${mode.label}`}
                   sx={{ minHeight: 48, minWidth: 112 }}
                 >
                   {active ? 'Resume' : 'Play'}
