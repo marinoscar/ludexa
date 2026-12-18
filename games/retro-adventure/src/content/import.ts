@@ -16,7 +16,7 @@
  * leftovers some systems add (`__MACOSX/`, `.DS_Store`) are skipped, never stored.
  */
 import { isSafePackPath, PACK_LIMITS, PackManifestError, parsePackManifest, webCryptoSha256, type PackManifest, type Sha256 } from './manifest';
-import { levelMapPath, REQUIRED_ASSETS } from './required-assets';
+import { levelMapPath, provides, REQUIRED_ASSETS } from './required-assets';
 import { listZip, readZipEntry, ZipError, type ZipEntry, type ZipLimits } from './zip';
 
 export type PackImportErrorCode =
@@ -171,7 +171,7 @@ export async function validatePackArchive(archive: Uint8Array, options: Validate
     const listed = new Set(manifest.files.map((f) => f.path));
     for (const path of byPath.keys()) if (path !== 'pack.json' && !listed.has(path)) throw new PackImportError(isSafePackPath(path) ? 'unexpected_file' : 'unsafe_path', path);
     const needed = [...REQUIRED_ASSETS, ...manifest.levels.map((l) => levelMapPath(l.number))];
-    for (const path of needed) if (!listed.has(path)) throw new PackImportError('missing_file', path);
+    for (const path of needed) if (!provides(listed, path)) throw new PackImportError('missing_file', path);
     for (const f of manifest.files) if (!byPath.has(f.path)) throw new PackImportError('missing_file', f.path);
 
     const files = new Map<string, Uint8Array>();

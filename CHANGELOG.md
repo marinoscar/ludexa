@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-18
+
+### Added
+
+- **`ludexa retro pack`** (#145): builds the Retro Adventure import file from your own copy of the PrinceJS game files, on your computer. Import it in the game (Settings → Game files) to play the original campaign offline. The library card then shows the pack's title, for example "Prince of Persia". Nothing is uploaded.
+
+### Fixed
+
+- **Retro Adventure import accepts the original game's MP3 sounds** (#145). It required the practice pack's WAV names, so a real pack was refused although the engine plays MP3.
+
 ## [0.2.1] - 2026-12-18
 
 ### Fixed
