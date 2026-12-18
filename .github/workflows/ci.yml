@@ -255,6 +255,11 @@ jobs:
         run: |
           npm install --prefix "$GITHUB_WORKSPACE/../pw" --no-save --no-package-lock playwright@1.63.0
           "$GITHUB_WORKSPACE/../pw/node_modules/.bin/playwright" install --with-deps --no-shell chromium
+      # Chromium's first launch on a fresh runner can fail its first screenshot ("Unable to capture
+      # screenshot"); every such CI failure was the first suite's first shot (#148). Launch it once here.
+      - name: Warm up Chromium (headful, xvfb)
+        if: steps.need.outputs.run == 'true'
+        run: xvfb-run -a -s "-screen 0 1920x1080x24" node scripts/ci/warm-chromium.mjs
       - name: Build the web app
         if: steps.need.outputs.run == 'true' && matrix.build
         run: npm run build --workspace=web

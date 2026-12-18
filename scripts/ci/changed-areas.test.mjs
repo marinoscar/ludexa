@@ -48,6 +48,10 @@ test('CI, the lockfile and unknown paths run everything', () => {
   }
 });
 
+test('the Chromium warm-up runs the browser suites only', () => {
+  assert.deepEqual(on(classify(['scripts/ci/warm-chromium.mjs'])), JOBS.filter((j) => j.startsWith('e2e-')).sort());
+});
+
 test('areas add up', () => {
   assert.deepEqual(on(classify(['apps/api/src/x.ts', 'games/solitaire/src/y.ts'])), ['build', 'db', 'e2e-shell', 'e2e-solitaire', 'e2e-solitaire-play', 'static', 'unit']);
 });
