@@ -232,6 +232,32 @@ class NativeSession(
     /** `POST /api/sync/push` with [body] (a JSON object, forwarded as is: the server validates it). */
     fun push(body: JsonObject): SyncCallResult = call("POST", "/api/sync/push", body.toString())
 
+    /** `GET /api/game-packs` (E04, #165): the server's packs, with the device token. */
+    fun listPacks(): SyncCallResult = call("GET", "/api/game-packs", null)
+
+    /**
+     * Downloads pack [packId]'s file to [dest] with the device token (E04, #165), through
+     * [downloader] (streamed; the token stays here). The same session rules as a sync call: a
+     * 401 ends the session, no network is `offline`.
+     */
+    @Synchronized
+    fun downloadPack(packId: String, dest: java.io.File, downloader: PackDownloader, maxBytes: Long): SyncCallResult {
+        val api = origin ?: return SyncCallResult.Failed("unauthorized")
+        val signedIn = state() as? SessionState.SignedIn ?: return SyncCallResult.Failed("unauthorized")
+        renewIfDue(api)?.let { return it }
+        val stored = store.read()
+        val token = stored?.token ?: return SyncCallResult.Failed("unauthorized")
+        if (stored.accountId != signedIn.account.accountId) return SyncCallResult.Failed("unauthorized")
+        val status = try {
+            downloader.download(api.url("/api/game-packs/$packId/download"), bearer(token), dest, maxBytes)
+        } catch (_: IOException) {
+            return SyncCallResult.Failed("offline")
+        }
+        if (status in 200..299) return SyncCallResult.Ok(kotlinx.serialization.json.JsonObject(emptyMap()))
+        if (status == 401) end(stored)
+        return SyncCallResult.Failed(kindOfStatus(status), status)
+    }
+
     /** `GET /api/sync/pull`. */
     fun pull(since: Long, limit: Int, clientSchemaVersion: Int): SyncCallResult =
         call("GET", "/api/sync/pull?since=$since&limit=$limit&clientSchemaVersion=$clientSchemaVersion", null)

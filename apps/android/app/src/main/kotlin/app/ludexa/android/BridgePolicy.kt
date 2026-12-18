@@ -28,6 +28,15 @@ sealed interface BridgeCommand {
 
     /** `sync.pull`. */
     data class Pull(val since: Long, val limit: Int, val clientSchemaVersion: Int) : BridgeCommand
+
+    /** `packs.list`: the server's game packs (E04, #165). */
+    data object PacksList : BridgeCommand
+
+    /** `packs.fetch`: download one pack, check its sha256, serve it on the app-local origin. */
+    data class PacksFetch(val packId: String, val sha256: String) : BridgeCommand
+
+    /** `packs.clear`: delete the downloaded file once the page stored the pack. */
+    data object PacksClear : BridgeCommand
 }
 
 /** The result of one web-to-native message. */
@@ -60,6 +69,9 @@ sealed interface BridgeOutcome {
  * | `session.state`, `session.signIn`, `session.cancelSignIn`, `session.signOut` | | `{"type":"session","state":...}` ([sessionReply]) |
  * | `sync.push` | `body` (object) | `{"type":"sync","ok":...}` ([syncReply]) |
  * | `sync.pull` | `since`, `limit`, `clientSchemaVersion` (integers) | `{"type":"sync","ok":...}` |
+ * | `packs.list` | | `{"type":"packs","ok":...}` ([packsReply]) |
+ * | `packs.fetch` | `packId` (id), `sha256` (64 hex) | `{"type":"packs","ok":true,"data":{"url":"/__packs/<sha256>.zip"}}` |
+ * | `packs.clear` | | `{"type":"packs","ok":true}` |
  *
  * Any other key or type is refused: there is no general native call, no file access and no way
  * to read the token from JavaScript (no `addJavascriptInterface` anywhere in the app).
@@ -85,6 +97,9 @@ object BridgePolicy {
         "session.signOut" to emptySet(),
         "sync.push" to setOf("body"),
         "sync.pull" to setOf("since", "limit", "clientSchemaVersion"),
+        "packs.list" to emptySet(),
+        "packs.fetch" to setOf("packId", "sha256"),
+        "packs.clear" to emptySet(),
     )
 
     fun handle(message: String?, sourceOrigin: String, isMainFrame: Boolean): BridgeOutcome {
@@ -128,6 +143,13 @@ object BridgePolicy {
                 val version = obj.long("clientSchemaVersion")?.takeIf { it in 1..10_000 } ?: return reject("bad_field", id)
                 BridgeCommand.Pull(since, limit.toInt(), version.toInt())
             }
+            "packs.list" -> BridgeCommand.PacksList
+            "packs.fetch" -> {
+                val packId = obj.string("packId")?.takeIf { NativePacks.PACK_ID.matches(it) } ?: return reject("bad_field", id)
+                val sha256 = obj.string("sha256")?.takeIf { NativePacks.SHA256.matches(it) } ?: return reject("bad_field", id)
+                BridgeCommand.PacksFetch(packId, sha256)
+            }
+            "packs.clear" -> BridgeCommand.PacksClear
             else -> return reject("unknown_type", id)
         }
         return BridgeOutcome.Run(id, command)
@@ -185,6 +207,21 @@ object BridgePolicy {
         }
     }
 
+    /** The answer to a `packs.*` operation (E04, #165), in the same terms as [syncReply]. */
+    fun packsReply(id: String, result: SyncCallResult): String = envelope("packs", id) {
+        when (result) {
+            is SyncCallResult.Ok -> {
+                put("ok", true)
+                put("data", result.data)
+            }
+            is SyncCallResult.Failed -> {
+                put("ok", false)
+                put("kind", result.kind)
+                result.status?.let { put("status", it) }
+            }
+        }
+    }
+
     /** A sign-in that could not start (offline, server down): the page shows it quietly. */
     fun failureReply(id: String, code: String): String = envelope("error", id) { put("code", code) }
 
@@ -194,6 +231,9 @@ object BridgePolicy {
             put("displayName", account.displayName)
         }
     }
+
+    private fun JsonObject.string(key: String): String? =
+        (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
 
     private fun JsonObject.long(key: String): Long? =
         (this[key] as? JsonPrimitive)?.takeIf { !it.isString }?.longOrNull

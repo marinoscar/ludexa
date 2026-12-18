@@ -31,7 +31,11 @@ class AssetResponse(
  * - `/api` and `/api/...` answer at once with a local `503` JSON: the bundled app has no
  *   server, and the EAB client code that calls it must fail fast, never hang.
  */
-class WebAssetResponder(private val source: AssetSource) {
+class WebAssetResponder(
+    /** A downloaded game pack by file name (`<sha256>.zip`, E04 #165), or `null`. */
+    private val packs: (String) -> InputStream? = { null },
+    private val source: AssetSource,
+) {
 
     fun respond(requestPath: String): AssetResponse {
         val path = requestPath.trimStart('/')
@@ -40,6 +44,10 @@ class WebAssetResponder(private val source: AssetSource) {
             return notFound()
         }
         if (segments.first() == "api") return apiUnavailable()
+        if (segments.first() == NativePacks.SERVE_PREFIX) {
+            val stream = if (segments.size == 2) packs(segments[1]) else null
+            return stream?.let { AssetResponse(200, "OK", "application/zip", null, commonHeaders() + mapOf("Cache-Control" to "no-store"), it) } ?: notFound()
+        }
 
         val last = segments.last()
         if (path.isEmpty() || !last.contains('.')) return index()

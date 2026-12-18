@@ -1,7 +1,6 @@
 import { useEffect } from 'react';
 
 import { readDeviceAccount, setBackupAccount } from '../services/backup';
-import { isNativeApp } from '../native/bridge';
 import { useProfiles } from '../services/profiles';
 
 /** How long after the library renders backup may start: never on the launch path. */
@@ -29,13 +28,12 @@ export function SyncBoot(): null {
         void import('./runtime')
           .then(({ startSyncRuntime }) => startSyncRuntime({ store, account }))
           .catch(() => undefined);
-        // The server's game packs (E04, #164). The Android app fetches them natively (#165).
-        if (!isNativeApp())
-          void import('../packs/runtime')
-            .then(({ startPackSync }) => {
-              if (live) startPackSync();
-            })
-            .catch(() => undefined);
+        // The server's game packs (E04, #164; in the Android app through the bridge, #165).
+        void import('../packs/runtime')
+          .then(({ startPackSync }) => {
+            if (live) startPackSync();
+          })
+          .catch(() => undefined);
       };
       const timer = setTimeout(() => {
         if (typeof window.requestIdleCallback === 'function') {
