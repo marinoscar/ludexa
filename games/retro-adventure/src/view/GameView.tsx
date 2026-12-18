@@ -48,7 +48,10 @@ import { HIGHEST_LEVEL_SETTING, readHighestLevel } from '../campaign/mode-settin
 import { campaignNewGameQuestion, formatCampaignTime } from '../campaign/resume-line';
 import { LESSONS, lessonFor, readLessons, TRAINING_DONE_SETTING, TRAINING_LESSONS_SETTING, trainingComplete } from '../campaign/training';
 import { controlNames, fillControls } from '../input/controls-guide';
-import { practicePackManifest, practicePackSource } from '../content/bundled';
+import { activePack, type PackChoice } from '../content/active-pack';
+import { PRACTICE_PACK_ID, practicePackManifest, practicePackSource } from '../content/bundled';
+import { personalPackSource, sharedPersonalStore } from '../content/personal';
+import type { PackSource } from '../runtime/pack';
 import { createInputCore, type InputCore } from '../input/core';
 import { heroContext, TouchController, type HeroContext } from '../input/touch-controller';
 import { withoutPositions } from '../input/touch-layout';
@@ -73,6 +76,16 @@ import { usePadSettings } from './usePadSettings';
 import { useTouchControls } from './useTouchControls';
 import { audioMixOf, flashingReduced } from './presentation';
 import { usePresentation } from './usePresentation';
+
+/** The practice pack (bundled) and the owner's import (this device), as pack choices (#96). */
+const PACKS = {
+  practice: async (): Promise<PackChoice> => ({ manifest: await practicePackManifest(), source: practicePackSource }),
+  personal: async (): Promise<PackChoice | null> => {
+    const store = sharedPersonalStore();
+    const manifest = await store.manifest();
+    return manifest ? { manifest, source: async () => personalPackSource(manifest, store) } : null;
+  },
+};
 
 type Phase = { kind: 'loading' } | { kind: 'playing' } | { kind: 'recovering' } | { kind: 'error'; message: string } | { kind: 'needsContent'; packId: string; version: string };
 
@@ -115,6 +128,7 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
     rules: state.rules,
     contentPackId: state.contentPackId,
     contentVersion: state.contentVersion,
+    mode: state.mode,
   });
   const servicesRef = useRef(services);
   servicesRef.current = services;
@@ -135,9 +149,13 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
     if (finished) return;
     const container = host.current;
     if (!container) return;
+    let packSource: (() => Promise<PackSource>) | null = null;
     const runtime = createAdventureRuntime({
       container,
-      loadPack: async () => preparePack(await practicePackSource()),
+      loadPack: async () => {
+        if (!packSource) throw new Error('no pack chosen');
+        return preparePack(await packSource());
+      },
       mount: mountLegacySession,
     });
     const input = createInputCore();
@@ -247,16 +265,21 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
     const clockTimer = window.setInterval(() => {
       if (playing.current) syncClock();
     }, 5000);
-    void practicePackManifest()
-      .then((manifest) => {
-        lastLevel = Math.max(...manifest.levels.map((l) => l.number));
-        const { level, health, maxHealth, elapsedMs, clockStarted, rules, contentPackId, contentVersion } = entry.current;
+    void activePack(entry.current, entry.current.mode, PACKS)
+      .then((choice) => {
+        if (runtime.destroyed) return;
         // A campaign plays only with the content it was started with; its save is kept either way.
-        if (contentPackId !== null && (contentPackId !== manifest.contentPackId || contentVersion !== manifest.contentVersion)) {
+        if (choice.kind === 'needsContent') {
           runtime.destroy();
-          setPhase({ kind: 'needsContent', packId: contentPackId, version: contentVersion ?? '' });
+          setPhase({ kind: 'needsContent', packId: choice.packId, version: choice.version });
           return;
         }
+        const { manifest } = choice.pack;
+        packSource = choice.pack.source;
+        // Which pack plays, for the checks that play the game (an id, never a file's content).
+        container.setAttribute('data-pack', manifest.contentPackId);
+        lastLevel = Math.max(...manifest.levels.map((l) => l.number));
+        const { level, health, maxHealth, elapsedMs, clockStarted, rules } = entry.current;
         void dispatchRef.current({ type: 'contentBound', contentPackId: manifest.contentPackId, contentVersion: manifest.contentVersion, engineVersion: ENGINE_VERSION });
         return runtime.start({
           timed: rules.timeLimitMs !== null,
@@ -615,7 +638,7 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
       )}
       {finished && (
         <div role="status" style={{ textAlign: 'center' }}>
-          <p>{state.status === 'won' ? 'You finished the practice levels.' : 'Time ran out.'}</p>
+          <p>{state.status === 'won' ? (state.contentPackId === null || state.contentPackId === PRACTICE_PACK_ID ? 'You finished the practice levels.' : 'You finished the campaign.') : 'Time ran out.'}</p>
           {!state.rules.credit && state.status === 'won' && <p style={{ color: c.muted, margin: 0 }}>Practice runs do not count as a finished campaign.</p>}
           {onExit && (
             <button type="button" onClick={onExit} style={button}>

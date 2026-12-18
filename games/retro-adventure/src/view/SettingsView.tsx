@@ -4,7 +4,7 @@
  * controls (#88, `touch.layout`, `touch.physicalInput`), the controller (#89,
  * `gamepad.bindings`, `gamepad.deadZone`) and the controls test, which needs no
  * campaign; the modes (#90: Relaxed's guard strength, Practice's level).
- * #93 adds sound and display (`sound.*`, `display.*`); #95 How to play.
+ * #93 adds sound and display (`sound.*`, `display.*`); #95 How to play; #96 your game files.
  */
 import type { GameSettingsViewProps } from '@ludexa/game-sdk';
 import { useState, type ReactElement } from 'react';
@@ -13,6 +13,7 @@ import { parseTouchLayout, TOUCH_LAYOUT_SETTING, type TouchLayout } from '../inp
 import { ControlsEditor } from './ControlsEditor';
 import { ControlsTest } from './ControlsTest';
 import { GamepadSettings } from './GamepadSettings';
+import { GameFilesSettings } from './GameFilesSettings';
 import { guessDevice, HelpPanel } from './HelpPanel';
 import { useLayoutMap } from './ControlsEditor';
 import { ModeSettings } from './ModeSettings';
@@ -62,6 +63,8 @@ export function AdventureSettingsView({ settings, theme, manifest, onClose }: Ga
           Close
         </button>
       </div>
+      <GameFilesSettings theme={theme} />
+      <hr style={{ border: 0, borderTop: `1px solid ${c.divider}`, margin: '16px 0' }} />
       <HelpPanel theme={theme} keys={bindings} pad={pad.bindings} layout={layout} device={device} title="How to play" />
       <hr style={{ border: 0, borderTop: `1px solid ${c.divider}`, margin: '16px 0' }} />
       <ControlsEditor bindings={bindings} onChange={change} theme={theme} />

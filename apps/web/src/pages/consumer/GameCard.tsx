@@ -91,6 +91,17 @@ export function GameCard({ game }: { game: AnyGameModule }): ReactElement {
         >
           Play
         </Button>
+        {availability?.action && !availability.ready && game.loadSettingsView && (
+          <Button
+            component={RouterLink}
+            to={`/games/${encodeURIComponent(manifest.id)}?settings=open`}
+            variant="outlined"
+            data-availability-action
+            sx={{ minHeight: 48, color: c.text, borderColor: c.muted }}
+          >
+            {availability.action.label}
+          </Button>
+        )}
         <Link
           component={RouterLink}
           to={`/games/${encodeURIComponent(manifest.id)}`}

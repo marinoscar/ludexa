@@ -12,6 +12,9 @@ import type { PackSource } from '../runtime/pack';
 
 import packUrl from '../../fixtures/pack-original/pack.json?url';
 
+/** The bundled practice pack's id (`fixtures/pack-original/pack.json`; a test pins it). */
+export const PRACTICE_PACK_ID = 'ludexa-practice';
+
 const ROOT = '../../fixtures/pack-original/';
 const files = import.meta.glob('../../fixtures/pack-original/assets/**/*', { query: '?url', import: 'default', eager: true }) as Record<string, string>;
 

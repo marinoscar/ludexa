@@ -347,3 +347,43 @@ A finished or failed game does not handle Back, so it leaves. In a browser, the 
   - `window.ludexaBack()` pausing, then closing the menu, and not handled outside a game;
   - screenshots at three sizes.
 - **Unverified** until #99: Back on a real Android device. The emulator job covers the bridge only through the web app.
+
+## 16. Importing your own game files (#96)
+
+The owner's lawfully held game files arrive as a local `.zip` in the pack format (game README, "Pack format"). Decisions:
+
+- **Local file only.** A file picker in the game's settings sheet, opened from the library card's *Import your game files* (the SDK's `GameAvailability.action`, which opens the sheet with `?settings=open`). There is no URL, no download, nothing fetched from another site, and no handling of DRM.
+- **Data, never code.**
+  - Validation reads bytes and runs none: a strict ZIP reader (`src/content/zip.ts`), the manifest schema, a closed list of file types, content headers, and size and hash checks.
+  - Inflation uses the platform's `DecompressionStream`, so no new dependency is added.
+  - The checks run in a same-origin module worker, which the existing CSP's `worker-src 'self'` already allows. **No CSP or WebView setting changed (SEC-01).**
+- **Hostile archives refused, with closed codes:**
+  - traversal (`..`, absolute, drive, backslash), links, ZIP64, spanning, encryption;
+  - more than 1000 files, 16 MiB a file or 256 MiB in all, or a ratio above 200:1;
+  - inflated output past the declared size (the inflater stops there);
+  - scripts and pages, unlisted or missing files, wrong sizes or hashes, mislabelled content, a PNG larger than 4096 × 4096.
+- **Device storage, apart from Ludexa's data.**
+  - The game's own IndexedDB database `ludexa-retro-adventure-packs` is the device's, shared by its profiles like the bundled practice pack. Each profile's progress stays its own.
+  - Backup, export and cloud sync read Ludexa's database only. `apps/web/src/__tests__/retroPackExclusion.test.ts` proves neither a backup export nor a sync push carries a pack byte.
+  - Site data outlives PWA and APK upgrades. The upgrade test with a saved campaign is #97's.
+- **Atomic and honest.**
+  - The new files and the pack record are written in one transaction that also clears the old pack, so a refused write (quota) leaves the previous pack whole.
+  - The label is *Ready offline* only when the record is complete and every file is present.
+  - Every read is checked against its hash again.
+  - `navigator.storage.persist()` is asked for after an import, and a refusal changes nothing.
+- **Which pack plays** (`src/content/active-pack.ts`):
+  - Training always plays the practice pack.
+  - A saved campaign plays the pack and version it started with, or asks for those files and keeps the save.
+  - A new campaign plays the import when there is one, else the practice levels.
+
+**Evidence.**
+- Vitest:
+  - `test/import.test.ts` (21 tests, on archives built in the test from the cleared fixture pack): a valid import, each refusal, storage, a failed save keeping the previous pack, a tampered stored file, quota, and the pack choice;
+  - `apps/web/src/__tests__/retroPackExclusion.test.ts`.
+- `apps/web/e2e/retro-adventure-import.e2e.mjs`, headful, with the browser offline for the import:
+  - the worker is used;
+  - four hostile archives are refused in plain words with the import kept;
+  - Ready offline after a reload;
+  - a Classic campaign on the imported pack;
+  - removal.
+- **Unverified** until #97 and #99: the import on an Android device or emulator in airplane mode, and storage persistence across an APK upgrade.

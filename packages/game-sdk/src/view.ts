@@ -190,6 +190,11 @@ export interface GameAvailability {
   readonly label: string;
   /** True when every mode plays with what is on this device. */
   readonly ready: boolean;
+  /**
+   * A button the card shows that opens the game's settings sheet on its page (#96: "Import
+   * your game files"). Only for a game with `loadSettingsView`.
+   */
+  readonly action?: { readonly label: string };
 }
 
 /** The mode and options a host opens a game with (`newGameSetup`). */

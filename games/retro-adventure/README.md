@@ -54,6 +54,8 @@ any restricted file.
 | `apps/web/e2e/retro-adventure-screen.e2e.mjs` | UX-01 (#94), headful: six screen sizes, rotation and folding without a restart, full screen, the wake lock, sound after a key and with the network off and closed after exit, a lost WebGL picture recovered on canvas from the checkpoint. |
 | `src/campaign/training.ts`, `src/input/controls-guide.ts`, `src/view/HelpPanel.tsx`, `src/view/sound-cues.ts` | #95: the Training mode's lessons (ticked from the engine's action, kept per profile), Help and How to play generated from the player's bindings on keyboard, touch or controller, with the game's limits, and optional sound text cues. |
 | `apps/web/e2e/retro-adventure-training.e2e.mjs` | UX-02 (#95), headful: the lessons ticked by real key presses and kept, a sound shown as text, Help while paused, and Back (`window.ludexaBack`) pausing and closing the menu. |
+| `src/content/zip.ts`, `import.ts`, `import.worker.ts`, `import-pack.ts`, `personal-store.ts`, `personal.ts`, `active-pack.ts`, `required-assets.ts`, `src/view/GameFilesSettings.tsx` | #96: the offline import of your own game files (a strict ZIP reader, data-only checks in a worker, one-transaction storage in the game's own database, the pack a game plays), and its settings section. |
+| `apps/web/e2e/retro-adventure-import.e2e.mjs` | OFF-04 (#96), headful: the import offline, checked in a worker; traversal, bomb, script and wrong-hash archives refused in plain words with the imported files kept; Ready offline after a reload; a Classic campaign on the imported pack; removal. |
 | `e2e/keyboard.e2e.mjs` | IN-01: real key presses through the keyboard source and the input core reach the hero (run, jump, running jump, careful step with either Shift, taps, remap, pause, focus loss), and a text field, Tab or a Ctrl shortcut never does. |
 
 ## Commands
@@ -78,6 +80,59 @@ and its animation tables are reduced: running, turning, stepping, jumping,
 stooping, climbing out through an exit and dying are there; ledge grabs,
 climbing and sword fights are not. Fidelity is checked only against an
 owner's own import, locally (#98).
+
+## Pack format: importing your own game files (#96)
+
+The campaign plays from game files you own, imported from a local `.zip`: open the game's settings (or **Import your game files** on its library card) and choose the file. There is no address field and no download, and the import works with no network. The files stay on this device, in the game's own IndexedDB database (`ludexa-retro-adventure-packs`). They are never uploaded, synced or put in a backup or export.
+
+The archive holds a `pack.json` and the files it lists, at its root or inside one folder:
+
+```text
+my-pack.zip
+├── pack.json
+└── assets/
+    ├── anims/kid.json …
+    ├── font/prince.fnt, font/prince_0.png
+    ├── gfx/kid.png, gfx/kid.json …
+    ├── maps/level1.json … level<N>.json   (one per level pack.json lists)
+    ├── music/*.wav
+    └── sfx/*.wav
+```
+
+`pack.json` is the format the bundled practice pack uses. See `fixtures/pack-original/pack.json`: the same fields, with `"kind": "personal"`.
+
+```json
+{
+  "format": "ludexa-retro-pack/1",
+  "contentPackId": "my-pack",
+  "contentVersion": "1.0.0",
+  "title": "My game files",
+  "kind": "personal",
+  "levels": [{ "number": 1, "name": "Level 1" }],
+  "files": [{ "path": "assets/gfx/kid.png", "bytes": 12345, "sha256": "<64 hex digits>" }]
+}
+```
+
+**Rules** (`src/content/import.ts`, `src/content/zip.ts`; each refusal is said in plain words, and the previous files stay as they were):
+
+- **What may be in it:**
+  - Every file the engine needs (`src/content/required-assets.ts`: the practice pack's files, apart from its maps) and a map for each level listed.
+  - Every file in the archive is listed, and every listed file is in the archive.
+  - Types are only `png`, `json`, `fnt`, `wav`, `ogg`, `mp3`, under `assets/`. A script or a web page (`js`, `html`, `svg`, …) is refused anywhere in the archive.
+- **Checks on each file:**
+  - Each file's size and SHA-256 match `pack.json`.
+  - Each file is what its name says: a PNG header (at most 4096 × 4096), a WAV, Ogg or MP3 header, JSON that parses, or a text font. Nothing is run or shown as a page.
+- **Archive limits:**
+  - At most 1000 files, 16 MiB per file and 256 MiB in all.
+  - No ZIP64, split archive, password, link, absolute path, `..`, or backslash.
+  - An archive that expands more than 200:1, or past the sizes it declares, is refused.
+- **How it runs:**
+  - The checks run in a worker (`src/content/import.worker.ts`), and in the page only where a worker cannot start.
+  - The files are stored in one transaction: a full device stores nothing.
+  - The game is **Ready offline** only after a complete import.
+  - Every read is checked against its hash again, so a changed file never plays.
+
+A campaign plays the pack it started with: removing or replacing the files keeps the saved campaign, and it plays again when the same files are imported.
 
 ## Where assets come from
 

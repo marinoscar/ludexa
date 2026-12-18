@@ -13,11 +13,13 @@ describe('Retro Adventure in the library', () => {
     await freshStore();
     renderConsumer('/');
     const card = await screen.findByRole('article', { name: 'Retro Adventure' });
-    const line = await within(card).findByText('Practice levels included · Import your game files');
+    const line = await within(card).findByText('Practice levels included · Game files not imported');
     expect(line).toHaveAttribute('data-availability', 'needs-files');
     expect(within(card).queryByText(/offline ready/i)).toBeNull();
     expect(within(card).getByRole('link', { name: 'Play Retro Adventure' })).toHaveAttribute('href', expect.stringContaining('retro-adventure'));
     expect(within(card).getByRole('link', { name: 'About Retro Adventure' })).toHaveAttribute('href', '/games/retro-adventure');
+    // #96: the card offers the import, which opens the game's settings sheet on its page.
+    expect(within(card).getByRole('link', { name: 'Import your game files' })).toHaveAttribute('href', '/games/retro-adventure?settings=open');
   });
 
   it('gives the other games no availability line', async () => {

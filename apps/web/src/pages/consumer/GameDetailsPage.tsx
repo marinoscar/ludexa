@@ -5,7 +5,7 @@ import { Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, Dial
 import { getGame, type AnyGameModule } from '@ludexa/game-registry';
 import { createGameSettings, type GameSettings, type GameSettingsViewProps } from '@ludexa/game-sdk';
 import { useEffect, useState, type ComponentType, type ReactElement } from 'react';
-import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
+import { Link as RouterLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import { useProfiles } from '../../services/profiles';
 import { playPath, useActiveSessions } from '../../services/sessions';
@@ -155,7 +155,9 @@ function GameSettingsButton({ game }: { game: AnyGameModule }): ReactElement {
   const { manifest } = game;
   const c = manifest.theme.colors;
   const { store, activeProfile } = useProfiles();
-  const [open, setOpen] = useState(false);
+  // `?settings=open` (the card's availability action, #96) opens the sheet on arrival.
+  const [params, setParams] = useSearchParams();
+  const [open, setOpen] = useState(() => params.get('settings') === 'open');
   const [sheet, setSheet] = useState<OpenSettings | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -177,6 +179,11 @@ function GameSettingsButton({ game }: { game: AnyGameModule }): ReactElement {
   }, [open, store, activeProfile.id, manifest.id, game]);
 
   const close = () => {
+    if (params.has('settings')) {
+      const next = new URLSearchParams(params);
+      next.delete('settings');
+      setParams(next, { replace: true });
+    }
     void sheet?.port.flush();
     setOpen(false);
     setSheet(null);

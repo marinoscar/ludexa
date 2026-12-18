@@ -9,7 +9,7 @@ import type { GameModule } from '@ludexa/game-sdk';
 import { campaignEngine, type CampaignAction, type CampaignOptions, type CampaignResult, type CampaignState } from './campaign/engine';
 import { campaignOptions } from './campaign/mode-settings';
 import { campaignNewGameQuestion, campaignResumeLine } from './campaign/resume-line';
-import { adventureAvailability, noPersonalPack } from './content/availability';
+import { adventureAvailability } from './content/availability';
 import { adventureManifest } from './manifest';
 
 export * from './campaign/engine';
@@ -25,7 +25,8 @@ export const adventureModule: GameModule<CampaignState, CampaignAction, Campaign
   resumeLine: campaignResumeLine,
   // A campaign in progress is never ended without the player's yes (#93).
   newGameQuestion: campaignNewGameQuestion,
-  availability: () => adventureAvailability(noPersonalPack),
+  // Read lazily: the storage module stays out of the library's first chunk (#96).
+  availability: () => adventureAvailability(async () => (await import('./content/personal')).hasPersonalPack()),
   loadView: () => import('./view/GameView'),
   loadSettingsView: () => import('./view/SettingsView'),
 };

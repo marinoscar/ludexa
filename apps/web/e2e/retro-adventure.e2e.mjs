@@ -110,7 +110,7 @@ try {
   await card.waitFor({ timeout: 60000 });
   const line = card.locator('[data-availability]');
   await line.waitFor();
-  check((await line.textContent()) === 'Practice levels included · Import your game files', 'the card says the campaign needs the player’s files');
+  check((await line.textContent()) === 'Practice levels included · Game files not imported', 'the card says the campaign needs the player’s files');
   check((await line.getAttribute('data-availability')) === 'needs-files', 'the card is not marked ready');
   check(!(await card.textContent()).match(/offline ready/i), 'the card never says "Offline ready"');
   await page.waitForTimeout(2500); // the library's idle preload of game views
