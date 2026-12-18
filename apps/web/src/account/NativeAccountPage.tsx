@@ -1,7 +1,7 @@
 import ArrowBackRounded from '@mui/icons-material/ArrowBackRounded';
 import { Alert, Box, Button, CircularProgress, Stack, Typography } from '@mui/material';
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
-import { Link as RouterLink } from 'react-router-dom';
+import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
 
 import { BrandLogo } from '../brand/BrandLogo';
 import type { NativeBridge } from '../native/bridge';
@@ -14,50 +14,69 @@ import {
   type NativeSessionState,
 } from '../native/session';
 import { readDeviceAccount, useBackupView, writeDeviceAccount, type DeviceAccount } from '../services/backup';
+import { bindPlayer } from '../services/players';
 import { useProfiles } from '../services/profiles';
 import { endDeviceBackup, startSyncRuntime } from '../sync/runtime';
-import { BackupStatus, Card, ProfileLinks } from './BackupCards';
+import { safeNext } from './AccountPage';
+import { BackupStatus, Card, PlayerProfiles, Restoring } from './BackupCards';
+import { needsRestore, restorePlayer } from './restore';
 
 /** How often the page asks the native side whether the browser approval arrived (no network: the native side polls the API). */
 export const PENDING_POLL_MS = 2000;
 
 const deviceAccountOf = (account: NativeAccount): DeviceAccount => ({ accountId: account.accountId, displayName: account.displayName });
 
+/** The host a player recognises, from the server's origin (`https://ludexa.example.test` → `ludexa.example.test`). */
+export function serverName(server: string | undefined): string | null {
+  if (!server) return null;
+  try {
+    return new URL(server).host;
+  } catch {
+    return null;
+  }
+}
+
 function Unavailable(): ReactElement {
   return (
-    <Card id="account-sign-in" title="Backup">
-      <Typography>Backup isn&apos;t available in this version of the app.</Typography>
+    <Card id="account-sign-in" title="This app can't sign in">
+      <Typography>This copy of Ludexa was built without a server to sign in to, so nobody can sign in with it.</Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-        Every game, profile and save works on this device as usual.
+        Install the app from your Ludexa server instead. Everything already on this phone is kept.
       </Typography>
     </Card>
   );
 }
 
-function SignInOffer({ again, account, busy, failed, onSignIn, onStop }: {
+function SignInOffer({ again, account, server, busy, failed, onSignIn, onStop }: {
   again: boolean;
   account: DeviceAccount | null;
+  server?: string | null;
   busy: boolean;
   failed: boolean;
   onSignIn(): void;
   onStop(): void;
 }): ReactElement {
   return (
-    <Card id="account-sign-in" title={again ? 'Backup is paused' : 'Back up your progress'}>
+    <Card id="account-sign-in" title={again ? 'Sign in again to keep playing' : 'Sign in to play'}>
       <Stack spacing={2} sx={{ alignItems: 'flex-start' }}>
         {again ? (
-          <Typography>Sign in again to resume backup{account?.displayName ? ` for ${account.displayName}` : ''}.</Typography>
+          <Typography>Sign in again{account?.displayName ? ` as ${account.displayName}` : ''} to keep playing and backing up.</Typography>
         ) : (
-          <Typography>Sign in to back up your progress (optional).</Typography>
+          <Typography>Ludexa is for invited players. Sign in with the account you were invited with.</Typography>
         )}
         <Typography variant="body2" color="text.secondary">
           {again
-            ? 'Your games, saves and progress on this device are not affected. Changes wait on this device and are backed up after you sign in.'
-            : 'Every game plays without an account. Signing in opens your browser; the game never shows a sign-in page. You stay signed in on this phone as long as you open Ludexa online at least once every 6 months.'}
+            ? 'Your games, saves and progress on this device are kept. Changes wait on this device and are backed up after you sign in.'
+            : 'This phone needs the internet once, to sign in. Signing in opens your browser; after that, games play offline. You stay signed in on this phone as long as you open Ludexa online at least once a year.'}
         </Typography>
+        {server && (
+          <Typography variant="body2" color="text.secondary" data-server>
+            Signs in to {server}.
+          </Typography>
+        )}
         {failed && (
           <Alert severity="info" sx={{ width: '100%' }}>
-            The server could not be reached. Try again when you are online; games play as usual.
+            The server could not be reached. Try again when you are online.
           </Alert>
         )}
         <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1 }}>
@@ -66,7 +85,7 @@ function SignInOffer({ again, account, busy, failed, onSignIn, onStop }: {
           </Button>
           {again && (
             <Button variant="text" sx={{ minHeight: 48 }} onClick={onStop}>
-              Stop backup on this device
+              Sign out on this device
             </Button>
           )}
         </Stack>
@@ -101,17 +120,18 @@ function Pending({ userCode, onReopen, onCancel }: { userCode: string; onReopen(
 
 function SwitchAccount({ account, previous, onUse, onSignOut }: { account: NativeAccount; previous: DeviceAccount; onUse(): void; onSignOut(): void }): ReactElement {
   return (
-    <Card id="account-switch" title="Switch account?">
+    <Card id="account-switch" title="Switch player?">
       <Stack spacing={2} sx={{ alignItems: 'flex-start' }}>
         <Typography>
-          This device backs up with {previous.displayName ?? 'another account'}. You signed in as {account.displayName ?? 'another account'}.
+          {previous.displayName ?? 'Another player'} plays on this phone. You signed in as {account.displayName ?? 'another account'}.
         </Typography>
         <Typography variant="body2" color="text.secondary">
-          Profiles backed up with the other account stay with it: this account never receives their data. You choose which profiles to back up with this account.
+          Each player has their own games, stats and achievements: {account.displayName ?? 'this account'} never sees {previous.displayName ?? 'the other player'}&apos;s,
+          which stay on this phone for when they sign in again.
         </Typography>
         <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1 }}>
           <Button variant="contained" disableElevation sx={{ minHeight: 48 }} onClick={onUse}>
-            Use this account
+            Play as {account.displayName ?? 'this account'}
           </Button>
           <Button variant="text" sx={{ minHeight: 48 }} onClick={onSignOut}>
             Sign out
@@ -130,6 +150,27 @@ function SwitchAccount({ account, previous, onUse, onSignOut }: { account: Nativ
  * learns the state and the account's id and name. An expired or revoked session
  * shows "Sign in again" here and nowhere else.
  */
+function SwitchPlayer({ name, busy, onSignOut }: { name: string; busy: boolean; onSignOut: () => void }): ReactElement {
+  return (
+    <Card id="account-switch-player" title="Switch player">
+      <Stack spacing={2} sx={{ alignItems: 'flex-start' }}>
+        <Typography>{name} signs out on this phone, then the next player signs in with their own account.</Typography>
+        <Typography variant="body2" color="text.secondary">
+          {name}&apos;s games, stats and achievements stay on this phone and come back when {name} signs in again.
+        </Typography>
+        <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1 }}>
+          <Button variant="contained" disableElevation sx={{ minHeight: 48 }} disabled={busy} onClick={onSignOut}>
+            Sign out {name}
+          </Button>
+          <Button component={RouterLink} to="/profiles" sx={{ minHeight: 48 }}>
+            Cancel
+          </Button>
+        </Stack>
+      </Stack>
+    </Card>
+  );
+}
+
 export function NativeAccountPage({ bridge }: { bridge: NativeBridge }): ReactElement {
   const { store } = useProfiles();
   const { account: viewAccount, status } = useBackupView();
@@ -138,6 +179,11 @@ export function NativeAccountPage({ bridge }: { bridge: NativeBridge }): ReactEl
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const live = useRef(true);
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const returnTo = safeNext(searchParams.get('next'));
+  /** Opened from "Switch player" (#138): the signed-in player signs out so the next one can sign in. */
+  const switching = searchParams.get('switch') === '1';
 
   const refresh = useCallback(async () => {
     try {
@@ -177,9 +223,27 @@ export function NativeAccountPage({ bridge }: { bridge: NativeBridge }): ReactEl
     };
   }, [pending, refresh]);
 
+  const [restoring, setRestoring] = useState<{ readonly account: DeviceAccount; skip(): void } | null>(null);
+
   const adopt = useCallback(
     async (next: DeviceAccount) => {
+      // First sign-in of this account here (#139): its backup comes down before the library opens.
+      const restoreFirst = await needsRestore(store, next).catch(() => false);
+      // A page that has gone (the player left, or a test ended) starts no sync.
+      if (!live.current) return;
+      if (restoreFirst) {
+        const restore = restorePlayer(store, next);
+        setRestoring({ account: next, skip: restore.skip });
+        await restore.done;
+        if (!live.current) return;
+        setRestoring(null);
+        setDeviceAccount(next);
+        return;
+      }
+      // The account's own profiles are ready before the device plays as it (#138).
+      await bindPlayer(store, next).catch(() => undefined);
       await writeDeviceAccount(store, next).catch(() => undefined);
+      if (!live.current) return;
       setDeviceAccount(next);
       const runtime = await startSyncRuntime({ store, account: next });
       void runtime.syncNow({ ignoreBackoff: true });
@@ -192,9 +256,15 @@ export function NativeAccountPage({ bridge }: { bridge: NativeBridge }): ReactEl
   const deviceKey = deviceAccount === undefined ? 'unread' : (deviceAccount?.accountId ?? 'none');
   useEffect(() => {
     if (session?.state !== 'signed-in' || deviceAccount === undefined) return;
-    if (deviceAccount === null) void adopt(deviceAccountOf(session.account));
-    else if (deviceAccount.accountId === session.account.accountId) {
-      void startSyncRuntime({ store, account: deviceAccount }).then((runtime) => runtime.syncNow({ ignoreBackoff: true }));
+    // Back to where the sign-in screen was (`next`, #137), once this device plays as the account.
+    const done = () => {
+      if (returnTo !== null && !switching) navigate(returnTo, { replace: true });
+    };
+    if (deviceAccount === null) void adopt(deviceAccountOf(session.account)).then(done);
+    else if (deviceAccount.accountId === session.account.accountId && live.current) {
+      void startSyncRuntime({ store, account: deviceAccount })
+        .then((runtime) => runtime.syncNow({ ignoreBackoff: true }))
+        .then(done);
     }
     // Keyed on who is signed in, not on every state object.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -222,12 +292,23 @@ export function NativeAccountPage({ bridge }: { bridge: NativeBridge }): ReactEl
     });
 
   let body: ReactElement;
-  if (session === null || deviceAccount === undefined) body = <CircularProgress aria-label="Checking your sign-in" />;
+  if (restoring) body = <Restoring name={restoring.account.displayName ?? 'your account'} onSkip={restoring.skip} />;
+  else if (session === null || deviceAccount === undefined) body = <CircularProgress aria-label="Checking your sign-in" />;
   else if (session.state === 'unavailable') body = <Unavailable />;
   else if (session.state === 'pending')
     body = <Pending userCode={session.userCode} onReopen={signIn} onCancel={() => void act(() => nativeCancelSignIn(bridge))} />;
   else if (session.state === 'signed-out')
-    body = <SignInOffer again={deviceAccount !== null} account={deviceAccount} busy={busy} failed={failed} onSignIn={signIn} onStop={() => void endDeviceBackup(store)} />;
+    body = (
+      <SignInOffer
+        again={deviceAccount !== null}
+        account={deviceAccount}
+        server={serverName(session.server)}
+        busy={busy}
+        failed={failed}
+        onSignIn={signIn}
+        onStop={() => void endDeviceBackup(store)}
+      />
+    );
   else if (session.state === 'expired')
     body = (
       <SignInOffer
@@ -239,6 +320,9 @@ export function NativeAccountPage({ bridge }: { bridge: NativeBridge }): ReactEl
         onStop={signOut}
       />
     );
+  else if (deviceAccount === null && !switching) body = <CircularProgress aria-label="Getting ready to play" />;
+  else if (switching && (!deviceAccount || deviceAccount.accountId === session.account.accountId))
+    body = <SwitchPlayer name={session.account.displayName ?? 'this player'} busy={busy} onSignOut={signOut} />;
   else if (deviceAccount && deviceAccount.accountId !== session.account.accountId)
     body = <SwitchAccount account={session.account} previous={deviceAccount} onUse={() => void adopt(deviceAccountOf(session.account))} onSignOut={signOut} />;
   else
@@ -248,7 +332,7 @@ export function NativeAccountPage({ bridge }: { bridge: NativeBridge }): ReactEl
           <Stack spacing={2} sx={{ alignItems: 'flex-start' }}>
             <Typography>Signed in as {session.account.displayName ?? 'your account'}.</Typography>
             <Typography variant="body2" color="text.secondary">
-              Signing out stops backup on this phone. Everything on this device stays.
+              Signing out locks Ludexa on this phone until someone signs in. Everything on this device stays.
             </Typography>
             <Button variant="text" sx={{ minHeight: 48 }} disabled={busy} onClick={signOut}>
               Sign out
@@ -256,7 +340,7 @@ export function NativeAccountPage({ bridge }: { bridge: NativeBridge }): ReactEl
           </Stack>
         </Card>
         <BackupStatus status={status} />
-        <ProfileLinks account={deviceAccount ?? deviceAccountOf(session.account)} />
+        <PlayerProfiles />
       </>
     );
 

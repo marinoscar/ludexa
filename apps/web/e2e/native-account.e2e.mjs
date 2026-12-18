@@ -9,12 +9,15 @@
 // addWebMessageListener injects); its state lives in this script, behind
 // `page.exposeBinding`, so it survives reloads like the native side does. No
 // server, no OAuth provider, no real account and no token exist. What it proves:
-//  1. Settings → Account → Sign in asks the native side to open the browser and
-//     shows the code; after approval it is signed in and backup runs through the
+//  0. A phone that never signed in sees only the sign-in screen (#137).
+//  1. Sign in asks the native side to open the browser and shows the code;
+//     after approval it returns to the library and backup runs through the
 //     bridge. The page never requests /api (every request is aborted and counted).
 //  2. With the session expired, then with no network and the backend down,
-//     Tally plays to the end with no dialog; Settings says so in one quiet line.
-//  3. Sign in again recovers; Sign out forgets the session and keeps the games.
+//     Tally plays to the end with no dialog. An expired session locks the
+//     library at the next visit; the others say so in one quiet line in Settings.
+//  3. Sign in again recovers; Sign out locks the phone and keeps the games,
+//     which are all there after signing in again.
 // Screenshots and results.json go to SHOTS_DIR (default e2e/results/native-account/).
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -73,7 +76,7 @@ function fakeNative() {
       case 'expired':
         return { type: 'session', available: true, state: 'expired', account: ACCOUNT };
       default:
-        return { type: 'session', available: true, state: 'signed-out' };
+        return { type: 'session', available: true, state: 'signed-out', server: 'https://ludexa.example.test' };
     }
   };
   const sync = (data) => {
@@ -158,22 +161,27 @@ async function run(browser, base) {
     if (frame === page.mainFrame()) visited.push(new URL(frame.url()).pathname);
   });
 
-  // A game before signing in.
+  // 0. A phone that never signed in sees only the sign-in screen (#137).
   await page.goto(`${base}/play/test-game`);
-  check(await playToEnd(page), 'a game played before signing in');
+  await page.getByRole('heading', { name: 'Sign in to play' }).waitFor({ timeout: 30000 });
+  check((await page.getByRole('button', { name: 'Take' }).count()) === 0, 'before signing in: the sign-in screen, no game');
+  check(await waitText(page, 'Signs in to ludexa.example.test.'), 'the sign-in screen names the server the app signs in to (#140)');
 
-  // 1. Sign in through the (fake) system browser.
-  await page.goto(`${base}/settings`);
-  await page.getByRole('link', { name: /Sign in to back up your progress/ }).click();
+  // 1. Sign in through the (fake) system browser; the app returns to the library.
+  await page.getByRole('link', { name: 'Sign in' }).click();
   await page.getByRole('button', { name: 'Sign in' }).click();
   check(await waitText(page, 'ABCD-1234'), 'the sign-in code is shown while the browser approval is pending');
   check(native.state.opened.length === 1, 'the native side was asked to open the approval page');
   await page.screenshot({ path: join(SHOTS, 'account-pending-390.png'), fullPage: true });
   native.state.session = 'signed-in';
-  check(await waitText(page, 'Signed in as Player A.'), 'signed in after the approval');
+  await page.getByRole('article', { name: 'Tally' }).waitFor({ timeout: 15000 });
+  check(new URL(page.url()).pathname === '/', `signed in after the approval, back in the library (${new URL(page.url()).pathname})`);
+  await page.goto(`${base}/play/test-game`);
+  check(await playToEnd(page), 'a game played after signing in');
+  await page.goto(`${base}/account`);
+  check(await waitText(page, 'Signed in as Player A.'), 'Settings → Account shows the account');
+  // The player's profiles are backed up to their account (#138), with nothing to link.
   const row = page.getByRole('listitem', { name: 'Player 1' });
-  await row.getByRole('button', { name: 'Back up' }).click();
-  await page.getByRole('dialog', { name: 'Back up Player 1?' }).getByRole('button', { name: 'Back up' }).click();
   await row.getByText('Backed up').waitFor();
   for (let i = 0; i < 50 && !native.state.pushedOps.some((op) => op.entity === 'result'); i += 1) await page.waitForTimeout(200);
   check(await waitText(page, /Last backed up/), 'backup ran through the bridge');
@@ -181,9 +189,10 @@ async function run(browser, base) {
   check(pushedResults === 1, `the finished game was uploaded through the bridge (${pushedResults})`);
   await page.screenshot({ path: join(SHOTS, 'account-signed-in-390.png'), fullPage: true });
 
-  // 2. Expired, no network, backend down: the game plays; Settings says so quietly.
+  // 2. Expired, no network, backend down: the game plays. An expired session locks
+  //    the library at the next visit ("Sign in again to keep playing"); the others pause backup quietly.
   for (const [label, apply, line] of [
-    ['expired', () => (native.state.session = 'expired'), 'Sign in again to resume backup'],
+    ['expired', () => (native.state.session = 'expired'), 'Sign in again to keep playing'],
     ['dns-failure', () => ((native.state.session = 'signed-in'), (native.state.network = 'dns-failure')), 'Backup paused: no connection. Games play as usual.'],
     ['backend-down', () => (native.state.network = 'server-down'), 'Backup will try again later'],
   ]) {
@@ -210,9 +219,15 @@ async function run(browser, base) {
   check(await waitText(page, 'Signed in as Player A.'), 'Sign in again recovers');
   check(await waitText(page, 'Backup is on.'), 'backup resumes');
   await page.getByRole('button', { name: 'Sign out' }).click();
-  check(await waitText(page, 'Sign in to back up your progress (optional).'), 'signed out');
+  check(await waitText(page, 'Ludexa is for invited players. Sign in with the account you were invited with.'), 'signed out');
   check(native.state.session === 'signed-out', 'the native session was told to sign out');
   await page.goto(`${base}/stats`);
+  check(await waitText(page, 'Sign in to play'), 'signed out, the phone shows the sign-in screen');
+  // Signing in again as the same account finds every game still on this phone.
+  await page.goto(`${base}/account?next=%2Fstats`);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  native.state.session = 'signed-in';
+  await page.waitForURL((url) => url.pathname === '/stats', { timeout: 15000 });
   const games = page.getByText('Games finished').locator('..');
   await games.filter({ hasText: /^[4-9]/ }).waitFor({ timeout: 5000 }).catch(() => undefined);
   const finished = (await games.textContent()) ?? '';

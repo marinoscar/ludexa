@@ -25,12 +25,20 @@ export interface StartSyncOptions {
   readonly account: DeviceAccount;
   /** Tests: another transport (the default is the app's HTTP client). */
   readonly transport?: SyncTransport;
+  /**
+   * Whether the app shows this account as the device's player at once (the
+   * default). A restore on a first sign-in (#139) says no: the device plays as
+   * the account only once the download ends or the player skips.
+   */
+  readonly announce?: boolean;
   /** Tests: the triggers' window and document (default the page's). */
   readonly triggerTargets?: { readonly window?: Window; readonly document?: Document };
 }
 
 /** The account whose runtime is running or starting, and that runtime. */
 let currentAccountId: string | null = null;
+/** The local store the running runtime syncs (one per app; tests make a fresh one each). */
+let currentStore: LocalStore | null = null;
 let starting: Promise<SyncRuntime> | null = null;
 let running: SyncRuntime | null = null;
 /** Bumped on every start and stop: a start that finishes after a newer one (or a stop) stands down. */
@@ -43,15 +51,16 @@ export function getSyncRuntime(): SyncRuntime | null {
 
 /**
  * Starts backup sync for `account` (idempotent: the running runtime of the
- * same account is returned; another account's is stopped first). It syncs
+ * same account and the same local store is returned; another account's is stopped first). It syncs
  * once at start, then on every trigger.
  */
 export function startSyncRuntime(options: StartSyncOptions): Promise<SyncRuntime> {
   const { store, account } = options;
-  if (starting !== null && currentAccountId === account.accountId) return starting;
+  if (starting !== null && currentAccountId === account.accountId && currentStore === store) return starting;
   stopSyncRuntime();
   currentAccountId = account.accountId;
-  setBackupAccount(account);
+  currentStore = store;
+  if (options.announce !== false) setBackupAccount(account);
   const mine = ++generation;
   const start = (async () => {
     const deviceId = await deviceIdOf(store).catch(() => crypto.randomUUID());
@@ -105,21 +114,9 @@ export function stopSyncRuntime(): void {
   starting = null;
   running = null;
   currentAccountId = null;
+  currentStore = null;
   void previous?.then((runtime) => runtime.stop());
   setBackupStatus(null);
-}
-
-/**
- * Frees a local profile that is linked to another account (the player's
- * explicit "Unlink" in Settings → Account): it stops being that account's,
- * and nothing local is deleted. Only metadata changes; no request is made.
- */
-export async function unlinkFromOtherAccount(store: LocalStore, profileId: string, otherAccountId: string): Promise<void> {
-  const offline: SyncTransport = {
-    push: () => Promise.reject(new Error('not used')),
-    pull: () => Promise.reject(new Error('not used')),
-  };
-  await createSyncClient({ store, transport: offline, accountId: otherAccountId, deviceId: 'unlink', isSignedIn: () => false }).unlinkProfile(profileId);
 }
 
 /**

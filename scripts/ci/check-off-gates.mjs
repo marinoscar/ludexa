@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 /** Every OFF gate, by test method name (docs/testing/offline-acceptance.md). */
 export const REQUIRED_GATES = [
-  'off01_libraryOpensOfflineWithNoSetup',
+  'off01_libraryOpensOfflineAfterOneSignIn',
   'off02_everyRegisteredGameStartsPlaysAndCompletes',
   'off03_seed_saveBeforeForceStop',
   'off03_verify_exactResumeAfterForceStop',

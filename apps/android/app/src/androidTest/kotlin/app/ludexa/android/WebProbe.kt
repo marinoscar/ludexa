@@ -44,6 +44,18 @@ fun ActivityScenario<MainActivity>.awaitLibrary() {
             "document.getElementById('root') && document.getElementById('root').childElementCount > 0",
     )
     awaitSettledRoute()
+    // The page decides between the library and the sign-in screen from local data: wait for it.
+    awaitTrue("document.querySelector('[aria-label=\"Opening Ludexa\"]') === null")
+    // Playing requires a sign-in (#140). A test that is not about signing in runs as a player who
+    // signed in before ([SignedInPlayer]): the first time the sign-in screen shows, the device's
+    // account is recorded the way Settings → Account does, and the page opens again.
+    if (SignedInPlayer.active && js("document.querySelector('[data-sign-in-required=\"first\"]') !== null") == "true") {
+        SignedInPlayer.recordDeviceAccount(this)
+        js("location.reload()")
+        awaitTrue("document.readyState === 'complete' && document.querySelector('[data-sign-in-required]') === null && " +
+            "document.getElementById('root') && document.getElementById('root').childElementCount > 0")
+        awaitSettledRoute()
+    }
 }
 
 /** Waits until `location.pathname` stays the same for [stableMs]. */
@@ -95,4 +107,29 @@ fun ActivityScenario<MainActivity>.tapAt(cssX: Double, cssY: Double, what: Strin
     if (!androidx.test.uiautomator.UiDevice.getInstance(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()).click(x, y)) {
         fail("The tap on $what at ($x, $y) was not delivered")
     }
+}
+
+/**
+ * A device nobody has signed in on: every object store of the page's IndexedDB databases and
+ * its localStorage are emptied, then the page opens again. The tests share one app, and the
+ * WebView's storage outlives an activity, so a [SignedInPlayer] test leaves its player's
+ * `device.account` behind; [NativeSignInTest] starts from here so its first launch is a first launch.
+ * Stores are cleared, not deleted: the page holds its database open.
+ */
+fun ActivityScenario<MainActivity>.freshDevice() {
+    awaitJs(
+        "indexedDB.databases().then(list => Promise.all(list.map(({ name }) => new Promise((resolve, reject) => {" +
+            " const req = indexedDB.open(name); req.onerror = () => reject(req.error);" +
+            " req.onsuccess = () => { const db = req.result; const names = Array.from(db.objectStoreNames);" +
+            "  if (names.length === 0) { db.close(); resolve(true); return; }" +
+            "  const tx = db.transaction(names, 'readwrite'); names.forEach(n => tx.objectStore(n).clear());" +
+            "  tx.oncomplete = () => { db.close(); resolve(true); }; tx.onerror = () => reject(tx.error); }; }))))" +
+            ".then(() => { localStorage.clear(); return true; })",
+    )
+    js("location.reload()")
+    awaitTrue(
+        "document.readyState === 'complete' && document.getElementById('root') && " +
+            "document.getElementById('root').childElementCount > 0 && document.querySelector('[aria-label=\"Opening Ludexa\"]') === null",
+    )
+    awaitSettledRoute()
 }

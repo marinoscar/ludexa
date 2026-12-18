@@ -37,7 +37,8 @@ export function StatsPage(): ReactElement {
   const byGame = new Map<string, GameResult[]>();
   for (const result of list) byGame.set(result.gameId, [...(byGame.get(result.gameId) ?? []), result]);
   return (
-    <Stack spacing={3}>
+    // `data-stats-loaded`: the figures are this profile's, not the 0 shown before they are read.
+    <Stack spacing={3} data-stats-loaded={results !== null ? 'true' : 'false'}>
       <Typography variant="h4" component="h1">
         Stats
       </Typography>

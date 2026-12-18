@@ -5,7 +5,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 
 import { backupSummary, useBackupView } from '../../services/backup';
-import { useActiveProfile } from '../../services/profiles';
+import { useProfiles } from '../../services/profiles';
 import { ThemeModeSetting } from '../../theme';
 
 /** The app version (root package.json), injected by vite.config.ts. */
@@ -36,7 +36,7 @@ function Section({ id, title, children }: { id: string; title: string; children:
  * no request to the API (it loads lazily, on `/account`).
  */
 export function SettingsPage(): ReactElement {
-  const profile = useActiveProfile();
+  const { activeProfile: profile, player } = useProfiles();
   const backup = useBackupView();
   return (
     <Stack spacing={2}>
@@ -49,7 +49,7 @@ export function SettingsPage(): ReactElement {
       <Section id="settings-profile" title="Profile">
         <List disablePadding>
           <ListItemButton component={RouterLink} to="/profiles" sx={{ minHeight: 48, borderRadius: 1 }}>
-            <ListItemText primary={profile.name} secondary="Switch, add or rename profiles" />
+            <ListItemText primary={profile.name} secondary={player ? 'Your profile, or switch player' : 'Switch, add or rename profiles'} />
             <ChevronRightRounded aria-hidden />
           </ListItemButton>
         </List>

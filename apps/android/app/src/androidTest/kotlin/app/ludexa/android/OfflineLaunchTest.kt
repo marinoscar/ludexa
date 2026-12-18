@@ -4,6 +4,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -14,6 +15,10 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class OfflineLaunchTest {
+    /** Playing requires a sign-in (#140): the test runs as a player who signed in before. */
+    @get:Rule
+    val player = SignedInPlayer()
+
     // The network stays off for the whole run: CI turned it off before the first launch, and
     // no test turns it back on (a later test must not pass because of a network).
     @Before

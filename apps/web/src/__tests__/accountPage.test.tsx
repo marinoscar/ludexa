@@ -1,7 +1,7 @@
-// Settings → Account (#13, docs/accounts.md): the optional sign-in offer,
-// "Sign in again" after the session ended, linking a profile (what is uploaded,
-// no duplicates), switching accounts explicitly, and recovery after signing in
-// again. The sign-in itself is the platform's; the session here is a fake
+// Settings → Account (#13, #137, #138, docs/accounts.md): sign in to play,
+// "Sign in again" after the session ended, players are accounts (the first
+// keeps the device's progress, the next gets their own profile), switching
+// player explicitly, and recovery after signing in again. The sign-in itself is the platform's; the session here is a fake
 // AuthContext and the API a stubbed fetch (no real provider, no real account).
 import 'fake-indexeddb/auto';
 
@@ -13,7 +13,7 @@ import { AuthContext, type AuthContextValue, type AuthUser } from '@marinoscar/p
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 
 import { api } from '../api';
-import { AccountPage } from '../account/AccountPage';
+import { AccountPage, safeNext } from '../account/AccountPage';
 import { DEVICE_ACCOUNT_KEY, resetBackupView } from '../services/backup';
 import { setLocalStoreFactory } from '../services/appStore';
 import { ProfilesProvider } from '../services/profiles';
@@ -75,7 +75,7 @@ function serveFor(sub: string, refreshStatus = 200): void {
   );
 }
 
-function renderAccount(value: AuthContextValue) {
+function renderAccount(value: AuthContextValue, entry = '/account') {
   installMatchMedia();
   const router = createMemoryRouter(
     [
@@ -90,8 +90,9 @@ function renderAccount(value: AuthContextValue) {
         ),
       },
       { path: '/login', element: <p>Sign-in page</p> },
+      { path: '/', element: <p>The library</p> },
     ],
-    { initialEntries: ['/account'] },
+    { initialEntries: [entry] },
   );
   return { router, ...render(<ThemeRoot><RouterProvider router={router} /></ThemeRoot>) };
 }
@@ -112,84 +113,76 @@ afterEach(() => {
 });
 
 describe('signed out', () => {
-  it('offers sign-in, optional, and returns here after it', async () => {
-    await freshStore();
+  it('asks for sign-in to play, and returns here after it', async () => {
+    await freshStore({ signedIn: false });
     serveFor('account-a');
     const user = userEvent.setup();
     const { router } = renderAccount(auth(null));
-    expect(await screen.findByText('Sign in to back up your progress (optional).')).toBeInTheDocument();
+    expect(await screen.findByText('Ludexa is for invited players. Sign in with the account you were invited with.')).toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: 'Sign in' }));
     expect(router.state.location.pathname).toBe('/login');
     expect(router.state.location.state).toEqual({ from: { pathname: '/account', search: '' } });
   });
 
-  it('says "Sign in again" when the session of this device ended, and can stop backup (keeping everything local)', async () => {
-    const store = await freshStore();
+  it('says "Sign in again" when the session of this device ended, and can sign out (keeping everything local)', async () => {
+    const store = await freshStore({ signedIn: false });
     const profile = await store.ensureDefaultProfile();
     await finishedGame(store, profile.id);
     await store.setSyncMeta(DEVICE_ACCOUNT_KEY, { accountId: 'account-a', displayName: 'Player A' });
     serveFor('account-a', 401);
     const user = userEvent.setup();
     renderAccount(auth(null));
-    expect(await screen.findByText('Sign in again to resume backup for Player A.')).toBeInTheDocument();
+    expect(await screen.findByText('Sign in again as Player A to keep playing and backing up.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Sign in again' })).toHaveAttribute('href', '/login');
-    await user.click(screen.getByRole('button', { name: 'Stop backup on this device' }));
-    expect(await screen.findByText('Sign in to back up your progress (optional).')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Sign out on this device' }));
+    expect(await screen.findByText('Ludexa is for invited players. Sign in with the account you were invited with.')).toBeInTheDocument();
     expect(await store.getSyncMeta(DEVICE_ACCOUNT_KEY)).toBeNull();
     expect(await store.listResults(profile.id)).toHaveLength(1);
   });
 });
 
 describe('signed in', () => {
-  it('backs up with the account, and links a profile only after explaining what is uploaded', async () => {
-    const store = await freshStore();
+  it('the first player keeps the progress already on this device, and all of it is backed up to their account', async () => {
+    const store = await freshStore({ signedIn: false });
     const profile = await store.ensureDefaultProfile();
     const resultId = await finishedGame(store, profile.id);
     serveFor('account-a');
-    const user = userEvent.setup();
     renderAccount(auth(userA));
     expect(await screen.findByText('Signed in as Player A.')).toBeInTheDocument();
     await waitFor(async () => expect(await store.getSyncMeta(DEVICE_ACCOUNT_KEY)).toEqual({ accountId: 'account-a', displayName: 'Player A' }), { timeout: 3000 });
 
-    // Nothing is uploaded before the player links a profile.
+    // Nothing to link: the player's profiles are theirs and backed up.
     const row = await screen.findByRole('listitem', { name: profile.name });
-    expect(within(row).getByText('This device only')).toBeInTheDocument();
-    expect(await screen.findByText(/Last backed up/)).toBeInTheDocument();
-    expect(pushes.flatMap((push) => push.ops)).toEqual([]);
-
-    await user.click(within(row).getByRole('button', { name: 'Back up' }));
-    const dialog = await screen.findByRole('dialog', { name: `Back up ${profile.name}?` });
-    expect(within(dialog).getByText(/finished games, achievements and game settings will be uploaded/)).toBeInTheDocument();
-    expect(within(dialog).getByText(/never added twice/)).toBeInTheDocument();
-    expect(within(dialog).getByRole('checkbox', { name: /Also upload what this profile already has/ })).toBeChecked();
-    await user.click(within(dialog).getByRole('button', { name: 'Back up' }));
-
-    expect(await within(row).findByText('Backed up')).toBeInTheDocument();
+    expect(within(row).getByText('Backed up')).toBeInTheDocument();
+    expect(within(row).queryByRole('button')).not.toBeInTheDocument();
     expect(await store.getSyncMeta(PROFILE_ACCOUNTS_KEY)).toEqual({ [profile.id]: 'account-a' });
-    await waitFor(() => expect(pushes.flatMap((push) => push.ops).some((op) => op.entity === 'result' && op.entityId === resultId)).toBe(true));
-    // Pushing it again (another "Sync now") adds nothing twice locally either: the outbox is drained.
+    await waitFor(() => expect(pushes.flatMap((push) => push.ops).some((op) => op.entity === 'result' && op.entityId === resultId)).toBe(true), { timeout: 4000 });
     await waitFor(async () => expect(await store.listOutbox({ profileId: profile.id })).toEqual([]));
   });
 
-  it('stops backing up a profile without deleting anything', async () => {
-    const store = await freshStore();
+  it('a second player on the same device gets their own profile and never sees the first player’s', async () => {
+    const store = await freshStore({ signedIn: false });
     const profile = await store.ensureDefaultProfile();
     await finishedGame(store, profile.id);
-    await store.setSyncMeta(DEVICE_ACCOUNT_KEY, { accountId: 'account-a', displayName: 'Player A' });
+    // Player A played here and signed out: the device has no player now.
     await store.setSyncMeta(PROFILE_ACCOUNTS_KEY, { [profile.id]: 'account-a' });
     await store.setSyncMeta(syncMetaKeys('account-a').profiles, [profile.id]);
-    serveFor('account-a');
-    const user = userEvent.setup();
-    renderAccount(auth(userA));
-    const row = await screen.findByRole('listitem', { name: profile.name });
-    await user.click(await within(row).findByRole('button', { name: 'Stop backing up' }));
-    expect(await within(row).findByText('This device only')).toBeInTheDocument();
-    expect(await store.getSyncMeta(PROFILE_ACCOUNTS_KEY)).toEqual({});
+    serveFor('account-b');
+    renderAccount(auth(userB));
+    expect(await screen.findByText('Signed in as Player B.')).toBeInTheDocument();
+    expect(await screen.findByRole('listitem', { name: 'Player B' })).toBeInTheDocument();
+    expect(screen.queryByRole('listitem', { name: profile.name })).not.toBeInTheDocument();
+    const owners = (await store.getSyncMeta(PROFILE_ACCOUNTS_KEY)) as Record<string, string>;
+    expect(owners[profile.id]).toBe('account-a');
+    expect(Object.values(owners).filter((owner) => owner === 'account-b')).toHaveLength(1);
+    // Player A's result is never uploaded to Player B.
+    await waitFor(async () => expect(await store.getSyncMeta(DEVICE_ACCOUNT_KEY)).toEqual({ accountId: 'account-b', displayName: 'Player B' }));
+    expect(pushes.flatMap((push) => push.ops).filter((op) => op.entity === 'result')).toEqual([]);
     expect(await store.listResults(profile.id)).toHaveLength(1);
   });
 
   it('resumes backup after signing in again (recovery)', async () => {
-    const store = await freshStore();
+    const store = await freshStore({ signedIn: false });
     const profile = await store.ensureDefaultProfile();
     await store.setSyncMeta(DEVICE_ACCOUNT_KEY, { accountId: 'account-a', displayName: 'Player A' });
     await store.setSyncMeta(PROFILE_ACCOUNTS_KEY, { [profile.id]: 'account-a' });
@@ -202,8 +195,8 @@ describe('signed in', () => {
     expect(screen.getByRole('status')).toHaveAttribute('data-state', 'idle');
   });
 
-  it('switches accounts only when the player says so, and the new account never inherits the other one’s profiles', async () => {
-    const store = await freshStore();
+  it('switches player only when the player says so, and the new player never inherits the other one’s profiles', async () => {
+    const store = await freshStore({ signedIn: false });
     const profile = await store.ensureDefaultProfile();
     await finishedGame(store, profile.id);
     await store.setSyncMeta(DEVICE_ACCOUNT_KEY, { accountId: 'account-a', displayName: 'Player A' });
@@ -212,25 +205,33 @@ describe('signed in', () => {
     serveFor('account-b');
     const user = userEvent.setup();
     renderAccount(auth(userB));
-    expect(await screen.findByText(/This device backs up with Player A\. You signed in as Player B\./)).toBeInTheDocument();
+    expect(await screen.findByText('Player A plays on this device. You signed in as Player B.')).toBeInTheDocument();
     // Nothing is sent until the player chooses.
     expect(pushes).toEqual([]);
-    await user.click(screen.getByRole('button', { name: 'Use this account' }));
+    await user.click(screen.getByRole('button', { name: 'Play as Player B' }));
     expect(await screen.findByText('Signed in as Player B.')).toBeInTheDocument();
-    const row = await screen.findByRole('listitem', { name: profile.name });
-    expect(within(row).getByText('Another account')).toBeInTheDocument();
-    expect(within(row).queryByRole('button', { name: 'Back up' })).not.toBeInTheDocument();
-    expect(await screen.findByText(/Last backed up/)).toBeInTheDocument();
-    expect(pushes.flatMap((push) => push.ops)).toEqual([]);
+    expect(await screen.findByRole('listitem', { name: 'Player B' })).toBeInTheDocument();
+    expect(screen.queryByRole('listitem', { name: profile.name })).not.toBeInTheDocument();
+    expect(((await store.getSyncMeta(PROFILE_ACCOUNTS_KEY)) as Record<string, string>)[profile.id]).toBe('account-a');
+    expect(pushes.flatMap((push) => push.ops).filter((op) => op.entity === 'result')).toEqual([]);
+  });
 
-    // Unlinking from the other account is explicit; then it can be backed up here.
-    await user.click(within(row).getByRole('button', { name: 'Unlink from the other account' }));
-    expect(await within(row).findByRole('button', { name: 'Back up' })).toBeInTheDocument();
-    expect(await store.getSyncMeta(PROFILE_ACCOUNTS_KEY)).toEqual({});
+  it('"Switch player" signs this player out, keeping everything, and goes nowhere else', async () => {
+    const store = await freshStore();
+    await store.ensureDefaultProfile();
+    serveFor('account-player-a');
+    const logout = vi.fn(async () => undefined);
+    const user = userEvent.setup();
+    const { router } = renderAccount(auth({ ...userA, id: 'account-player-a' } as AuthUser, { logout }), '/account?switch=1&next=%2F');
+    expect(await screen.findByText(/Player A signs out on this device, then the next player signs in/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Cancel' })).toHaveAttribute('href', '/profiles');
+    await user.click(screen.getByRole('button', { name: 'Sign out Player A' }));
+    expect(logout).toHaveBeenCalledTimes(1);
+    expect(router.state.location.pathname).toBe('/account');
   });
 
   it('signs out through the platform (which stops backup and keeps local data)', async () => {
-    const store = await freshStore();
+    const store = await freshStore({ signedIn: false });
     await store.ensureDefaultProfile();
     serveFor('account-a');
     const logout = vi.fn(async () => undefined);
@@ -239,4 +240,58 @@ describe('signed in', () => {
     await user.click(await screen.findByRole('button', { name: 'Sign out' }));
     expect(logout).toHaveBeenCalledTimes(1);
   });
+});
+
+describe('from the sign-in screen (#137)', () => {
+  it('keeps `next` through the sign-in page, and returns to it once this device plays as the account', async () => {
+    const store = await freshStore({ signedIn: false });
+    serveFor('account-a');
+    const user = userEvent.setup();
+    const first = renderAccount(auth(null), '/account?next=%2F');
+    expect(await screen.findByText('Ludexa is for invited players. Sign in with the account you were invited with.')).toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: 'Sign in' }));
+    expect(first.router.state.location.state).toEqual({ from: { pathname: '/account', search: '?next=%2F' } });
+    first.unmount();
+
+    const { router } = renderAccount(auth(userA), '/account?next=%2F');
+    expect(await screen.findByText('The library')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/');
+    expect(await store.getSyncMeta(DEVICE_ACCOUNT_KEY)).toEqual({ accountId: 'account-a', displayName: 'Player A' });
+  });
+
+  it('never leaves the app for a `next` that is not an in-app path', async () => {
+    await freshStore({ signedIn: false });
+    serveFor('account-a');
+    for (const next of ['https://example.test/', '//example.test/', '/\\example.test']) {
+      expect(safeNext(next)).toBeNull();
+    }
+    expect(safeNext('/')).toBe('/');
+    const { router } = renderAccount(auth(userA), `/account?next=${encodeURIComponent('//example.test/')}`);
+    expect(await screen.findByText('Signed in as Player A.')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/account');
+  });
+});
+
+describe('a first sign-in on this device (#139)', () => {
+  it('shows the download of the player’s games with a Skip that plays now', async () => {
+    const store = await freshStore({ signedIn: false });
+    serveFor('account-a');
+    // The pull never answers: the download is still going when the player skips.
+    const served = globalThis.fetch as unknown as (url: string, init?: RequestInit) => Promise<Response>;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init?: RequestInit) => (new URL(String(url), 'http://localhost').pathname === '/api/sync/pull' ? new Promise<Response>(() => undefined) : served(url, init))),
+    );
+    const user = userEvent.setup();
+    const { router } = renderAccount(auth(userA), '/account?next=%2F');
+    expect(await screen.findByText('Bringing Player A’s games, stats and achievements to this device.'.replace('’', "'"), {}, { timeout: 5_000 })).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: "Getting Player A's games" })).toBeInTheDocument();
+    // Not playing as the account yet: the sign-in screen would still show.
+    expect(await store.getSyncMeta(DEVICE_ACCOUNT_KEY)).toBeUndefined();
+    await user.click(screen.getByRole('button', { name: 'Skip and play now' }));
+    expect(await screen.findByText('The library', {}, { timeout: 5_000 })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/');
+    expect(await store.getSyncMeta(DEVICE_ACCOUNT_KEY)).toEqual({ accountId: 'account-a', displayName: 'Player A' });
+    // A whole sign-in, restore and Skip: more than the default 5 s on a loaded runner.
+  }, 15_000);
 });

@@ -17,12 +17,16 @@ import org.hamcrest.Matchers.not
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /** SEC-01 on a device: a remote navigation and an unauthorized message are rejected (#10, CI #11). */
 @RunWith(AndroidJUnit4::class)
 class NavigationSecurityTest {
+    /** Playing requires a sign-in (#140): the test runs as a player who signed in before. */
+    @get:Rule
+    val player = SignedInPlayer()
 
     @Before
     fun stubExternalIntents() {

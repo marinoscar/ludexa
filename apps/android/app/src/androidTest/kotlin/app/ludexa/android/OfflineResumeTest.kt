@@ -29,6 +29,9 @@ import java.util.UUID
 @RunWith(AndroidJUnit4::class)
 @Phased
 class OfflineResumeTest {
+    /** Playing requires a sign-in (#140): the test runs as a player who signed in before. */
+    @get:Rule
+    val player = SignedInPlayer()
 
     @get:Rule
     val screenshotOnFailure = ScreenshotOnFailure()

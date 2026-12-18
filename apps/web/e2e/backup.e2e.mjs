@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Optional sign-in and backup with a revoked session (#13, docs/accounts.md),
+// Sign-in required to play, and backup with a revoked session (#13, #137, docs/accounts.md),
 // end to end in a real headful Chromium (never headless: AGENTS.md). Run after
 // `npm run build --workspace=web`:
 //
@@ -9,13 +9,15 @@
 // OAuth provider, no real account): a refresh that answers with an access
 // token for `account-e2e` stands in for the HttpOnly refresh cookie a real
 // sign-in would have set. What it proves:
+//  0. A device that never signed in sees only the sign-in screen (#137); Sign
+//     in returns to the library.
 //  1. Signed in, Settings → Account backs up with the account; linking Player 1
 //     explains what is uploaded, then pushes its finished game once.
-//  2. The session is then revoked (every refresh and sync answers 401). After a
-//     reload, Tally starts, plays to the end and saves; no dialog appears and
-//     no navigation goes to a sign-in page, while backup tries in the background.
-//  3. Settings says "Sign in again to resume backup"; Settings → Account offers
-//     "Sign in again". Nothing local was lost (the result is in Stats).
+//  2. The session is then revoked (every refresh and sync answers 401). Tally
+//     starts, plays to the end and saves; no dialog, no sign-in screen and no
+//     navigation appear in front of it, while backup tries in the background.
+//  3. The next library visit asks to "Sign in again to keep playing".
+//  4. Signing in again returns to the library; nothing local was lost (Stats).
 // Screenshots and results.json go to SHOTS_DIR (default e2e/results/backup/).
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -116,62 +118,63 @@ async function run(browser, base) {
   const errors = [];
   page.on('pageerror', (error) => errors.push(String(error)));
 
-  // A finished game before signing in: it is on this device only.
+  // 0. A device that never signed in sees only the sign-in screen (#137). Sign in returns to the library.
   await page.goto(`${base}/play/test-game`);
-  check(await playToEnd(page), 'a game played before signing in');
+  await page.getByRole('heading', { name: 'Sign in to play' }).waitFor({ timeout: 30000 });
+  check((await page.getByRole('button', { name: 'Take' }).count()) === 0, 'before signing in: the sign-in screen, no game');
+  await page.screenshot({ path: join(SHOTS, 'sign-in-required-390.png') });
+  await page.getByRole('link', { name: 'Sign in' }).click();
+  await page.getByRole('article', { name: 'Tally' }).waitFor({ timeout: 15000 });
+  check(new URL(page.url()).pathname === '/', `signing in returns to the library (${new URL(page.url()).pathname})`);
 
-  // 1. Signed in: Settings → Account, link Player 1.
+  // A finished game: the player's profiles are backed up to their account (#138), with nothing to link.
+  await page.goto(`${base}/play/test-game`);
+  check(await playToEnd(page), 'a game played after signing in');
+
+  // 1. Signed in: Settings → Account lists the player's profiles, backed up.
   await page.goto(`${base}/settings`);
-  await page.getByRole('link', { name: /Sign in to back up your progress/ }).click();
+  await page.getByRole('link', { name: /^Account/ }).click();
   await page.getByText('Signed in as Player A.').waitFor({ timeout: 10000 });
   const row = page.getByRole('listitem', { name: 'Player 1' });
-  await row.getByText('This device only').waitFor();
-  check(state.pushedOps.length === 0, 'nothing is uploaded before a profile is linked');
-  await row.getByRole('button', { name: 'Back up' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Back up Player 1?' });
-  await dialog.waitFor();
-  check(await dialog.getByText(/will be uploaded to your account/).isVisible(), 'linking explains what will be uploaded');
-  await page.screenshot({ path: join(SHOTS, 'link-dialog-390.png') });
-  await dialog.getByRole('button', { name: 'Back up' }).click();
   await row.getByText('Backed up').waitFor();
+  check((await row.getByRole('button').count()) === 0, 'nothing to link or unlink: the player\'s profiles are theirs');
   await page.getByText(/Last backed up/).waitFor({ timeout: 10000 });
   // Sent from the outbox and from the "upload existing" snapshot: the same result id, which the server keeps once.
   const results1 = [...new Set(state.pushedOps.filter((op) => op.entity === 'result').map((op) => op.entityId))];
   check(results1.length === 1, `the finished game was uploaded, as one result id (${results1.length})`);
   await page.screenshot({ path: join(SHOTS, 'account-signed-in-390.png'), fullPage: true });
 
-  // 2. The session is revoked. Reload, play a whole game.
+  // 2. The session is revoked during play: the game keeps going, with no dialog and no navigation.
   state.signedIn = false;
   const before = state.requests.length;
   visited.length = 0;
-  await page.goto(`${base}/`);
-  await page.getByRole('link', { name: 'Play Tally' }).click();
+  await page.goto(`${base}/play/test-game`);
   const played = await playToEnd(page);
   check(played, 'with a revoked session, Tally starts and plays to the end');
-  await page.waitForTimeout(3000); // backup starts in the background, after the library rendered
+  await page.waitForTimeout(3000); // backup starts in the background, after the page rendered
   const attempted = state.requests.slice(before);
   check(attempted.includes('POST /api/auth/refresh'), `backup tried in the background (${attempted.join(', ') || 'no request'})`);
   check(!attempted.some((r) => r.includes('/sync/')), 'no sync request was sent with an ended session');
   const dialogs = await page.getByRole('dialog').count();
   check(dialogs === 0, 'no dialog in front of the game');
+  check((await page.locator('[data-sign-in-required]').count()) === 0, 'no sign-in screen in front of the running game');
   check(!visited.some((path) => path.startsWith('/login') || path.startsWith('/account')), `no navigation to sign-in (${visited.join(' → ')})`);
   await page.screenshot({ path: join(SHOTS, 'play-revoked-390.png') });
 
-  // 3. Settings says so, quietly; nothing local was lost.
-  await page.goto(`${base}/settings`);
+  // 3. The next library visit locks the device with "Sign in again"; nothing local is lost.
+  await page.goto(`${base}/`);
   const again = await page
-    .getByText('Sign in again to resume backup')
+    .getByRole('heading', { name: 'Sign in again to keep playing' })
     .waitFor({ timeout: 10000 })
     .then(() => true, () => false);
-  check(again, 'Settings says "Sign in again to resume backup"');
-  await page.screenshot({ path: join(SHOTS, 'settings-revoked-390.png'), fullPage: true });
-  await page.getByRole('link', { name: /Sign in again to resume backup/ }).click();
-  const offer = await page
-    .getByRole('link', { name: 'Sign in again' })
-    .waitFor({ timeout: 10000 })
-    .then(() => true, () => false);
-  check(offer, 'Settings → Account offers "Sign in again"');
-  await page.screenshot({ path: join(SHOTS, 'account-revoked-390.png'), fullPage: true });
+  check(again, 'the library asks to "Sign in again to keep playing"');
+  await page.screenshot({ path: join(SHOTS, 'library-revoked-390.png'), fullPage: true });
+
+  // 4. Signing in again with the same account returns to the library, with both games kept.
+  state.signedIn = true;
+  await page.getByRole('link', { name: 'Sign in again' }).click();
+  await page.getByRole('article', { name: 'Tally' }).waitFor({ timeout: 15000 });
+  check(new URL(page.url()).pathname === '/', `signing in again returns to the library (${new URL(page.url()).pathname})`);
   await page.goto(`${base}/stats`);
   const games = page.getByText('Games finished').locator('..');
   await games.filter({ hasText: /^2/ }).waitFor({ timeout: 5000 }).catch(() => undefined);

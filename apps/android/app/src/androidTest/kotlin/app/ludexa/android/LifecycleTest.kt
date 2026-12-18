@@ -7,6 +7,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.concurrent.atomic.AtomicReference
@@ -14,6 +15,9 @@ import java.util.concurrent.atomic.AtomicReference
 /** Rotation, recreation (the process-death path) and Back keep the player where they were (#10, CI #11; #95: the page handles Back first). */
 @RunWith(AndroidJUnit4::class)
 class LifecycleTest {
+    /** Playing requires a sign-in (#140): the test runs as a player who signed in before. */
+    @get:Rule
+    val player = SignedInPlayer()
 
     @Test
     fun rotationKeepsTheRunningPage() {

@@ -20,13 +20,17 @@ Shared rules for every coding agent in this repository (Claude Code, OpenCode an
 
 ## MANDATORY: hard product constraints (VISION §1.1)
 
-These are not settings and have no exceptions. Reject any approach that breaks one.
+These are not settings and have no exceptions. Only an owner decision changes them; record it under `docs/decisions/`. Reject any approach that breaks one.
 
-- **Offline by design.** Every game installs, starts, plays, saves and resumes with no network, from the first launch of the APK and after the first load of the PWA.
-- **No runtime server dependency.** The API, a session, a CDN, a remote font or script, or remote configuration is never a gameplay prerequisite. The launch path makes no network call and waits for none.
+- **Offline after one sign-in.** A device needs the network once, to sign in. After that, every game starts, plays, saves and resumes with no network.
+- **No runtime server dependency.** After a device's first sign-in, neither the API nor a CDN, a remote font or script, or remote configuration is a gameplay prerequisite. The launch path reads the device's sign-in record locally, and makes no network call and waits for none before the library shows.
 - **No ads and no tracking.** No ad SDK, analytics, fingerprinting or third-party beacon, ever.
-- **No mandatory account.** Every game plays as a local guest profile. Sign-in is optional, lives behind Settings → Account, and only adds backup sync.
-- **No interruption of play.** No sign-in prompt, update prompt, sync error or network error appears in front of a game. An expired, revoked or unreachable session pauses sync quietly.
+- **Invited players only** (owner decision 2026-12-18, epic #134, [docs/decisions/sign-in-required.md](docs/decisions/sign-in-required.md)).
+  - Playing requires signing in with an account the owner invited.
+  - Each player is their own account; their stats, saves and achievements belong to it and follow it across devices.
+  - Sessions last 365 days, renewed by use.
+  - A removed player's devices lock the next time they are online; local data is kept.
+- **No interruption of play.** No sign-in prompt, update prompt, sync error or network error appears in front of a running game. An unreachable server pauses sync quietly. A revoked session takes effect at the next visit to the library, never during play.
 - **One library, durable progress, same behaviour on Android and web.** Games never read the session; local data is never deleted to recover from an error.
 
 ## MANDATORY: issue-driven development

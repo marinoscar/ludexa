@@ -1,7 +1,7 @@
-// The Android app's 180-day device sign-in on a real PostgreSQL, through HTTP,
+// The Android app's 365-day device sign-in on a real PostgreSQL, through HTTP,
 // with a fake clock (#14, docs/accounts.md, "Android"): the device flow issues
-// a 180-day personal access token; renewing it when online keeps it alive
-// indefinitely; unused for 180 days it ends; revoking the device session or
+// a 365-day personal access token; renewing it when online keeps it alive
+// indefinitely; unused for 365 days it ends; revoking the device session or
 // the token ends it at once and it cannot be renewed; a hand-made PAT or a
 // browser session is never renewed. Only `Date` is faked.
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
@@ -90,18 +90,18 @@ afterAll(async () => {
 
 beforeEach(() => setClock(START.getTime()));
 
-describe('the device flow issues a 180-day personal access token', () => {
-  it('collects a PAT that expires 180 days after collection and authenticates sync', async () => {
+describe('the device flow issues a 365-day personal access token', () => {
+  it('collects a PAT that expires 365 days after collection and authenticates sync', async () => {
     const token = await deviceSignIn(await browserSession(`device-issue-${run}@example.test`));
     expect(token.credentialType).toBe('pat');
     expect(token.accessToken.startsWith('pat_')).toBe(true);
-    expect(new Date(token.expiresAt!).getTime()).toBe(now + 180 * DAY_MS);
+    expect(new Date(token.expiresAt!).getTime()).toBe(now + 365 * DAY_MS);
     expect(await sync(token.accessToken)).toBe(200);
   });
 
-  it('ends after 180 days unused', async () => {
+  it('ends after 365 days unused', async () => {
     const token = await deviceSignIn(await browserSession(`device-unused-${run}@example.test`));
-    advance(180 * DAY_MS + MINUTE_MS);
+    advance(365 * DAY_MS + MINUTE_MS);
     expect(await sync(token.accessToken)).toBe(401);
     expect((await renew(token.accessToken)).status).toBe(401);
   });
@@ -116,17 +116,17 @@ describe('renewing keeps a used device signed in', () => {
       advance(gap);
       const result = await renew(token.accessToken);
       expect(result.status).toBe(200);
-      expect(new Date(result.body.data!.expiresAt).getTime()).toBe(now + 180 * DAY_MS);
+      expect(new Date(result.body.data!.expiresAt).getTime()).toBe(now + 365 * DAY_MS);
       expect(result.body.data!.displayName).toBeTruthy();
       expect(await sync(token.accessToken)).toBe(200);
     }
   });
 
-  it('ends 180 days after the last renewal', async () => {
+  it('ends 365 days after the last renewal', async () => {
     const token = await deviceSignIn(await browserSession(`device-last-${run}@example.test`));
     advance(100 * DAY_MS);
     expect((await renew(token.accessToken)).status).toBe(200);
-    advance(180 * DAY_MS - MINUTE_MS);
+    advance(365 * DAY_MS - MINUTE_MS);
     expect(await sync(token.accessToken)).toBe(200);
     advance(2 * MINUTE_MS);
     expect(await sync(token.accessToken)).toBe(401);

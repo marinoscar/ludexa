@@ -10,7 +10,8 @@ export interface NativeAccount {
 
 export type NativeSessionState =
   | { readonly state: 'unavailable' }
-  | { readonly state: 'signed-out' }
+  /** `server`: the origin this app signs in to (#140), when the build names one. */
+  | { readonly state: 'signed-out'; readonly server?: string }
   | { readonly state: 'pending'; readonly userCode: string }
   | { readonly state: 'signed-in'; readonly account: NativeAccount; readonly expiresAt: string | null }
   | { readonly state: 'expired'; readonly account: NativeAccount };
@@ -39,7 +40,7 @@ export function parseSessionReply(reply: BridgeReply): NativeSessionState {
   if (reply.available === false) return { state: 'unavailable' };
   switch (reply.state) {
     case 'signed-out':
-      return { state: 'signed-out' };
+      return typeof reply.server === 'string' && reply.server.length > 0 ? { state: 'signed-out', server: reply.server } : { state: 'signed-out' };
     case 'pending':
       return { state: 'pending', userCode: typeof reply.userCode === 'string' ? reply.userCode : '' };
     case 'signed-in': {

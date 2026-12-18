@@ -98,9 +98,11 @@ Then, once, in the browser ([deploy.md §3](../../docs/runbooks/deploy.md#3-afte
 1. Sign in with the `INITIAL_ADMIN_EMAIL` account.
 2. Set up Administration → Storage, and Test it.
 3. Switch on the Database backup schedule, and click **Back up now** once.
-4. Administration → Doctor: no `fail`.
+4. Administration → Email: set up SMTP or SES, then **Send test email** (invitations go out by email).
+5. Invite players: Administration → Users & Allowlist → Allowlist → **Add Email**. Inviting, removing and reactivating players: [docs/runbooks/players.md](../../docs/runbooks/players.md).
+6. Administration → Doctor: no `fail`.
 
-Then run the checks in [deploy.md §4 Verify](../../docs/runbooks/deploy.md#4-verify): OFF-09 from a clean browser profile, and the 180-day session check.
+Then run the checks in [deploy.md §4 Verify](../../docs/runbooks/deploy.md#4-verify): OFF-09 from a clean browser profile, and the 365-day session check.
 
 **Later updates:**
 

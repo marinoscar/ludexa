@@ -34,8 +34,8 @@ test('a Retro Adventure change runs its shards and the shell, not Solitaire', ()
   assert.deepEqual(on(classify(['games/retro-adventure/src/view.ts'])), ['build', 'e2e-retro-library', 'e2e-retro-runtime', 'e2e-shell', 'static', 'unit']);
 });
 
-test('the web app runs every browser suite but not the database', () => {
-  assert.deepEqual(on(classify(['apps/web/src/routes.tsx'])), JOBS.filter((j) => j !== 'db').sort());
+test('the web app runs every browser suite and the database tier (the players e2e, #142)', () => {
+  assert.deepEqual(on(classify(['apps/web/src/routes.tsx'])), [...JOBS].sort());
 });
 
 test('an Android-only change runs nothing here', () => {

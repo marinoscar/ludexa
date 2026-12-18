@@ -27,10 +27,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * The optional Android sign-in on a device (#14; docs/accounts.md, "Android"): the system
- * browser for approval, the token in EncryptedSharedPreferences and nowhere else, the typed
- * bridge (SEC-01), play after the session expires (the session's clock moved 181 days), OFF-05
- * (DNS failure, backend down, revoked) and sign-out keeping local data.
+ * The Android sign-in on a device (#14, #140; docs/accounts.md, "Android"). Playing requires a
+ * sign-in (epic #134): the first launch shows only the sign-in screen, naming the server built
+ * into the APK. Then: the system browser for approval, the token in EncryptedSharedPreferences
+ * and nowhere else, the typed bridge (SEC-01), offline play for the session's 365 days and the
+ * sign-in screen once it has expired (the session's clock moved), OFF-05 (DNS failure, backend
+ * down, revoked: games keep playing) and sign-out keeping local data.
  *
  * The API is [FakeApi] behind the real [NativeSession], [EncryptedSessionStore] and bridge: the
  * device stays offline (CI's airplane mode) and no real credential exists. The device's own
@@ -77,6 +79,20 @@ class NativeSignInTest {
 
     private fun ActivityScenario<MainActivity>.text(fragment: String) =
         "document.body.innerText.includes(${JSONObject.quote(fragment)})"
+
+    /** The sign-in screen (`first`: never signed in; `again`: the session ended), with no game behind it. */
+    private fun ActivityScenario<MainActivity>.awaitSignInScreen(kind: String) {
+        open("/")
+        awaitTrue("document.querySelector('[data-sign-in-required=\"$kind\"]') !== null", timeoutMs = 15_000)
+        assertEquals("no game card behind the sign-in screen", "0", js("document.querySelectorAll('[data-game-id]').length"))
+        Acceptance.screenshot("sign-in-required-$kind")
+    }
+
+    /** The library, with its games, and no sign-in screen. */
+    private fun ActivityScenario<MainActivity>.awaitPlayableLibrary() {
+        open("/")
+        awaitTrue("document.querySelector('[data-sign-in-required]') === null && document.querySelectorAll('[data-game-id]').length > 0", timeoutMs = 15_000)
+    }
 
     /** Settings → Account → Sign in → the player approves in the browser → signed in. */
     private fun ActivityScenario<MainActivity>.signIn() {
@@ -144,9 +160,16 @@ class NativeSignInTest {
     fun signInUsesTheSystemBrowserAndKeepsTheTokenOnlyInTheEncryptedStore() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.awaitLibrary()
+            scenario.freshDevice()
+            // The first launch: only the sign-in screen, naming the server built into the APK, and nothing sent.
+            scenario.awaitSignInScreen("first")
+            scenario.awaitTrue(scenario.text("Signs in to api.example.test."), timeoutMs = 10_000)
+            assertTrue("nothing reached the server before the sign-in", api.requests.isEmpty())
             scenario.signIn()
-            assertEquals("the token is stored natively", api.token, store.read()!!.token)
+            // Backup is reported on the account page, where the sign-in ends; then the library plays.
             scenario.awaitTrue(scenario.text("Backup is on."), timeoutMs = 15_000)
+            assertEquals("the token is stored natively", api.token, store.read()!!.token)
+            scenario.awaitPlayableLibrary()
 
             // Not in the WebView's storage, cookies or the page's data.
             val pageData = jsString(
@@ -171,6 +194,7 @@ class NativeSignInTest {
     fun sec01_anUnknownOperationOrFieldIsRejectedOnTheDevice() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.awaitLibrary()
+            scenario.freshDevice()
             scenario.js(
                 "window.__r = []; ludexaNative.onmessage = e => window.__r.push(JSON.parse(e.data));" +
                     "ludexaNative.postMessage('{\"type\":\"session.getToken\",\"id\":\"a\"}');" +
@@ -181,7 +205,7 @@ class NativeSignInTest {
             val replies = jsString(scenario.js("JSON.stringify(window.__r.sort((x, y) => x.id.localeCompare(y.id)))"))
             assertEquals(
                 "[{\"type\":\"error\",\"id\":\"a\",\"code\":\"unknown_type\"},{\"type\":\"error\",\"id\":\"b\",\"code\":\"unknown_field\"}," +
-                    "{\"type\":\"session\",\"id\":\"c\",\"available\":true,\"state\":\"signed-out\"}]",
+                    "{\"type\":\"session\",\"id\":\"c\",\"available\":true,\"state\":\"signed-out\",\"server\":\"https://api.example.test\"}]",
                 replies,
             )
             assertTrue("nothing reached the server", api.requests.isEmpty())
@@ -189,29 +213,34 @@ class NativeSignInTest {
     }
 
     @Test
-    fun gamesPlayFor180DaysOfflineAndAfterTheSessionExpires() {
+    fun gamesPlayFor365DaysOfflineThenTheSessionAsksToSignInAgain() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.awaitLibrary()
+            scenario.freshDevice()
             scenario.signIn()
 
-            // 179 days later, no network: still signed in, backup waits, games play.
-            offsetMs = 179 * day
+            // 364 days later, no network: still signed in, the library opens, backup waits, games play.
+            offsetMs = 364 * day
             api.network = FakeApi.Network.DNS_FAILURE
-            scenario.playAGame("day-179-offline")
+            scenario.awaitPlayableLibrary()
+            scenario.playAGame("day-364-offline")
             assertTrue(NativeBackup.sessionForTests!!.state() is SessionState.SignedIn)
-            scenario.settingsSays("Backup paused: no connection. Games play as usual.", "day-179-offline")
+            scenario.settingsSays("Backup paused: no connection. Games play as usual.", "day-364-offline")
 
-            // 181 days after the last renewal: the session has expired. Games still play; Settings says so quietly.
-            offsetMs = 181 * day
-            scenario.playAGame("day-181-expired")
+            // 366 days after the last renewal: the session has expired. A game already open keeps
+            // playing; the next library visit asks to sign in again. Local data stays.
+            offsetMs = 366 * day
+            scenario.playAGame("day-366-expired")
             assertTrue(NativeBackup.sessionForTests!!.state() is SessionState.Expired)
             assertNull("the expired token is forgotten", store.read()!!.token)
-            scenario.settingsSays("Sign in again to resume backup", "day-181-expired")
+            scenario.awaitSignInScreen("again")
+            scenario.awaitTrue(scenario.text("Sign in again to keep playing"), timeoutMs = 10_000)
 
-            // Recovery: sign in again, online.
+            // Recovery: sign in again, online; the library opens.
             api.network = FakeApi.Network.UP
             scenario.signIn()
             scenario.awaitTrue(scenario.text("Backup is on."), timeoutMs = 15_000)
+            scenario.awaitPlayableLibrary()
         }
     }
 
@@ -219,11 +248,12 @@ class NativeSignInTest {
     fun off05_dnsFailureBackendDownAndRevokedLeaveGameplayWorking() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.awaitLibrary()
+            scenario.freshDevice()
             scenario.signIn()
             for ((label, breakIt, line) in listOf(
                 Triple("dns-failure", { api.network = FakeApi.Network.DNS_FAILURE }, "Backup paused: no connection. Games play as usual."),
                 Triple("backend-down", { api.network = FakeApi.Network.SERVER_DOWN }, "Backup will try again later"),
-                Triple("revoked", { api.network = FakeApi.Network.UP; api.revoked = true }, "Sign in again to resume backup"),
+                Triple("revoked", { api.network = FakeApi.Network.UP; api.revoked = true }, "Sign in again to keep playing"),
             )) {
                 breakIt()
                 scenario.playAGame("off05-$label")
@@ -237,17 +267,21 @@ class NativeSignInTest {
     fun signOutRemovesTheTokenAndKeepsLocalData() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.awaitLibrary()
+            scenario.freshDevice()
             scenario.signIn()
             scenario.playAGame("before-sign-out")
             val before = scenario.localCounts()
             scenario.open("/account")
             scenario.awaitTrue(ShellContract.click("Sign out"), timeoutMs = 10_000)
-            scenario.awaitTrue(scenario.text("Sign in to back up your progress (optional)."), timeoutMs = 10_000)
+            scenario.awaitTrue(scenario.text("Ludexa is for invited players. Sign in with the account you were invited with."), timeoutMs = 10_000)
             assertNull("the token and the account are forgotten", store.read())
             assertTrue("the token is revoked on the server", api.revoked)
             assertEquals("profiles and results stay", before.toString(), scenario.localCounts().toString())
             assertTrue(before.getInt("results") > 0)
             Acceptance.screenshot("signed-out")
+            // Signed out: the library asks for a sign-in again; nothing was deleted.
+            scenario.awaitSignInScreen("first")
+            assertEquals("profiles and results still stay", before.toString(), scenario.localCounts().toString())
         }
     }
 }

@@ -46,6 +46,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isBackupSync, PLAYER_A, signInDevice } from './signed-in.mjs';
 
 const WEB = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT ?? 5317);
@@ -88,6 +89,7 @@ const server = await startServer();
 const browser = await chromium.launch({ headless: false });
 try {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+  await signInDevice(context, server.base, PLAYER_A, { profiles: ['Player B'] });
   const origin = new URL(server.base).origin;
   const offsite = [];
   const engine = [];
@@ -203,10 +205,9 @@ try {
   // A profile switch (in the app, no reload), then the game under the new profile.
   await page.locator('a[href="/settings"]').first().click();
   await page.locator('a[href="/profiles"]').first().click();
-  const form = page.locator('section[aria-labelledby="new-profile-heading"]');
-  await form.getByLabel('Name').fill('Player B');
-  await form.getByRole('button', { name: 'Add' }).click();
-  await page.getByText('Player B').first().waitFor();
+  // Player A's second profile (a player's profiles, #138); another player would be another account.
+  await page.getByRole('button', { name: 'Switch to Player B' }).click();
+  await page.waitForFunction(() => document.querySelector('[aria-current="true"] h2')?.textContent?.trim() === 'Player B');
   await page.locator('a[href="/"]').first().click();
   await page.getByRole('article', { name: 'Retro Adventure' }).waitFor({ timeout: 30000 });
   await openGame();
@@ -304,6 +305,7 @@ try {
   // 7. A phone (#87): the touch controller, real touches.
   {
     const phone = await browser.newContext({ viewport: { width: 915, height: 412 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
+    await signInDevice(phone, server.base);
     await phone.route('**/*', (route) => {
       const url = new URL(route.request().url());
       if (url.origin !== origin || url.pathname.startsWith('/api')) {
@@ -468,6 +470,7 @@ try {
   {
     const driver = readFileSync(resolve(WEB, '..', 'android', 'app', 'src', 'androidTest', 'assets', 'retro-adventure-driver.js'), 'utf8');
     const player = await browser.newContext({ viewport: { width: 915, height: 412 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
+    await signInDevice(player, server.base);
     await player.route('**/*', (route) => {
       const url = new URL(route.request().url());
       if (url.origin !== origin || url.pathname.startsWith('/api')) {
@@ -513,6 +516,7 @@ try {
       Object.defineProperty(Navigator.prototype, 'getGamepads', { configurable: true, value: () => window.__pads });
     };
     const desk = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+    await signInDevice(desk, server.base);
     await desk.route('**/*', (route) => {
       const url = new URL(route.request().url());
       if (url.origin !== origin || url.pathname.startsWith('/api')) {
@@ -621,6 +625,7 @@ try {
 
     // Without the Gamepad API: the settings say so; touch and keys go on.
     const bare = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    await signInDevice(bare, server.base);
     await bare.route('**/*', (route) => (new URL(route.request().url()).origin !== origin ? (offsite.push(route.request().url()), route.abort()) : route.continue()));
     await bare.addInitScript(() => {
       delete Navigator.prototype.getGamepads;
@@ -629,7 +634,9 @@ try {
     b.on('pageerror', (e) => errors.push(String(e)));
     await b.goto(`${server.base}/games/retro-adventure`);
     await b.getByRole('button', { name: 'Retro Adventure settings' }).click();
-    check((await b.locator('[data-pad-status]').getAttribute('data-pad-status')) === 'unsupported', 'without the Gamepad API the settings say controllers cannot be used here');
+    // The settings read the device's support after they open: wait for it rather than read the first render.
+    const unsupported = await b.locator('[data-pad-status="unsupported"]').waitFor({ timeout: 5000 }).then(() => true, () => false);
+    check(unsupported, `without the Gamepad API the settings say controllers cannot be used here (${await b.locator('[data-pad-status]').getAttribute('data-pad-status')})`);
     await b.goto(`${server.base}/play/retro-adventure`);
     check(await b.locator('[data-adventure-stage] canvas').waitFor({ timeout: 60000 }).then(() => true, () => false), 'and the game still starts');
     await bare.close();
@@ -664,6 +671,7 @@ try {
     let pg;
     for (const hz of [30, 120]) {
       const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+      await signInDevice(ctx, server.base);
       await ctx.route('**/*', (route) => (new URL(route.request().url()).origin !== origin ? (offsite.push(route.request().url()), route.abort()) : route.continue()));
       await ctx.addInitScript(pace, hz);
       const p = await ctx.newPage();
@@ -726,6 +734,7 @@ try {
   // 12. Saves (#91). IndexedDB writes are counted by an init script (IDBObjectStore put/add).
   {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+    await signInDevice(ctx, server.base);
     await ctx.route('**/*', (route) => (new URL(route.request().url()).origin !== origin ? (offsite.push(route.request().url()), route.abort()) : route.continue()));
     await ctx.addInitScript(() => {
       window.__writes = 0;
@@ -846,7 +855,8 @@ try {
   }
 
   check(errors.length === 0, `no page error (${errors.join(' | ') || 'none'})`);
-  check(offsite.length === 0, `no request left the dev server (${offsite.join(', ') || 'none'})`);
+  const leaked = offsite.filter((url) => !isBackupSync(url));
+  check(leaked.length === 0, `no request left the dev server, besides the app's backup sync (${leaked.join(', ') || 'none'})`);
 } finally {
   await browser.close();
   server.stop();

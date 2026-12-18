@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-Ludexa is an extensible, offline-first, advertisement-free gaming platform built with HTML5, TypeScript and [EnterpriseAppBase (EAB)](https://github.com/marinoscar/EnterpriseAppBase). One application brings together a growing library of classic games on Android and the web, with optional cloud synchronization.
+Ludexa is an extensible, offline-first, advertisement-free gaming platform built with HTML5, TypeScript and [EnterpriseAppBase (EAB)](https://github.com/marinoscar/EnterpriseAppBase). One application brings together a growing library of classic games on Android and the web, for invited players: sign in once, then play offline, with progress backed up to your account.
 
 > **Offline is the product, not a fallback.** An installed Android APK must launch and play every included game without internet access, a server, an account or an active login.
 
@@ -56,7 +56,7 @@ The Android app will load locally packaged web assets, not a remote website. The
 | Android | Kotlin, Gradle, secure bundled WebView with AndroidX WebViewAssetLoader |
 | Web offline | Service worker and complete versioned asset precache |
 | Local data | SQLite on Android, IndexedDB on web, shared persistence contract |
-| Optional cloud | EAB NestJS/Fastify, Prisma, PostgreSQL, optional OAuth |
+| Cloud (sign-in once, backup) | EAB NestJS/Fastify, Prisma, PostgreSQL, Google sign-in for invited players |
 | Deployment and releases | EAB CLI, Docker, Nginx, GitHub Actions, signed APKs |
 | Testing | Vitest, Playwright, Android instrumentation and API integration tests |
 
@@ -96,7 +96,7 @@ See [EAB](https://github.com/marinoscar/EnterpriseAppBase) and [Hexactra](https:
 
 ## Getting started
 
-Ludexa is an npm monorepo on the [EAB starter](docs/platform.md) and the published `@marinoscar/platform-*` packages. It needs **Node 24** (`.nvmrc`) and, for the optional API, PostgreSQL 16 (Docker or local; a deployment uses PostgreSQL 17, see [docs/runbooks/deploy.md](docs/runbooks/deploy.md#database-version)).
+Ludexa is an npm monorepo on the [EAB starter](docs/platform.md) and the published `@marinoscar/platform-*` packages. It needs **Node 24** (`.nvmrc`) and, for the API (sign-in and backup), PostgreSQL 16 (Docker or local; a deployment uses PostgreSQL 17, see [docs/runbooks/deploy.md](docs/runbooks/deploy.md#database-version)).
 
 ```bash
 git clone https://github.com/marinoscar/ludexa.git
@@ -128,7 +128,7 @@ Run the web app (Vite on http://localhost:5173, proxying `/api` to http://localh
 npm run dev --workspace=web
 ```
 
-The full stack (API, web, nginx, PostgreSQL) runs with Docker Compose; the platform guide has the steps: [docs/platform.md, "Run it"](docs/platform.md#run-it). Deploying it to a server, updating, rolling back and restoring a backup: [docs/runbooks/deploy.md](docs/runbooks/deploy.md).
+The full stack (API, web, nginx, PostgreSQL) runs with Docker Compose; the platform guide has the steps: [docs/platform.md, "Run it"](docs/platform.md#run-it). Deploying it to a server, updating, rolling back and restoring a backup: [docs/runbooks/deploy.md](docs/runbooks/deploy.md). Inviting and removing players: [docs/runbooks/players.md](docs/runbooks/players.md).
 
 Read [VISION.MD](VISION.MD) for the product requirements, UX direction, architecture, game contracts, acceptance tests and roadmap.
 

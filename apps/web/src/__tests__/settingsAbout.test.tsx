@@ -1,5 +1,7 @@
 // Settings → About (#67): the version and the short build commit this device
 // runs, read from the bundle itself (vite.config.ts `define`), never from the network.
+import 'fake-indexeddb/auto';
+
 import { APP_NAME } from '@app/shared';
 import { screen } from '@testing-library/react';
 

@@ -39,7 +39,7 @@ export async function createApp(): Promise<NestFastifyApplication> {
   // first so it runs ahead of every other hook. Only when the SDK is installed.
   registerRequestSpanAttributes(app.getHttpAdapter().getInstance(), sdk !== null);
   await app.register(fastifyCookie, { secret: process.env.COOKIE_SECRET || process.env.JWT_SECRET });
-  // The refresh cookie lives as long as the refresh token (180 days, renewed on use; #13).
+  // The refresh cookie lives as long as the refresh token (365 days, renewed on use; #13).
   registerRefreshCookieLifetime(app.getHttpAdapter().getInstance());
   if (isSliceEnabled('storage')) {
     // The simple (single request) upload route reads multipart bodies; its size

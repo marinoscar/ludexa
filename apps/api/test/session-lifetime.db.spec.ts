@@ -1,6 +1,6 @@
 // The sign-in lifetime on a real PostgreSQL, through HTTP, with a fake clock
 // (#13, docs/accounts.md): a session that is used survives any number of
-// 180-day spans; one left unused for 180 days ends; every refresh rotates the
+// 365-day spans; one left unused for 365 days ends; every refresh rotates the
 // token and renews its lifetime; a revoked or replayed token is refused; the
 // access token stays 15 minutes long. Only `Date` is faked: the database
 // driver's timers run on the real clock.
@@ -84,16 +84,16 @@ afterAll(async () => {
 
 beforeEach(() => setClock(START.getTime()));
 
-describe('a signed-in session lasts 180 days, renewed on every use', () => {
-  it('sets a 180-day refresh cookie at sign-in, stored for 180 days', async () => {
+describe('a signed-in session lasts 365 days, renewed on every use', () => {
+  it('sets a 365-day refresh cookie at sign-in, stored for 365 days', async () => {
     const session = await signIn(`lifetime-cookie-${run}@example.test`);
-    expect(session.cookieMaxAge).toBe(180 * 24 * 60 * 60);
-    expect((await storedExpiry(session.refresh)).getTime()).toBe(START.getTime() + 180 * DAY_MS);
+    expect(session.cookieMaxAge).toBe(365 * 24 * 60 * 60);
+    expect((await storedExpiry(session.refresh)).getTime()).toBe(START.getTime() + 365 * DAY_MS);
   });
 
   it('survives two years of simulated time when the app is opened online every few months', async () => {
     let session: Session = await signIn(`lifetime-used-${run}@example.test`);
-    // Gaps up to just under 180 days, 730 days in all.
+    // Gaps up to just under 365 days, 730 days in all.
     const gaps = [30, 179, 1, 120, 179, 60, 161].map((days) => days * DAY_MS);
     expect(gaps.reduce((a, b) => a + b, 0)).toBe(730 * DAY_MS);
     for (const gap of gaps) {
@@ -101,35 +101,35 @@ describe('a signed-in session lasts 180 days, renewed on every use', () => {
       const result = await refresh(session.refresh);
       expect(result.status).toBe(200);
       expect(result.cookie?.value).toBeTruthy();
-      // Rotated: a new token, a new 180-day lifetime from now, a 180-day cookie.
+      // Rotated: a new token, a new 365-day lifetime from now, a 365-day cookie.
       expect(result.cookie!.value).not.toBe(session.refresh);
-      expect(result.cookie!.maxAge).toBe(180 * 24 * 60 * 60);
-      expect((await storedExpiry(result.cookie!.value)).getTime()).toBe(now + 180 * DAY_MS);
+      expect(result.cookie!.maxAge).toBe(365 * 24 * 60 * 60);
+      expect((await storedExpiry(result.cookie!.value)).getTime()).toBe(now + 365 * DAY_MS);
       session = { access: result.data!.accessToken, refresh: result.cookie!.value };
       expect(await me(session.access)).toBe(200);
     }
   });
 
-  it('is still valid just before 180 unused days', async () => {
+  it('is still valid just before 365 unused days', async () => {
     const session = await signIn(`lifetime-edge-${run}@example.test`);
-    advance(180 * DAY_MS - MINUTE_MS);
+    advance(365 * DAY_MS - MINUTE_MS);
     expect((await refresh(session.refresh)).status).toBe(200);
   });
 
-  it('ends after 180 days unused', async () => {
+  it('ends after 365 days unused', async () => {
     const session = await signIn(`lifetime-unused-${run}@example.test`);
-    advance(180 * DAY_MS + MINUTE_MS);
+    advance(365 * DAY_MS + MINUTE_MS);
     const result = await refresh(session.refresh);
     expect(result.status).toBe(401);
     expect(result.cookie?.value || undefined).toBeUndefined();
   });
 
-  it('ends 180 days after the LAST use, not the first', async () => {
+  it('ends 365 days after the LAST use, not the first', async () => {
     const session = await signIn(`lifetime-last-use-${run}@example.test`);
     advance(100 * DAY_MS);
     const used = await refresh(session.refresh);
     expect(used.status).toBe(200);
-    advance(181 * DAY_MS);
+    advance(366 * DAY_MS);
     expect((await refresh(used.cookie!.value)).status).toBe(401);
   });
 });
@@ -163,7 +163,7 @@ describe('rotation, revocation and the short access token', () => {
       cookies: { refresh_token: session.refresh },
     });
     expect(logout.statusCode).toBeLessThan(300);
-    // The cookie is cleared, not given a 180-day lifetime.
+    // The cookie is cleared, not given a 365-day lifetime.
     const cleared = refreshCookie(logout.headers);
     expect(cleared?.value ?? '').toBe('');
     expect((await refresh(session.refresh)).status).toBe(401);

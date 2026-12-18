@@ -24,6 +24,9 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class OfflineAcceptanceTest {
+    /** Playing requires a sign-in (#140): the test runs as a player who signed in before. */
+    @get:Rule
+    val player = SignedInPlayer()
 
     companion object {
         /**
@@ -45,9 +48,13 @@ class OfflineAcceptanceTest {
         Acceptance.requireOffline()
     }
 
-    /** OFF-01: the library opens with no setup, no sign-in and no timeout. CI runs it as the APK's very first launch. */
+    /**
+     * OFF-01 (#140): offline after one sign-in. CI runs it as the APK's very first launch: the
+     * sign-in screen opens with no timeout, with nothing sent; once the
+     * device has signed in, the library opens offline with no setup and no timeout.
+     */
     @Test
-    fun off01_libraryOpensOfflineWithNoSetup() {
+    fun off01_libraryOpensOfflineAfterOneSignIn() {
         val launchedAt = SystemClock.uptimeMillis()
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.awaitTrue(
@@ -63,25 +70,34 @@ class OfflineAcceptanceTest {
 
             assertEquals("\"${AppOrigin.ORIGIN}\"", scenario.js("location.origin"))
             scenario.assertNoRequestLeftTheOrigin()
-            Acceptance.screenshot("off01-library")
 
             val info = scenario.buildInfo()
             Acceptance.log("OFF-01: web build ${info.version} (${info.gitSha ?: "no commit"}), shell ${info.shell}, games ${info.games}")
             info.assertExpectedShell()
             if (info.shell == "ludexa") {
-                // Game half: the library itself, at the root route, with no sign-in in front of it.
-                scenario.awaitTrue(ShellContract.LIBRARY_READY, timeoutMs = 5_000)
+                // First launch: only the sign-in screen (NativeSignInTest signs in through it and checks it names the server).
+                scenario.awaitTrue("document.querySelector('[data-sign-in-required=\"first\"]') !== null", timeoutMs = 5_000)
+                assertEquals("no game behind the sign-in screen", "0", scenario.js("document.querySelectorAll('article[data-game-id]').length"))
+                Acceptance.screenshot("off01-sign-in")
+
+                // After the one sign-in: the library, offline, with no timeout.
+                SignedInPlayer.recordDeviceAccount(scenario)
+                scenario.js("location.reload()")
+                scenario.awaitTrue(ShellContract.LIBRARY_READY, timeoutMs = 30_000)
+                scenario.awaitSettledRoute()
                 assertEquals("\"/\"", scenario.js("location.pathname"))
                 val interactiveMs = (scenario.jsValue("performance.getEntriesByName('ludexa:library-interactive')[0].startTime") as Number).toLong()
-                Acceptance.log("OFF-01: library interactive ${interactiveMs}ms after navigation start")
+                Acceptance.log("OFF-01: library interactive ${interactiveMs}ms after navigation start, signed in, offline")
                 assertTrue("the library must be interactive within ${FIRST_RENDER_LIMIT_MS}ms (took ${interactiveMs}ms)", interactiveMs <= FIRST_RENDER_LIMIT_MS)
                 assertEquals("no sign-in or setup field in front of the library", "0", scenario.js("document.querySelectorAll('input[type=password], input[type=email]').length"))
+                assertEquals("no sign-in screen in front of the library", "0", scenario.js("document.querySelectorAll('[data-sign-in-required]').length"))
                 for (id in info.games) {
                     assertEquals("the library lists $id", "true", scenario.js(ShellContract.card(id)))
                 }
+                scenario.assertNoRequestLeftTheOrigin()
                 Acceptance.screenshot("off01-library-games")
             } else {
-                notApplicableOnStarter("OFF-01", "the library, its game cards and the no-sign-in check", info)
+                notApplicableOnStarter("OFF-01", "the sign-in screen, the library, its game cards", info)
             }
         }
     }

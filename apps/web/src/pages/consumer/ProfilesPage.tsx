@@ -1,6 +1,7 @@
 import { Alert, Box, Button, Chip, Paper, Stack, TextField, Typography } from '@mui/material';
 import type { Profile } from '@ludexa/local-storage';
 import { useState, type FormEvent, type ReactElement } from 'react';
+import { Link as RouterLink } from 'react-router-dom';
 
 import { useProfiles } from '../../services/profiles';
 
@@ -13,7 +14,7 @@ function validName(name: string): string | null {
   return null;
 }
 
-function ProfileRow({ profile, active }: { profile: Profile; active: boolean }): ReactElement {
+function ProfileRow({ profile, active, renameLabel }: { profile: Profile; active: boolean; renameLabel: string }): ReactElement {
   const { switchProfile, renameProfile } = useProfiles();
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(profile.name);
@@ -37,7 +38,7 @@ function ProfileRow({ profile, active }: { profile: Profile; active: boolean }):
           <TextField
             autoFocus
             size="small"
-            label={`New name for ${profile.name}`}
+            label={renameLabel === 'Rename' ? `New name for ${profile.name}` : `Name shown on this device for ${profile.name}`}
             value={name}
             onChange={(event) => setName(event.target.value)}
             error={error !== null}
@@ -70,8 +71,8 @@ function ProfileRow({ profile, active }: { profile: Profile; active: boolean }):
               Switch
             </Button>
           )}
-          <Button onClick={() => setEditing(true)} aria-label={`Rename ${profile.name}`} sx={{ minHeight: 48 }}>
-            Rename
+          <Button onClick={() => setEditing(true)} aria-label={`${renameLabel} ${profile.name}`} sx={{ minHeight: 48 }}>
+            {renameLabel}
           </Button>
         </Box>
       )}
@@ -79,9 +80,61 @@ function ProfileRow({ profile, active }: { profile: Profile; active: boolean }):
   );
 }
 
-/** Local profiles: each keeps its own saves, results and settings on this device. No account needed. */
+/**
+ * The player's profiles (#138: players are accounts). Signed in, the page lists
+ * the account's own profiles (switch among them, change the name shown on this
+ * device) and offers Switch player: another player signs in with their own
+ * account. A device with no player yet (the Android app until #140) keeps the
+ * local profiles: add, rename and switch.
+ */
 export function ProfilesPage(): ReactElement {
-  const { profiles, activeProfile, createProfile } = useProfiles();
+  const { profiles, activeProfile, player } = useProfiles();
+  return (
+    <Stack spacing={3}>
+      <Typography variant="h4" component="h1">
+        Profiles
+      </Typography>
+      {player ? (
+        <Typography color="text.secondary">
+          Playing as {player.displayName ?? 'your account'}. Your games, stats and achievements belong to your account and are backed up to it.
+        </Typography>
+      ) : (
+        <Typography color="text.secondary">Everyone who plays on this device can have a profile with their own games and stats.</Typography>
+      )}
+      <Stack component="ul" spacing={1.5} sx={{ p: 0, m: 0 }} aria-label={player ? 'Your profiles' : 'Profiles on this device'}>
+        {profiles.map((profile) => (
+          <ProfileRow key={profile.id} profile={profile} active={profile.id === activeProfile.id} renameLabel={player ? 'Change name' : 'Rename'} />
+        ))}
+      </Stack>
+      {player ? <SwitchPlayer name={player.displayName} /> : <AddProfile />}
+    </Stack>
+  );
+}
+
+/** Another player signs in with their own account; this player's games stay on the device, theirs. */
+function SwitchPlayer({ name }: { name: string | null }): ReactElement {
+  return (
+    <Paper variant="outlined" component="section" aria-labelledby="switch-player-heading" sx={{ p: 2 }}>
+      <Typography id="switch-player-heading" variant="h6" component="h2" sx={{ mb: 1 }}>
+        Someone else wants to play?
+      </Typography>
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+        Each player signs in with their own account.{' '}
+        {name ? `${name}'s games stay on this device and come back when ${name} signs in again.` : 'Your games stay on this device and come back when you sign in again.'}
+      </Typography>
+      <Button component={RouterLink} to={SWITCH_PLAYER_PATH} variant="outlined" sx={{ minHeight: 48 }}>
+        Switch player
+      </Button>
+    </Paper>
+  );
+}
+
+/** Where Switch player goes: Settings → Account, which signs this player out and in as another (#138). */
+export const SWITCH_PLAYER_PATH = '/account?switch=1&next=%2F';
+
+/** A device with no player yet: local profiles, as before accounts (#138). */
+function AddProfile(): ReactElement {
+  const { createProfile } = useProfiles();
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const add = async (event: FormEvent) => {
@@ -98,16 +151,7 @@ export function ProfilesPage(): ReactElement {
     }
   };
   return (
-    <Stack spacing={3}>
-      <Typography variant="h4" component="h1">
-        Profiles
-      </Typography>
-      <Typography color="text.secondary">Everyone who plays on this device can have a profile with their own games and stats.</Typography>
-      <Stack component="ul" spacing={1.5} sx={{ p: 0, m: 0 }} aria-label="Profiles on this device">
-        {profiles.map((profile) => (
-          <ProfileRow key={profile.id} profile={profile} active={profile.id === activeProfile.id} />
-        ))}
-      </Stack>
+    <>
       <Paper variant="outlined" component="section" aria-labelledby="new-profile-heading" sx={{ p: 2 }}>
         <Typography id="new-profile-heading" variant="h6" component="h2" sx={{ mb: 1.5 }}>
           Add a profile
@@ -128,8 +172,8 @@ export function ProfilesPage(): ReactElement {
         </Box>
       </Paper>
       <Alert severity="info" variant="outlined">
-        Profiles stay on this device. Signing in is optional.
+        Profiles stay on this device.
       </Alert>
-    </Stack>
+    </>
   );
 }

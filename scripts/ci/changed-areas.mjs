@@ -69,8 +69,9 @@ export const RULES = [
   { test: /^games\/solitaire\//, jobs: [...CODE, 'e2e-solitaire', 'e2e-solitaire-play', 'e2e-shell'] },
   { test: /^games\//, jobs: [...CODE, ...E2E] },
 
-  // The web app and the shared game packages: every browser suite.
-  { test: /^(apps\/web|packages)\//, jobs: [...CODE, ...E2E] },
+  // The web app and the shared game packages: every browser suite, and the database tier, which
+  // runs the players end to end against the real API (#142).
+  { test: /^(apps\/web|packages)\//, jobs: [...CODE, 'db', ...E2E] },
 ];
 
 /**

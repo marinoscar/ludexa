@@ -46,7 +46,7 @@ sealed interface SyncCallResult {
  * - Sign-in is the platform's device authorization flow with a personal access token
  *   (`clientInfo.tokenType: "pat"`): the player approves the code in the system browser, never
  *   in the game WebView; this class polls for the token and keeps it in the [SessionStore].
- * - The token lives 180 days (`DEVICE_PAT_EXPIRY_DAYS`); when online, at most once a day,
+ * - The token lives 365 days (`DEVICE_PAT_EXPIRY_DAYS`); when online, at most once a day,
  *   it is renewed (`POST /api/device-session/renew`) before a sync call, so regular use keeps
  *   the session alive.
  * - Expired (by the clock or a 401), the token is forgotten and the account kept: the state is
@@ -79,6 +79,9 @@ class NativeSession(
 
     /** The poll interval the server asked for (RFC 8628), for [BridgeDispatcher]. */
     val pollIntervalMs: Long get() = pending?.intervalMs ?: DEFAULT_POLL_MS
+
+    /** The server this app signs in to (built in, `ludexa android build --api-url`), or `null` when the build has none. */
+    val server: String? get() = origin?.toString()
 
     @Synchronized
     fun state(): SessionState {
@@ -174,7 +177,7 @@ class NativeSession(
             val expiresAt = data.string("expiresAt")?.let { parseInstant(it) } ?: (clock() + DEVICE_PAT_EXPIRY_MS)
             Collected(token, data.string("tokenId"), expiresAt).also { flow.collected = it }
         }
-        // Whose token is it: the renewal answers the account (and moves the expiry to 180 days from now).
+        // Whose token is it: the renewal answers the account (and moves the expiry to 365 days from now).
         val renewed = try {
             http.send(HttpRequest("POST", api.url("/api/device-session/renew"), headers = bearer(collected.token)))
         } catch (_: IOException) {
@@ -254,7 +257,7 @@ class NativeSession(
         return SyncCallResult.Failed(kindOfStatus(response.status), response.status, codeOf(response.body))
     }
 
-    /** At most once a day, when online: move the expiry to 180 days from now. A 401 ends the session. */
+    /** At most once a day, when online: move the expiry to 365 days from now. A 401 ends the session. */
     private fun renewIfDue(api: ApiOrigin): SyncCallResult? {
         val stored = store.read() ?: return null
         val token = stored.token ?: return null
@@ -332,7 +335,7 @@ class NativeSession(
     }
 
     companion object {
-        const val DEVICE_PAT_EXPIRY_MS: Long = 180L * 24 * 60 * 60 * 1000
+        const val DEVICE_PAT_EXPIRY_MS: Long = 365L * 24 * 60 * 60 * 1000
         const val RENEW_EVERY_MS: Long = 24L * 60 * 60 * 1000
         const val DEFAULT_POLL_MS: Long = 5_000
         private val TOKEN_ID = Regex("^[0-9a-fA-F-]{36}$")
