@@ -206,7 +206,6 @@ jobs:
       # Administration → Game packs end to end (#163): upload to Ready, a refused Git address to
       # Failed, a player's download, Remove. Storage is a small S3 stand-in the test starts.
       - name: Game packs end to end (headful, xvfb)
-        if: ${{ !cancelled() }}
         run: npm run e2e:game-packs --workspace=web
       - name: Upload the evidence (game packs)
         if: always()
