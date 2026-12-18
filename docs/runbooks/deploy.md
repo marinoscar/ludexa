@@ -83,7 +83,7 @@ Tick every line before the first install:
 
 Nothing on the server changes for it:
 - The game, its engine and the practice levels are static files of the web build, precached for offline play. The build's packaging gate checks them: `scripts/ci/check-retro-adventure-build.mjs`.
-- A player's own game files are imported on their device and stay in that browser or app. They are never uploaded, backed up or synced.
+- Game files (for example Retro Adventure's campaign) are uploaded once by the owner on Administration → Game packs and download to every signed-in player's device (docs/game-packs.md). They are stored in object storage and served only to signed-in, invited players; they are never in a backup or cloud sync.
 - The production CSP is unchanged and already allows the import worker (`worker-src 'self'`). Rehearsed on 2026-12-18: the import e2e passed against the production build served with the policy from `infra/nginx/csp.conf`.
 - OFF-09 (§4) plays Retro Adventure offline along with the other games.
 

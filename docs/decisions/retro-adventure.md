@@ -350,6 +350,8 @@ A finished or failed game does not handle Back, so it leaves. In a browser, the 
 
 ## 16. Importing your own game files (#96)
 
+> **Superseded for the import itself (#166, epic #158):** there is no import on the device any more. The owner uploads the game files on Administration → Game packs and every signed-in device downloads them ([game-packs-on-server.md](game-packs-on-server.md)). The validation below still runs, now on each server pack a device downloads.
+
 The owner's lawfully held game files arrive as a local `.zip` in the pack format (game README, "Pack format"). Decisions:
 
 - **Local file only.** A file picker in the game's settings sheet, opened from the library card's *Import your game files* (the SDK's `GameAvailability.action`, which opens the sheet with `?settings=open`). There is no URL, no download, nothing fetched from another site, and no handling of DRM.

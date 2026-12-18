@@ -6,7 +6,7 @@
 //
 // Every request off the dev server (and to /api) is refused and counted; the count must be 0.
 // What it proves:
-//  1. The library shows the card with its honest availability line ("Import your game files").
+//  1. The library shows the card with its honest availability line ("Game files not on this device yet").
 //  2. No Phaser or legacy-runtime code is requested before Play (the lazy chunk).
 //  3. Play opens the game: Phaser and the runtime load and the practice level renders on a
 //     canvas, with no error (movement is play.e2e.mjs's and #86's).
@@ -112,7 +112,7 @@ try {
   await card.waitFor({ timeout: 60000 });
   const line = card.locator('[data-availability]');
   await line.waitFor();
-  check((await line.textContent()) === 'Practice levels included · Game files not imported', 'the card says the campaign needs the player’s files');
+  check((await line.textContent()) === 'Practice levels included · Game files not on this device yet', 'the card says the campaign needs the player’s files');
   check((await line.getAttribute('data-availability')) === 'needs-files', 'the card is not marked ready');
   check(!(await card.textContent()).match(/offline ready/i), 'the card never says "Offline ready"');
   await page.waitForTimeout(2500); // the library's idle preload of game views
