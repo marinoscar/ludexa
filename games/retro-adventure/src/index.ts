@@ -33,7 +33,7 @@ export const adventureModule: GameModule<CampaignState, CampaignAction, Campaign
   statistics: adventureStatistics,
   resultsSummary: adventureResultsSummary,
   // Read lazily: the storage module stays out of the library's first chunk (#96).
-  availability: () => adventureAvailability(async () => (await import('./content/personal')).hasPersonalPack()),
+  availability: () => adventureAvailability(async () => (await import('./content/personal')).personalPackTitle()),
   loadView: () => import('./view/GameView'),
   loadSettingsView: () => import('./view/SettingsView'),
 };

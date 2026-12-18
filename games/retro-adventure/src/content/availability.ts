@@ -9,12 +9,18 @@ import type { GameAvailability } from '@ludexa/game-sdk';
 export const NOT_IMPORTED = 'Practice levels included · Game files not imported';
 export const READY_OFFLINE = 'Ready offline · your game files are on this device';
 
-export async function adventureAvailability(hasPersonalPack: () => Promise<boolean>): Promise<GameAvailability> {
-  let imported = false;
+/**
+ * `imported` answers true, false, or the imported pack's title (#145): the card
+ * then names the owner's own files, for example "Prince of Persia · Ready offline".
+ * The title is the owner's text, on this device only; the game's name stays neutral.
+ */
+export async function adventureAvailability(imported: () => Promise<boolean | string | null>): Promise<GameAvailability> {
+  let answer: boolean | string | null = false;
   try {
-    imported = await hasPersonalPack();
+    answer = await imported();
   } catch {
-    imported = false;
+    answer = false;
   }
-  return imported ? { label: READY_OFFLINE, ready: true } : { label: NOT_IMPORTED, ready: false, action: { label: 'Import your game files' } };
+  if (typeof answer === 'string' && answer.trim() !== '') return { label: `${answer.trim().slice(0, 80)} · Ready offline on this device`, ready: true };
+  return answer === true ? { label: READY_OFFLINE, ready: true } : { label: NOT_IMPORTED, ready: false, action: { label: 'Import your game files' } };
 }
