@@ -31,6 +31,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { signInDevice } from './signed-in.mjs';
 
+import { capture } from './capture.mjs';
+
 const WEB = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT ?? 5311);
 const SHOTS = resolve(process.env.SHOTS_DIR ?? join(WEB, 'e2e', 'results', 'solitaire'));
@@ -268,7 +270,7 @@ try {
         const card = page.getByRole('article', { name: 'Solitaire' });
         await card.waitFor({ timeout: 30000 });
         check(await card.getByRole('link', { name: 'Play Solitaire' }).isVisible(), `${label}: the library offers Solitaire`);
-        await page.screenshot({ path: join(SHOTS, `library-${label.replace(' ', '-')}.png`) });
+        await capture(page, { path: join(SHOTS, `library-${label.replace(' ', '-')}.png`) });
       }
       await openTable(page, base);
       const m = await measure(page);
@@ -282,7 +284,7 @@ try {
         check(m.rankPx >= 16 && m.suitPx >= 14 && m.indexBottom <= 24, `${label}: index readable (rank ${m.rankPx}px, suit ${m.suitPx}px, within the top ${m.indexBottom.toFixed(1)}px)`);
       }
       check(apiRequests.length === 0, `${label}: no request to the API (${apiRequests.length})`);
-      const shot = await page.screenshot({ path: join(SHOTS, `${viewport.name}-${mode}.png`) });
+      const shot = await capture(page, { path: join(SHOTS, `${viewport.name}-${mode}.png`) });
 
       if (BASELINE_VIEWPORTS.includes(viewport.name)) {
         const file = join(BASELINES, `${viewport.name}-${mode}.png`);
@@ -315,7 +317,7 @@ try {
       const same = (await tableCards(page)) === before;
       steps.push({ width, height, arrangement: m.arrangement, same });
       check(same && m.outside.length === 0, `resize to ${width}x${height}: the same game, every card inside (${m.arrangement})`);
-      await page.screenshot({ path: join(SHOTS, `rotate-${width}x${height}.png`) });
+      await capture(page, { path: join(SHOTS, `rotate-${width}x${height}.png`) });
     }
     await page.reload();
     await openTable(page, base);
@@ -348,7 +350,7 @@ try {
     check(column.length === 19, `longest column: 19 cards (${column.length})`);
     check(last.bottom <= 640 && m.scroll.height <= 640, `longest column: fits 360x640 without scrolling (bottom ${last.bottom}, header ${header}px)`);
     check(Math.min(...downStrips) >= 4 && Math.min(...upStrips) >= 24, `longest column: strips face-down ${Math.min(...downStrips)}px >= 4, face-up ${Math.min(...upStrips)}px >= 24`);
-    await page.screenshot({ path: join(SHOTS, 'longest-360x640.png') });
+    await capture(page, { path: join(SHOTS, 'longest-360x640.png') });
     await context.close();
   }
 } finally {
