@@ -61,6 +61,7 @@ import {
 import type { SliceRoute } from '../slices/slice';
 import { ThemeModeSetting } from '../theme';
 import { AccountPage } from './AccountPage';
+import { LoginRoute } from './loginRoute';
 import { openAppStore } from '../services/appStore';
 import { ProfilesProvider } from '../services/profiles';
 import { endDeviceBackup } from '../sync/runtime';
@@ -224,7 +225,15 @@ const sliceAdminRoutes = sliceRoutes.filter((route) => route.path.startsWith('ad
 export function AppRoutes() {
   return (
     <Routes>
-      <Route path="/login" element={<LoginPage slots={LOGIN_SLOTS} />} />
+      {/* The invitation email links here with nowhere to return to: LoginRoute sends the player on to play (#141). */}
+      <Route
+        path="/login"
+        element={
+          <LoginRoute>
+            <LoginPage slots={LOGIN_SLOTS} />
+          </LoginRoute>
+        }
+      />
       <Route path="/auth/callback" element={<AuthCallbackPage />} />
       {/* Where the OAuth server sends a person it cannot send back to the client: no sign-in, no API call. */}
       <Route path="/oauth/error" element={<OAuthErrorPage />} />

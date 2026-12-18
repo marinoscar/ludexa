@@ -64,7 +64,7 @@ The transport (`sync/transport.ts`) tells an ended session from an unreachable s
 
 ## Players
 
-Each player is their own account (#138, [decisions/sign-in-required.md](decisions/sign-in-required.md)). Their stats, saves and achievements belong to it.
+Each player is their own account (#138, [decisions/sign-in-required.md](decisions/sign-in-required.md)). Their stats, saves and achievements belong to it. Inviting, removing and reactivating players (the administrator's side): [runbooks/players.md](runbooks/players.md).
 
 - **A player's profiles** are the profiles linked to their account on this device (the sync link map, `sync.profileAccounts`). They are all backed up to the account; Settings → Account lists them read-only under "Your profiles".
 - **The first player keeps the device's progress.** While no other account has a profile on the device, the player signing in takes over every profile no account has (the guest's, from before sign-in was required), and what those profiles already hold is uploaded once. The server deduplicates by id ([sync.md](sync.md), "Merge rules").

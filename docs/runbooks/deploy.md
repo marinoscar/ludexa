@@ -130,7 +130,9 @@ ludexa deploy install \
 1. **Sign in** at `https://<address>/login` with the `INITIAL_ADMIN_EMAIL` Google account: it becomes the administrator.
 2. **Object storage**: Administration → Storage (`/admin/settings/storage`): provider, bucket, region (and endpoint for S3-compatible), access key and secret; **Test** must pass all four checks (credentials, bucket, write/read round trip, signed URL).
 3. **Backups**: Administration → Database backup: switch the schedule on (daily, 02:00 UTC, keep 7), then **Back up now** once and wait for `completed`.
-4. **Doctor**: Administration → Doctor (`/admin/settings/doctor`), or `GET /api/admin/doctor`: no `fail`. Expected warnings: `email.config` and `push.vapid` (Ludexa sends no e-mail and no push; both are optional).
+4. **Email** (for invitations): Administration → Email (`/admin/settings/email`): SMTP or SES, a sender address, then **Send test email**. Ludexa emails an invitation when you add a player to the allowlist; without email, players are still allowed but you tell them yourself.
+5. **Invite players**: Administration → Users & Allowlist → Allowlist → **Add Email** for each player. Playing requires a sign-in. Inviting, removing and reactivating players: [players.md](players.md).
+6. **Doctor**: Administration → Doctor (`/admin/settings/doctor`), or `GET /api/admin/doctor`: no `fail`. Expected warning: `push.vapid` (Ludexa sends no push), and `email.config` until email is set up.
 
 ## 4. Verify
 
@@ -226,3 +228,4 @@ Run in a container standing in for the server, against `localhost` (no real host
 1. `pg_client_version` (restore gate) and `backup.pg-client` (Doctor) pass a 17 client against a 16 server, but `pg_restore` 17 fails there on `transaction_timeout`. The gate should refuse a restore when the client is newer than the server (or the restore should not emit the setting).
 2. `deploy status` / `verify` run a bare `npx prisma migrate status`, which cannot connect in an app whose `DATABASE_URL` is built at runtime (`scripts/prisma-env.js`), so migrations read "could not be determined".
 3. `deploy install --resume` after a failure past the checkout records an empty `ref` and `repoUrl`, so `deploy update` without `--ref` fails ("`` is not a branch, tag or commit").
+4. The Users & Allowlist page does not say when email is not set up, so an administrator can add players without noticing that no invitation went out (#141). The Doctor's `email.config` check is the only signal; [players.md](players.md) says to check it. Seam request: EnterpriseAppBase #1251.
