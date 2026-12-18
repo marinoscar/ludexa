@@ -23,6 +23,9 @@ export async function adventureAvailability(imported: () => Promise<boolean | st
   } catch {
     answer = false;
   }
-  if (typeof answer === 'string' && answer.trim() !== '') return { label: `${answer.trim().slice(0, 80)} · Ready offline on this device`, ready: true };
+  if (typeof answer === 'string' && answer.trim() !== '') {
+    const title = answer.trim().slice(0, 80);
+    return { label: `${title} · Ready offline on this device`, ready: true, title };
+  }
   return answer === true ? { label: READY_OFFLINE, ready: true } : { label: NOT_IMPORTED, ready: false };
 }

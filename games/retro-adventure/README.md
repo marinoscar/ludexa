@@ -138,7 +138,7 @@ git clone https://github.com/oklemenz/PrinceJS
 ludexa retro pack ./PrinceJS --out ~/prince-of-persia-pack.zip   # apps/cli/src/retro-pack.ts
 ```
 
-Either way, every signed-in player's device downloads the pack by itself. The original game's sounds are MP3; a required sound is satisfied by the same name in WAV, MP3 or Ogg (`provides` in `@ludexa/game-packs`, Retro Adventure's pack type). The card shows the pack's title on that device. `test/retro-pack-cli.test.ts` proves that a pack the command builds imports. Its files are the cleared fixture pack's, never the original game's.
+Either way, every signed-in player's device downloads the pack by itself. Once it is on the device, the library card, the Resume card and the play screen use the pack's title ("Prince of Persia") instead of "Retro Adventure" (#187). A campaign started on the practice levels before the files arrived keeps playing them (its save is kept): its Resume line starts with "Practice levels", and its play screen offers **Start Prince of Persia**, a new Classic game on the server's files after one confirmation. A new game always uses the server's files when they are on the device. The original game's sounds are MP3; a required sound is satisfied by the same name in WAV, MP3 or Ogg (`provides` in `@ludexa/game-packs`, Retro Adventure's pack type). The card shows the pack's title on that device. `test/retro-pack-cli.test.ts` proves that a pack the command builds imports. Its files are the cleared fixture pack's, never the original game's.
 
 ## Pack format: your own game files (#96, #166)
 

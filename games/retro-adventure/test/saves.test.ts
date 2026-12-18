@@ -10,6 +10,7 @@ import { FakeClock, InMemorySaveStore, sequentialIds } from '@ludexa/game-sdk/te
 import { describe, expect, it } from 'vitest';
 import { campaignEngine as engine, CAMPAIGN_FIELDS, SAVE_SCHEMA_VERSION, type CampaignState } from '../src/campaign/engine';
 import { campaignResumeLine, formatCampaignTime } from '../src/campaign/resume-line';
+import { rulesFor, type AdventureMode } from '../src/campaign/state';
 import { adventureManifest } from '../src/manifest';
 import { ENGINE_VERSION, UPSTREAM_COMMIT } from '../src/runtime/engine-version';
 import adventureModule from '../src/index';
@@ -166,6 +167,17 @@ describe('what Continue says', () => {
     expect(campaignResumeLine(fixture('corrupt'))).toBeNull();
     expect(campaignResumeLine(fixture('v9-newer'))).toBeNull();
     expect(formatCampaignTime(3_725_000)).toBe('1:02:05');
+  });
+
+  it('says "Practice levels" for a campaign on the bundled practice levels, never for training (#187)', () => {
+    const f = fixture('v3-practice');
+    const base = f.state as Record<string, unknown>;
+    const on = (contentPackId: string | null, mode = 'classic') =>
+      campaignResumeLine({ ...f, state: { ...base, mode, rules: { ...rulesFor(mode as AdventureMode) }, contentPackId, ...(contentPackId === null ? { contentVersion: null, engineVersion: null } : {}) } });
+    expect(on('ludexa-practice')).toBe('Practice levels · Classic · Level 2 · 1:01 · Resume from start of level');
+    expect(on('prince-of-persia')).toBe('Classic · Level 2 · 1:01 · Resume from start of level');
+    expect(on(null)).toBe('Classic · Level 2 · 1:01 · Resume from start of level');
+    expect(on('ludexa-practice', 'training')).not.toMatch(/^Practice levels/);
   });
 
   it('records the pinned engine build', () => {

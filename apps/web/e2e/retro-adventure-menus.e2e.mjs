@@ -199,7 +199,7 @@ try {
     await row.click();
     const replace = p.getByRole('dialog', { name: 'Start a new game of Classic?' });
     await replace.waitFor({ timeout: 5000 });
-    check(/Your saved game \(Classic · Level 1 · \d+:\d\d · Resume from start of level\) ends/.test((await replace.textContent()) ?? ''), 'it asks first, naming the saved campaign');
+    check(/Your saved game \((?:Practice levels · )?Classic · Level 1 · \d+:\d\d · Resume from start of level\) ends/.test((await replace.textContent()) ?? ''), 'it asks first, naming the saved campaign');
     await p.waitForTimeout(500); // the dialog's fade-in
     await p.screenshot({ path: join(SHOTS, 'desktop-details-question.png') });
     await replace.getByRole('button', { name: 'Keep it' }).click();

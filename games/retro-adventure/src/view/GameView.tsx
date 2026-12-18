@@ -143,6 +143,9 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
   lessonsRef.current = lessons;
   const [roomAgain, setRoomAgain] = useState(false);
   const [cue, setCue] = useState<string | null>(null);
+  /** The server's game, by title, when this campaign still plays the practice levels (#187). */
+  const [practiceOffer, setPracticeOffer] = useState<string | null>(null);
+  const [switchQuestion, setSwitchQuestion] = useState<string | null>(null);
   const cuesOn = useRef(false);
 
   useEffect(() => {
@@ -276,6 +279,15 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
         }
         const { manifest } = choice.pack;
         packSource = choice.pack.source;
+        // A campaign started on the practice levels before the game files arrived keeps
+        // playing them; say so and offer the full game (#187). Training is always practice.
+        if (manifest.contentPackId === PRACTICE_PACK_ID && entry.current.mode !== 'training') {
+          void PACKS.personal()
+            .then((personal) => {
+              if (personal && !runtime.destroyed) setPracticeOffer(personal.manifest.title?.trim() || 'The full game');
+            })
+            .catch(() => undefined);
+        }
         // Which pack plays, for the checks that play the game (an id, never a file's content).
         container.setAttribute('data-pack', manifest.contentPackId);
         lastLevel = Math.max(...manifest.levels.map((l) => l.number));
@@ -608,6 +620,33 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
       <p id="adventure-keys-hint" style={{ margin: 0, color: c.muted, fontSize: 14, display: phase.kind === 'playing' && !finished && !touch ? 'block' : 'none' }}>
         {hint}
       </p>
+      {practiceOffer && !finished && !editing && onNewGame && (
+        <div role="status" data-practice-offer style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, width: '100%' }}>
+          <p style={{ margin: 0, flex: 1, minWidth: 200 }}>{switchQuestion ?? `You're on the practice levels. ${practiceOffer} is ready on this device.`}</p>
+          {switchQuestion === null ? (
+            <button
+              type="button"
+              onClick={() => {
+                const question = campaignNewGameQuestion(state);
+                if (question) setSwitchQuestion(question);
+                else newCampaign();
+              }}
+              style={button}
+            >
+              Start {practiceOffer}
+            </button>
+          ) : (
+            <>
+              <button type="button" onClick={() => setSwitchQuestion(null)} style={{ ...button, background: c.surface, color: c.text, border: `1px solid ${c.muted}` }}>
+                Keep practising
+              </button>
+              <button type="button" onClick={newCampaign} style={button}>
+                Start {practiceOffer}
+              </button>
+            </>
+          )}
+        </div>
+      )}
       {phase.kind === 'loading' && !finished && <p role="status">Loading…</p>}
       {phase.kind === 'recovering' && (
         <p role="status" data-recovering>
