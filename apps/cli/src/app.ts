@@ -4,6 +4,7 @@ import { APP_NAME, CLI_NAME, REPO_SLUG } from '@app/shared';
 import type { CreateCliOptions } from '@marinoscar/platform-cli';
 
 import { ludexaAndroidCommand } from './android.js';
+import { ludexaRetroCommand } from './retro-pack.js';
 
 /** This CLI's version: apps/cli/package.json, or `0.0.0-unknown` in an unusual install. */
 function readVersion(): string {
@@ -24,5 +25,5 @@ function readVersion(): string {
 export const APP_CLI_OPTIONS: CreateCliOptions = {
   identity: { name: CLI_NAME, displayName: `${APP_NAME} CLI`, productName: APP_NAME, repoSlug: REPO_SLUG },
   version: readVersion(),
-  extraCommands: [ludexaAndroidCommand()],
+  extraCommands: [ludexaAndroidCommand(), ludexaRetroCommand()],
 };

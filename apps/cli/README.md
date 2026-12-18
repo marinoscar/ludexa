@@ -288,6 +288,21 @@ ludexa android release --bump minor --notes "Retro Adventure"
 
 See [apps/android/README.md](../android/README.md).
 
+### `retro pack`
+
+Builds the file you import in Retro Adventure from **your own copy** of the PrinceJS game files (#145). Ludexa ships the PrinceJS engine; the original game's graphics, levels and sounds belong to their owner and are not part of Ludexa, so you bring them yourself. Run it on your own computer. It reads local files and writes one `.zip`; it uploads nothing.
+
+```bash
+git clone https://github.com/oklemenz/PrinceJS
+ludexa retro pack ./PrinceJS --out ~/prince-of-persia-pack.zip
+```
+
+- Argument: the PrinceJS folder, or its `assets` folder.
+- Options: `--out` (default `prince-of-persia-pack.zip`), `--title` (default `Prince of Persia`, the name the library card shows on your device), `--id` (default `prince-of-persia`).
+- It keeps the files the game uses and skips the rest: the web page's own files, community levels and other file types. It refuses a folder without `assets/maps/level1.json` and `assets/gfx/kid.png`, and any file the game's import would refuse.
+- Then, on each device you play on: **Retro Adventure → Settings → Game files → Import**, and choose the `.zip`. The card then reads "Prince of Persia · Ready offline on this device", and the full campaign plays offline. The files stay on that device: they are never uploaded, synced or backed up.
+- Use only game files you are entitled to use, and don't put the `.zip` on a server.
+
 ## Troubleshooting
 
 | Symptom | Cause and fix |

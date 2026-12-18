@@ -115,3 +115,17 @@ export const REQUIRED_ASSETS: readonly string[] = [
 ];
 
 export const levelMapPath = (level: number): string => `assets/maps/level${level}.json`;
+
+/** Sound formats the engine plays for one sound name (`resolveAudio` in `runtime/loader-bridge.ts`). */
+export const AUDIO_EXTENSIONS = ['wav', 'mp3', 'ogg'] as const;
+
+/**
+ * Whether `listed` provides the required `path`. A sound is provided by the same
+ * name in any of {@link AUDIO_EXTENSIONS}: the practice pack ships WAV, the
+ * original game's files are MP3 (#145), and the engine plays either.
+ */
+export function provides(listed: ReadonlySet<string>, path: string): boolean {
+  if (listed.has(path)) return true;
+  const audio = /^(assets\/(?:music|sfx)\/.+)\.(wav|mp3|ogg)$/.exec(path);
+  return audio !== null && AUDIO_EXTENSIONS.some((ext) => listed.has(`${audio[1]}.${ext}`));
+}
