@@ -29,6 +29,9 @@
 //     visible controls off and the picture itself on, and back; Reset restores the
 //     defaults; a keyboard key offers to hide the touch controls, and they come back.
 //  9. The Android acceptance driver's script plays the three practice levels to the end.
+// 10. A fake controller (#89): D-pad and stick (dead zone) move the hero, Start pauses, the
+//     menu moves with the D-pad and South, unplugging pauses, a remap is stored, the controls
+//     test lights actions from both devices; without the Gamepad API the settings say so.
 // Screenshots go to SHOTS_DIR (default e2e/results/retro-adventure/).
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -469,6 +472,147 @@ try {
     check(outcome.endsWith('won'), `the Android driver plays the three practice levels to the end (${outcome})`);
     await game.screenshot({ path: join(SHOTS, 'practice-finished.png') });
     await player.close();
+  }
+
+  // 10. A controller (#89, IN-04/IN-05 in the browser): a fake Gamepad API, since Playwright
+  // cannot emulate a real one; a physical controller is unverified (no device here).
+  {
+    const padInit = () => {
+      const blank = () => Array.from({ length: 17 }, () => ({ pressed: false, value: 0 }));
+      window.__pads = [null, null, null, null];
+      window.__pad = (index, down = [], axes = [0, 0, 0, 0], id = 'Fake pad (STANDARD GAMEPAD)') => {
+        const buttons = blank();
+        for (const b of down) buttons[b] = { pressed: true, value: 1 };
+        window.__pads[index] = { index, id, mapping: 'standard', connected: true, buttons, axes, timestamp: performance.now() };
+        window.dispatchEvent(new Event('gamepadconnected'));
+      };
+      window.__unplug = (index) => {
+        window.__pads[index] = null;
+        window.dispatchEvent(new Event('gamepaddisconnected'));
+      };
+      Object.defineProperty(Navigator.prototype, 'getGamepads', { configurable: true, value: () => window.__pads });
+    };
+    const desk = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+    await desk.route('**/*', (route) => {
+      const url = new URL(route.request().url());
+      if (url.origin !== origin || url.pathname.startsWith('/api')) {
+        offsite.push(route.request().url());
+        return route.abort();
+      }
+      return route.continue();
+    });
+    await desk.addInitScript(padInit);
+    const g = await desk.newPage();
+    g.on('pageerror', (e) => errors.push(String(e)));
+    const pad = (down = [], axes) => g.evaluate(([d, a]) => window.__pad(0, d, a), [down, axes]);
+    const settle = () => g.waitForTimeout(150);
+    const heroAction = () => g.locator('[data-adventure-stage]').getAttribute('data-hero-action');
+    const heroX = async () => JSON.parse((await g.locator('[data-adventure-stage]').getAttribute('data-hero')) || '{}').x ?? null;
+
+    await g.goto(`${server.base}/play/retro-adventure`);
+    await g.locator('[data-adventure-stage] canvas').waitFor({ timeout: 60000 });
+    await g.waitForFunction(() => document.querySelector('[data-adventure-stage]')?.getAttribute('data-hero-action') === 'stand', undefined, { timeout: 30000 });
+    await pad();
+    await settle();
+    const x0 = await heroX();
+    await pad([15]); // D-pad right held
+    const ran = await g.waitForFunction(() => /run/.test(document.querySelector('[data-adventure-stage]')?.getAttribute('data-hero-action') ?? ''), undefined, { timeout: 5000 }).then(() => true, () => false);
+    await g.waitForTimeout(600);
+    await pad([]);
+    await g.waitForTimeout(600);
+    check(ran && (await heroX()) > x0, `D-pad right on the controller runs the hero (x ${x0} → ${await heroX()})`);
+    // The stick, with the dead zone: a small push does nothing, a full one moves.
+    await pad([], [-0.3, 0, 0, 0]);
+    await g.waitForTimeout(500);
+    check(!/run|turn/.test((await heroAction()) ?? ''), `a stick push inside the dead zone does nothing (${await heroAction()})`);
+    await pad([], [-1, 0, 0, 0]);
+    check(await g.waitForFunction(() => /turn|run/.test(document.querySelector('[data-adventure-stage]')?.getAttribute('data-hero-action') ?? ''), undefined, { timeout: 5000 }).then(() => true, () => false), 'a full stick push left turns or runs the hero');
+    await pad([], [0, 0, 0, 0]);
+    await g.waitForTimeout(800);
+
+    // Start pauses; the D-pad and South move through the menu; Start resumes.
+    const menu = g.getByRole('dialog', { name: 'Paused' });
+    await pad([9]);
+    check(await menu.waitFor({ timeout: 5000 }).then(() => true, () => false), 'Start pauses (the pause menu opens)');
+    await pad([]);
+    await settle();
+    await pad([13]);
+    await settle();
+    await pad([]);
+    await settle();
+    check((await g.evaluate(() => document.activeElement?.textContent?.trim())) === 'Controls', `D-pad down moves the focus to Controls (${await g.evaluate(() => document.activeElement?.textContent?.trim())})`);
+    await pad([0]);
+    await settle();
+    await pad([]);
+    await settle();
+    const padStatus = menu.locator('[data-pad-status]');
+    check(await padStatus.waitFor({ timeout: 5000 }).then(() => true, () => false), 'South opens Controls, which shows the controller section');
+    check((await padStatus.textContent()) === 'Connected: Fake pad (STANDARD GAMEPAD)', `the controller's name and status are shown (${await padStatus.textContent()})`);
+    await g.screenshot({ path: join(SHOTS, 'gamepad-pause-controls.png') });
+    await pad([9]);
+    await settle();
+    await pad([]);
+    check(await menu.waitFor({ state: 'detached', timeout: 5000 }).then(() => true, () => false), 'Start in the menu resumes');
+
+    // Unplugging pauses; plugging back in and Start resumes.
+    await g.waitForTimeout(500);
+    await pad([14]);
+    await g.waitForTimeout(400);
+    await g.evaluate(() => window.__unplug(0));
+    check(await menu.waitFor({ timeout: 5000 }).then(() => true, () => false), 'unplugging the controller pauses the game');
+    await pad([]);
+    await settle();
+    await pad([9]);
+    await settle();
+    await pad([]);
+    check(await menu.waitFor({ state: 'detached', timeout: 5000 }).then(() => true, () => false), 'after plugging back in, Start resumes');
+    const stood = await g.waitForFunction(() => document.querySelector('[data-adventure-stage]')?.getAttribute('data-hero-action') === 'stand', undefined, { timeout: 4000 }).then(() => true, () => false);
+    check(stood, `the unplugged controller's held direction was let go (the hero stands: ${await heroAction()})`);
+
+    // The game's page: remap Jump, and the controls test (no campaign).
+    await g.goto(`${server.base}/games/retro-adventure`);
+    await g.getByRole('button', { name: 'Retro Adventure settings' }).click();
+    const sheet = g.getByRole('dialog', { name: 'Retro Adventure controls' });
+    await sheet.waitFor({ timeout: 30000 });
+    await pad([]);
+    await sheet.locator('[data-pad-status="connected"]').waitFor({ timeout: 5000 });
+    await sheet.getByRole('button', { name: /^Jump, climb, continue: .*Change$/ }).click();
+    await pad([3]);
+    await settle();
+    await pad([]);
+    check((await sheet.locator('[data-pad-notice]').textContent()) === 'Jump, climb, continue: Y / Triangle.', `Y is now Jump (${await sheet.locator('[data-pad-notice]').textContent()})`);
+    await sheet.getByRole('button', { name: 'Test controls' }).click();
+    await pad([3, 14]);
+    const lit = await g.waitForFunction(() => ['up', 'left'].every((a) => document.querySelector(`[data-test-action="${a}"]`)?.getAttribute('data-on') === 'true'), undefined, { timeout: 5000 }).then(() => true, () => false);
+    check(lit, 'the controls test lights Jump (the remapped Y) and Left together');
+    check((await sheet.locator('[data-test-device]').textContent()) === 'Last input: Fake pad (STANDARD GAMEPAD)', `the controls test names the device (${await sheet.locator('[data-test-device]').textContent()})`);
+    await sheet.locator('[data-controls-test-area]').focus();
+    await g.keyboard.down('ArrowRight');
+    await g.waitForTimeout(200);
+    check((await sheet.locator('[data-test-action="right"]').getAttribute('data-on')) === 'false' && (await sheet.locator('[data-test-action="left"]').getAttribute('data-on')) === 'false', 'keyboard right with controller left is neutral (neither lit)');
+    await g.keyboard.up('ArrowRight');
+    await pad([]);
+    await g.waitForTimeout(200);
+    await g.screenshot({ path: join(SHOTS, 'gamepad-controls-test.png') });
+    await g.reload();
+    await g.getByRole('button', { name: 'Retro Adventure settings' }).click();
+    check(/Y \/ Triangle/.test((await g.locator('[data-pad-action="up"] button').textContent()) ?? ''), 'the remap is stored on the device');
+    await desk.close();
+
+    // Without the Gamepad API: the settings say so; touch and keys go on.
+    const bare = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    await bare.route('**/*', (route) => (new URL(route.request().url()).origin !== origin ? (offsite.push(route.request().url()), route.abort()) : route.continue()));
+    await bare.addInitScript(() => {
+      delete Navigator.prototype.getGamepads;
+    });
+    const b = await bare.newPage();
+    b.on('pageerror', (e) => errors.push(String(e)));
+    await b.goto(`${server.base}/games/retro-adventure`);
+    await b.getByRole('button', { name: 'Retro Adventure settings' }).click();
+    check((await b.locator('[data-pad-status]').getAttribute('data-pad-status')) === 'unsupported', 'without the Gamepad API the settings say controllers cannot be used here');
+    await b.goto(`${server.base}/play/retro-adventure`);
+    check(await b.locator('[data-adventure-stage] canvas').waitFor({ timeout: 60000 }).then(() => true, () => false), 'and the game still starts');
+    await bare.close();
   }
 
   check(errors.length === 0, `no page error (${errors.join(' | ') || 'none'})`);

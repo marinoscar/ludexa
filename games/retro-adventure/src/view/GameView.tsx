@@ -25,6 +25,7 @@ import { heroContext, TouchController, type HeroContext } from '../input/touch-c
 import { withoutPositions } from '../input/touch-layout';
 import { BINDINGS_SETTING, parseBindings, serializeBindings, type KeyBindings } from '../input/bindings';
 import { keyLabel } from '../input/key-labels';
+import { attachGamepad, browserGamepadEnv, moveInMenu } from '../input/gamepad';
 import { attachKeyboard } from '../input/keyboard';
 import { clearInputOnLifecycle } from '../input/lifecycle';
 import { createAdventureRuntime } from '../runtime/adapter';
@@ -34,6 +35,7 @@ import type { AdventureRuntime } from '../runtime/adapter';
 import { PauseMenu } from './PauseMenu';
 import { STAGE_CSS, stageBoxStyle } from './stage';
 import { useLayoutMap } from './ControlsEditor';
+import { usePadSettings } from './usePadSettings';
 import { useTouchControls } from './useTouchControls';
 
 type Phase = { kind: 'loading' } | { kind: 'playing' } | { kind: 'error'; message: string };
@@ -50,6 +52,9 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
   const layout = useLayoutMap();
   const [core, setCore] = useState<InputCore | null>(null);
   const tc = useTouchControls(services.settings);
+  const pad = usePadSettings(services.settings);
+  const padRef = useRef(pad);
+  padRef.current = pad;
   const touch = tc.touch;
   const [editing, setEditing] = useState(false);
   const [context, setContext] = useState<HeroContext>('moving');
@@ -91,6 +96,17 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
     };
     control.current = { runtime, pause, resume };
     const detachKeyboard = attachKeyboard({ surface: container, core: input, bindings: () => bindingsRef.current, active: () => playing.current });
+    // The controller (#89): drives the hero while playing, moves through the pause menu
+    // otherwise; losing the selected controller pauses.
+    const padSource = attachGamepad({
+      core: input,
+      env: browserGamepadEnv(),
+      bindings: () => padRef.current.bindings,
+      deadZone: () => padRef.current.deadZone,
+      active: () => playing.current,
+      onDisconnect: () => pause(),
+      onMenu: (move) => moveInMenu(container.parentElement?.querySelector<HTMLElement>('[data-pause-menu]') ?? null, move, resume),
+    });
     const offPause = input.onEdge((edge) => {
       if (edge === 'pause') pause();
     });
@@ -127,6 +143,7 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
       off();
       offPause();
       detachKeyboard();
+      padSource.dispose();
       detachLifecycle();
       input.clear('exit');
       runtime.destroy();
@@ -187,6 +204,7 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
           theme={theme}
           bindings={bindings}
           onBindingsChange={changeBindings}
+          gamepad={{ bindings: pad.bindings, onChange: pad.setBindings, deadZone: pad.deadZone, onDeadZoneChange: pad.setDeadZone }}
           onResume={() => control.current?.resume()}
           onExit={onExit}
           touch={

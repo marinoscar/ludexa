@@ -1,5 +1,6 @@
 /**
- * The pause menu (#86; #93 adds save, restart and the rest of the settings).
+ * The pause menu (#86; #89 adds the controller settings and controller
+ * navigation; #93 adds save, restart and the rest of the settings).
  * It covers the stage, takes focus on Resume when it opens, keeps Tab inside
  * itself, and Esc resumes (unless the controls editor is waiting for a key,
  * which keeps Esc to cancel). Nothing here reaches the game while it is open:
@@ -9,6 +10,7 @@ import type { GameTheme } from '@ludexa/game-sdk';
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactElement } from 'react';
 import type { KeyBindings } from '../input/bindings';
 import { ControlsEditor } from './ControlsEditor';
+import { GamepadSettings, type GamepadSettingsProps } from './GamepadSettings';
 import { TouchSettings, type TouchSettingsProps } from './TouchSettings';
 
 export interface PauseMenuProps {
@@ -19,11 +21,13 @@ export interface PauseMenuProps {
   readonly onExit?: () => void;
   /** On a touch device: the touch settings, and the way into the drag-to-place editor. */
   readonly touch?: Omit<TouchSettingsProps, 'theme'> & { readonly onMoveControls?: () => void };
+  /** The controller settings (#89). */
+  readonly gamepad?: Omit<GamepadSettingsProps, 'theme'>;
 }
 
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-export function PauseMenu({ theme, bindings, onBindingsChange, onResume, onExit, touch }: PauseMenuProps): ReactElement {
+export function PauseMenu({ theme, bindings, onBindingsChange, onResume, onExit, touch, gamepad }: PauseMenuProps): ReactElement {
   const resume = useRef<HTMLButtonElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const [controls, setControls] = useState(false);
@@ -90,6 +94,7 @@ export function PauseMenu({ theme, bindings, onBindingsChange, onResume, onExit,
         <div id="adventure-pause-controls" hidden={!controls}>
           {controls && touch && <TouchSettings layout={touch.layout} onChange={touch.onChange} physical={touch.physical} onPhysicalChange={touch.onPhysicalChange} theme={theme} />}
           {controls && <ControlsEditor bindings={bindings} onChange={onBindingsChange} theme={theme} />}
+          {controls && gamepad && <GamepadSettings {...gamepad} theme={theme} />}
         </div>
       </div>
     </div>

@@ -94,7 +94,7 @@ The SDK stays pure and turn-based. The adventure's durable state is a pure reduc
 | Does Phaser 2.6.2 run under Ludexa's CSP on current Chromium and Android WebView, and with WebGL or Canvas? | #79 |
 | Do cutscenes count toward Classic time? Verified against upstream behaviour. | #90 |
 | Is room-safe or exact resume deterministic? | #92 |
-| Is the Gamepad API available in the Android System WebView, on a physical controller? | #89 (unverified until a device run) |
+| Is the Gamepad API available in the Android System WebView, on a physical controller? | #89 built the source and the fallback (the settings say "Controllers can't be used here" where `navigator.getGamepads` is missing, and touch and keys go on). Tested on a fake Gamepad API only: a physical controller on desktop Chrome and in the WebView is **unverified** until #99's device run. |
 
 ## 9. Phaser 2.6.2 compatibility and security audit (#79)
 
