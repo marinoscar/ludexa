@@ -5,6 +5,7 @@
  *   no platform or API client (`@marinoscar/*`, `@app/*`, HTTP libraries) and no
  *   Android code, and calls no network API.
  * - `games/<a>/src` never imports another game (by package name or by path),
+ *   only the shared packages (`@ludexa/game-sdk`, `game-ui`, `game-packs`), never
  *   the registry, an app, a platform package or Android code, and calls no
  *   network API.
  *
@@ -14,6 +15,9 @@
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join, relative, resolve, dirname, sep } from 'node:path';
 import ts from 'typescript';
+
+/** Ludexa packages named `@ludexa/game-*` that every game may use: they are not games. */
+const SHARED_GAME_PACKAGES = new Set(['sdk', 'ui', 'packs']);
 
 export interface Violation {
   /** Path relative to the root, with `/`. */
@@ -138,7 +142,7 @@ export function checkArchitecture(root: string): Violation[] {
         const other = /^@ludexa\/game-([a-z0-9-]+)/.exec(spec)?.[1];
         if (other !== undefined && other !== game) {
           if (other === 'registry') out.push({ file: f, specifier: spec, rule: 'a game never imports the registry' });
-          else if (other !== 'sdk' && other !== 'ui') out.push({ file: f, specifier: spec, rule: 'games do not import each other' });
+          else if (!SHARED_GAME_PACKAGES.has(other)) out.push({ file: f, specifier: spec, rule: 'games do not import each other' });
         }
         const target = targetOf(root, file, spec);
         if (target !== null && target.startsWith('games/') && !target.startsWith(`games/${game}/`) && target !== `games/${game}`) {

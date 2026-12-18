@@ -64,7 +64,7 @@ cd apps/android && ./gradlew assembleDebug        # the APK, which packages apps
 | `vendor/princejs/build.mjs` | Builds `generated/retro-legacy-princejs.js` (one classic script, a factory with no page globals), `generated/ludexa-changes.diff` and `vendor-manifest.json`. |
 | `src/runtime/adapter.ts`, `runtime-events.ts` | The typed adapter (#83): `start(checkpoint)` is a new generation, events carry the session id and generation and stale ones are dropped, `destroy()` is idempotent. `checkpoint` is emitted at every level start. |
 | `src/runtime/` | The TypeScript side: script loading, the host the patched code calls, the pausable scheduler, pack preparation, the loader bridge and the session mount. |
-| `src/content/manifest.ts` | The pack manifest (`pack.json`, `ludexa-retro-pack/1`): one schema for the Practice pack and an owner's import; unlisted, resized or re-hashed files are refused. |
+| `src/content/manifest.ts` | The pack manifest (`pack.json`, `ludexa-retro-pack/1`): one schema for the Practice pack and an owner's import; unlisted, resized or re-hashed files are refused. Since #160 the code is in [`@ludexa/game-packs`](../../packages/game-packs/README.md) (shared with the CLI and the server); this file and `zip.ts`, `import.ts` and `required-assets.ts` re-export it. |
 | `src/index.ts`, `src/manifest.ts` | The game module the registry lists (#82): manifest (`retro-adventure`, modes Classic, Relaxed, Practice), engine, availability line and the lazy view. Imports nothing heavy: it is in the library's first chunk. |
 | `src/campaign/` | The campaign as the Game SDK sees it (#84): `state.ts` (the data fields with the active clock and the mode's rules, a strict validator), `codec.ts` (save version 3, upgrades 1 → 2 → 3), `resume-line.ts` (Continue's honest line), `mode-settings.ts` (the next campaign's rules from the profile's settings), `engine.ts` (the pure reducer over runtime checkpoint events), `actions.ts` (runtime events to actions). One event is one committed revision. |
 | `src/content/bundled.ts` | The Practice pack bundled with the game: every file is a build asset (web bundle, APK, precache), read through the resolver. Imported only by the view. |
@@ -138,7 +138,7 @@ git clone https://github.com/oklemenz/PrinceJS
 ludexa retro pack ./PrinceJS --out ~/prince-of-persia-pack.zip   # apps/cli/src/retro-pack.ts
 ```
 
-Then open **Settings → Game files → Import** in the game, and choose the `.zip`. The original game's sounds are MP3; a required sound is satisfied by the same name in WAV, MP3 or Ogg (`provides` in `src/content/required-assets.ts`). The card shows the pack's title on that device. `test/retro-pack-cli.test.ts` proves that a pack the command builds imports. Its files are the cleared fixture pack's, never the original game's.
+Then open **Settings → Game files → Import** in the game, and choose the `.zip`. The original game's sounds are MP3; a required sound is satisfied by the same name in WAV, MP3 or Ogg (`provides` in `@ludexa/game-packs`, Retro Adventure's pack type). The card shows the pack's title on that device. `test/retro-pack-cli.test.ts` proves that a pack the command builds imports. Its files are the cleared fixture pack's, never the original game's.
 
 ## Pack format: importing your own game files (#96)
 
@@ -174,7 +174,7 @@ my-pack.zip
 }
 ```
 
-**Rules** (`src/content/import.ts`, `src/content/zip.ts`; each refusal is said in plain words, and the previous files stay as they were):
+**Rules** (`validatePackArchive` and the ZIP reader in `@ludexa/game-packs`, re-exported by `src/content/import.ts` and `src/content/zip.ts`; each refusal is said in plain words, and the previous files stay as they were):
 
 - **What may be in it:**
   - Every file the engine needs (`src/content/required-assets.ts`: the practice pack's files, apart from its maps) and a map for each level listed.
