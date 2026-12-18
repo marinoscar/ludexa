@@ -67,6 +67,21 @@ export function toView(row: GamePack): GamePackView {
 }
 
 /** A multipart part as `@fastify/multipart` yields it. */
+/** What a player's device sees of a pack (#162): enough to fetch it and check it, nothing more. */
+export interface PlayerPackView {
+  id: string;
+  typeId: string;
+  title: string;
+  /** Goes up by one at every successful build. */
+  version: number;
+  sha256: string;
+  sizeBytes: string;
+}
+
+export function toPlayerView(row: GamePack): PlayerPackView {
+  return { id: row.id, typeId: row.typeId, title: row.title, version: row.contentVersion, sha256: row.sha256 ?? '', sizeBytes: String(row.sizeBytes ?? 0) };
+}
+
 export interface UploadPart {
   type: 'field' | 'file';
   fieldname: string;
@@ -112,6 +127,23 @@ export class GamePacksService {
   async list(): Promise<{ packs: GamePackView[]; types: { id: string; defaultTitle: string }[] }> {
     const rows = await this.prisma.gamePack.findMany({ orderBy: { typeId: 'asc' } });
     return { packs: rows.map(toView), types: packTypes().map((type) => ({ id: type.id, defaultTitle: type.defaults.title })) };
+  }
+
+  /**
+   * The packs a player's device can download (#162): every pack with a built file,
+   * also while a rebuild runs or after one failed (the last good pack stays served).
+   */
+  async playerList(): Promise<{ packs: PlayerPackView[] }> {
+    const rows = await this.prisma.gamePack.findMany({ where: { objectKey: { not: null } }, orderBy: { typeId: 'asc' } });
+    return { packs: rows.map(toPlayerView) };
+  }
+
+  /** A pack's file, for a player's download. A pack with no built file is not found. */
+  async openDownload(id: string): Promise<{ pack: PlayerPackView; stream: Readable }> {
+    const row = await this.prisma.gamePack.findUnique({ where: { id } });
+    if (!row || row.objectKey === null) throw notFound();
+    await this.assertStorage();
+    return { pack: toPlayerView(row), stream: await this.storage.download(row.objectKey) };
   }
 
   /** Adds (or replaces) a game's pack from a Git or `.zip` address. */
