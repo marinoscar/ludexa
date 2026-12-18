@@ -6,18 +6,21 @@ These tests prove the offline promise on every change that reaches the APK: a cl
 
 ## When it runs
 
-On a pull request to `main` or `epic/**`, a push to those branches, and by hand (`workflow_dispatch`), when any of these change: `apps/web/**`, `apps/android/**`, `games/**`, `packages/**`, `package.json`, `package-lock.json`, `scripts/ci/**`, the workflow itself. That covers web code, games, shared packages, assets (`apps/web/public`, bundled fonts through the lockfile), lockfiles and Android config.
+The `build` job runs on a pull request to `main` or `epic/**`, a push to `main` or a top-level `epic/*` branch, and by hand (`workflow_dispatch`), when any of these change: `apps/web/**`, `apps/android/**`, `games/**`, `packages/**`, `package.json`, `package-lock.json`, `scripts/ci/**`, the workflow itself. That covers web code, games, shared packages, assets (`apps/web/public`, bundled fonts through the lockfile), lockfiles and Android config.
+
+The emulator jobs (and the signed release pair only they use) run where a change reaches `main` or an epic integration branch: a pull request into `main`, a push to `main` or `epic/*`, and by hand (#125). A pull request into an epic branch runs `build` only: the APK still builds, its JVM tests and lint pass, and OFF-08 holds. Every device gate still blocks the merge to `main`.
 
 ## The jobs
 
 | Job | What it does |
 |---|---|
 | `build` | `npm ci`; the CI scripts' own tests (`node --test scripts/ci/*.test.mjs`); the version check (`scripts/ci/check-android-version.mjs`: `versionCode` never goes down); `npm run build --workspace=web`; `./gradlew testDebugUnitTest assembleDebug assembleDebugAndroidTest lint`; **OFF-08** (`scripts/ci/check-apk-assets.mjs`); then the **signed release pair** for OFF-07: a throwaway keystore generated with `keytool` in `$RUNNER_TEMP` (deleted at the end of the step, never uploaded), the previous release (`version.properties`' code) and the newer one (code + 1) with its release test APK (`-Pludexa.testBuildType=release`), and the newer one re-signed with a second throwaway key; `scripts/ci/check-upgrade-apks.mjs` (same application id and key, higher code, signed, under 150 MiB; writes `apk-report.json`); OFF-08 again on the signed release; uploads the debug APKs (`android-apks`), the release pair (`android-release-apks`) and the reports (`android-build-reports`) |
-| `offline-acceptance` | KVM on; a virtual display (Xvfb) for the emulator's window; a fresh API 34 `google_apis` x86_64 AVD (`-no-snapshot`, animations off); runs `scripts/ci/android-offline-acceptance.sh`; then `scripts/ci/check-off-gates.mjs`; uploads the evidence (`offline-acceptance-evidence`) **always**, also on failure |
+| `offline-acceptance` (three in parallel) | KVM on; a virtual display (Xvfb) for the emulator's window; a fresh API 34 `google_apis` x86_64 AVD (`-no-snapshot`, animations off) per shard; runs `scripts/ci/android-offline-acceptance.sh` with `LUDEXA_ACCEPTANCE_PART` set to `launch` (OFF-01 and every unphased test except OFF-02), `games` (OFF-02) or `phased` (OFF-03, OFF-04, OFF-07); uploads the evidence (`offline-acceptance-evidence-<part>`) **always**, also on failure |
+| `offline-gates` | `scripts/ci/check-off-gates.mjs` over the JUnit reports of all three shards together: a gate that is missing from every shard counts as skipped and fails the job |
 
 ### The emulator script, step by step
 
-`scripts/ci/android-offline-acceptance.sh`:
+`scripts/ci/android-offline-acceptance.sh` (with `LUDEXA_ACCEPTANCE_PART=all`, the default, every step below on one device; a CI shard runs steps 1 and 2 and then only its own steps):
 
 1. Waits for `sys.boot_completed`, then turns the network off: `cmd connectivity airplane-mode enable`, `svc wifi disable`, `svc data disable`, and checks `airplane_mode_on=1` and no active default network. The app is not on the device yet.
 2. Installs `app-debug.apk` and `app-debug-androidTest.apk` fresh (uninstalls first).
@@ -86,7 +89,7 @@ A new game adds a driver to `GameDrivers` (`OfflineAcceptanceTest.kt`) that play
 
 | Artifact | Contents |
 |---|---|
-| `offline-acceptance-evidence` | `junit/*.xml` (one report per instrumentation run), `raw/*.txt` (the raw `am instrument -r` output), `screenshots/*.png` (taken by the tests with `UiAutomation.takeScreenshot()`: `off01-library`, `off02-<id>-route`, `off03-seed`, `off03-verify`, `off04-seed`, `off04-verify`, and `FAILED-<test>` for any failure), `logcat/logcat-before-reboot.txt` and `logcat-after-reboot.txt` (tag `LudexaOFF` carries the tests' own lines, such as render time, request count and the not-applicable notes), `connectivity.txt` |
+| `offline-acceptance-evidence-<part>` | `junit/*.xml` (one report per instrumentation run), `raw/*.txt` (the raw `am instrument -r` output), `screenshots/*.png` (taken by the tests with `UiAutomation.takeScreenshot()`: `off01-library`, `off02-<id>-route`, `off03-seed`, `off03-verify`, `off04-seed`, `off04-verify`, and `FAILED-<test>` for any failure), `logcat/logcat-before-reboot.txt` and `logcat-after-reboot.txt` (tag `LudexaOFF` carries the tests' own lines, such as render time, request count and the not-applicable notes), `connectivity.txt` |
 | `android-build-reports` | JVM unit test results, the lint report, the packaged `build-info.json` |
 | `android-apks` | `app-debug.apk` and `app-debug-androidTest.apk` the emulator job installed |
 | `android-release-apks` | OFF-07's `previous.apk`, `newer.apk`, `newer-androidTest.apk`, `newer-other-key.apk` (signed with throwaway keys; no keystore) and `apk-report.json` (ids, codes, signers, sizes against 150 MiB) |
