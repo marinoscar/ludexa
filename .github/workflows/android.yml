@@ -4,7 +4,7 @@ name: Android
 # with the signed-upgrade gate OFF-07 (#12; docs/runbooks/android-release.md). The release key
 # here is a THROWAWAY one generated for the run: never a real key, never committed, never uploaded.
 # Runs when anything that ends up in the APK changes: the web app, games, shared packages,
-# assets, the lockfile or the Android project.
+# assets, the lockfile or the Android project; not for docs, unit tests or browser e2e suites.
 #
 # Scope (#125): the build, JVM tests, lint and the APK asset checks run on every pull request.
 # The emulator acceptance (and the signed release pair only it uses) runs where a change reaches
@@ -22,6 +22,14 @@ on:
       - 'package-lock.json'
       - 'scripts/ci/**'
       - '.github/workflows/android.yml'
+      # Never in the APK (#132): docs, unit tests, browser e2e suites, CI's change classifier.
+      - '!**/*.md'
+      - '!**/*.test.ts'
+      - '!**/*.test.tsx'
+      - '!**/*.spec.ts'
+      - '!apps/web/e2e/**'
+      - '!games/*/e2e/**'
+      - '!scripts/ci/changed-areas*'
   pull_request:
     branches: [main, 'epic/**']
     paths:
@@ -33,6 +41,14 @@ on:
       - 'package-lock.json'
       - 'scripts/ci/**'
       - '.github/workflows/android.yml'
+      # Never in the APK (#132): docs, unit tests, browser e2e suites, CI's change classifier.
+      - '!**/*.md'
+      - '!**/*.test.ts'
+      - '!**/*.test.tsx'
+      - '!**/*.spec.ts'
+      - '!apps/web/e2e/**'
+      - '!games/*/e2e/**'
+      - '!scripts/ci/changed-areas*'
   workflow_dispatch:
 
 concurrency:
