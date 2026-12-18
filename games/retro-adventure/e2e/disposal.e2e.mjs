@@ -7,7 +7,8 @@
 //
 // Needs Playwright with Chromium on the require path (NODE_PATH), like apps/web/e2e.
 // After every cycle: no canvas left, no timer pending, and once all cycles end
-// no animation frame keeps firing and no audio context stays open.
+// no animation frame keeps firing, no audio context stays open and, after a
+// forced collection, no Phaser.Game is retained (#83).
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadChromium, serveHarness } from './lib/serve.mjs';
@@ -61,6 +62,15 @@ try {
     // Still none a moment later: no loop re-arms itself.
     await page.waitForTimeout(300);
     const rafLater = await page.evaluate(() => window.harness.state.rafActive);
+    // #83: after a forced collection no Phaser.Game is retained by anything (PIXI.game, the canvas pool).
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('HeapProfiler.enable');
+    await cdp.send('HeapProfiler.collectGarbage');
+    await cdp.send('HeapProfiler.collectGarbage');
+    const proto = await cdp.send('Runtime.evaluate', { expression: 'window.Phaser.Game.prototype' });
+    const found = await cdp.send('Runtime.queryObjects', { prototypeObjectId: proto.result.objectId });
+    const retained = (await cdp.send('Runtime.callFunctionOn', { objectId: found.objects.objectId, functionDeclaration: 'function () { return this.length; }', returnByValue: true })).result.value;
+    check(retained === 0, `${renderer}: no Phaser.Game retained after ${CYCLES} destroys and a collection (${retained})`);
     check(booted === CYCLES, `${renderer}: Phaser booted in ${booted}/${CYCLES} sessions`);
     check(leaks === 0, `${renderer}: no canvas or timer left after any of ${CYCLES} destroys (${leaks} leaks)`);
     check(after.canvases === 0, `${renderer}: no canvas in the page at the end`);

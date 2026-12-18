@@ -43,3 +43,19 @@ export async function readLocalAsset(url: string): Promise<Uint8Array> {
   if (!response.ok) throw new LocalAssetError('not_found', url);
   return new Uint8Array(await response.arrayBuffer());
 }
+
+/**
+ * Reads an asset URL the build emitted: a same-origin path through
+ * `readLocalAsset`, or a small file the bundler inlined as a base64 `data:`
+ * URL, decoded here with no request at all. Nothing else is accepted.
+ */
+export async function readBundledAsset(url: string): Promise<Uint8Array> {
+  const inline = /^data:[\w.+/-]*(?:;[\w=.+-]+)*;base64,([A-Za-z0-9+/=]*)$/.exec(url);
+  if (inline) {
+    const bin = atob(inline[1]!);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  return readLocalAsset(url);
+}

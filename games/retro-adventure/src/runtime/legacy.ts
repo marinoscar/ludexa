@@ -92,3 +92,45 @@ export function loadLegacyLibraries(
 export function resetLegacyLibrariesForTest(): void {
   loading = null;
 }
+
+/** The slice of Phaser 2's PIXI global that keeps library-wide references. */
+interface PixiGlobals {
+  game?: unknown;
+  CanvasPool?: { pool?: Array<{ parent: unknown }> };
+}
+
+/**
+ * Phaser 2.6.2 keeps two library-wide references to a game after `destroy()`:
+ * `PIXI.game` (the last game constructed) and `PIXI.CanvasPool` entries whose
+ * parent is one of the game's objects (the WebGL debug canvas is never handed
+ * back). Both keep the whole game, its sound manager and its AudioContext alive
+ * for the life of the page. Release them; a freed pool entry is reused.
+ */
+/**
+ * What a destroyed game's `cache` becomes: every method is a no-op. Phaser
+ * 2.6.2's `decodeAudioData` callback writes to `game.cache` when it resolves,
+ * which can be after the player left; without this it throws into the page.
+ */
+export const INERT_CACHE: unknown = new Proxy(
+  {},
+  {
+    get: () => () => undefined,
+  },
+);
+
+export function releaseGameReferences(game: object, pixi: PixiGlobals | undefined = (globalThis as { PIXI?: PixiGlobals }).PIXI): number {
+  if (!pixi) return 0;
+  let released = 0;
+  if (pixi.game === game) {
+    pixi.game = null;
+    released += 1;
+  }
+  for (const entry of pixi.CanvasPool?.pool ?? []) {
+    const parent = entry.parent as { game?: unknown } | null;
+    if (parent && (parent === game || parent.game === game)) {
+      entry.parent = null;
+      released += 1;
+    }
+  }
+  return released;
+}

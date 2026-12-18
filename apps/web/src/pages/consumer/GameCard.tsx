@@ -1,6 +1,7 @@
 import PlayArrowRounded from '@mui/icons-material/PlayArrowRounded';
 import { Box, Button, Card, CardActions, CardContent, Link, Typography } from '@mui/material';
 import type { AnyGameModule } from '@ludexa/game-registry';
+import type { GameAvailability } from '@ludexa/game-sdk';
 import { useEffect, useState, type ReactElement } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 
@@ -23,12 +24,30 @@ function useResultsSummary(game: AnyGameModule): string | null {
   return summary;
 }
 
+/** The game's availability line (#82), from this device only; null for a game that declares none. */
+function useAvailability(game: AnyGameModule): GameAvailability | null {
+  const [availability, setAvailability] = useState<GameAvailability | null>(null);
+  useEffect(() => {
+    let live = true;
+    if (!game.availability) return;
+    void game
+      .availability()
+      .then((a) => live && setAvailability(a))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [game]);
+  return availability;
+}
+
 /** A game in the library, wearing the game's own theme (ground, surface, text, primary). */
 export function GameCard({ game }: { game: AnyGameModule }): ReactElement {
   const { manifest } = game;
   const c = manifest.theme.colors;
   const headingId = `game-${manifest.id}-name`;
   const summary = useResultsSummary(game);
+  const availability = useAvailability(game);
   return (
     <Card
       component="article"
@@ -49,6 +68,11 @@ export function GameCard({ game }: { game: AnyGameModule }): ReactElement {
         <Typography variant="body2" sx={{ color: c.muted, mt: 0.5 }}>
           {manifest.description}
         </Typography>
+        {availability && (
+          <Typography variant="body2" data-availability={availability.ready ? 'ready' : 'needs-files'} sx={{ color: c.text, mt: 1 }}>
+            {availability.label}
+          </Typography>
+        )}
         {summary && (
           <Typography variant="body2" data-results-summary sx={{ color: c.text, mt: 1, fontWeight: 600 }}>
             {summary}

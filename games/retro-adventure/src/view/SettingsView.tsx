@@ -1,0 +1,57 @@
+/**
+ * The game's settings sheet on its page (#86): the keyboard controls, stored
+ * per profile under `game.retro-adventure.keyboard.bindings`, and the touch
+ * controls (#88, `touch.layout`, `touch.physicalInput`). Later issues add
+ * gamepad (#89), sound and display (#93) sections here.
+ */
+import type { GameSettingsViewProps } from '@ludexa/game-sdk';
+import { useState, type ReactElement } from 'react';
+import { BINDINGS_SETTING, parseBindings, serializeBindings, type KeyBindings } from '../input/bindings';
+import { parseTouchLayout, TOUCH_LAYOUT_SETTING, type TouchLayout } from '../input/touch-layout';
+import { ControlsEditor } from './ControlsEditor';
+import { parsePhysicalChoice, PHYSICAL_INPUT_SETTING, TouchSettings, type PhysicalInputChoice } from './TouchSettings';
+
+export function readBindings(settings: GameSettingsViewProps['settings']): KeyBindings {
+  return parseBindings(settings.get<unknown>(BINDINGS_SETTING, null));
+}
+
+export function AdventureSettingsView({ settings, theme, manifest, onClose }: GameSettingsViewProps): ReactElement {
+  const [bindings, setBindings] = useState(() => readBindings(settings));
+  const [touch, setTouch] = useState(() => parseTouchLayout(settings.get<unknown>(TOUCH_LAYOUT_SETTING, null)));
+  const [physical, setPhysical] = useState(() => parsePhysicalChoice(settings.get<unknown>(PHYSICAL_INPUT_SETTING, null)));
+  const changeTouch = (next: TouchLayout) => {
+    setTouch(next);
+    void settings.set(TOUCH_LAYOUT_SETTING, next);
+  };
+  const changePhysical = (next: PhysicalInputChoice) => {
+    setPhysical(next);
+    void settings.set(PHYSICAL_INPUT_SETTING, next);
+  };
+  const c = theme.colors;
+  const change = (next: KeyBindings) => {
+    setBindings(next);
+    void settings.set(BINDINGS_SETTING, serializeBindings(next));
+  };
+  return (
+    <section
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="adventure-settings-heading"
+      style={{ background: c.raised, color: c.text, borderRadius: 12, padding: 16, width: 'min(560px, 100%)', maxHeight: '100%', overflow: 'auto', boxSizing: 'border-box' }}
+    >
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+        <h2 id="adventure-settings-heading" style={{ margin: 0, fontSize: 20 }}>
+          {manifest.name} controls
+        </h2>
+        <button type="button" onClick={onClose} style={{ minHeight: 44, padding: '0 16px', borderRadius: 8, border: 0, background: c.primary, color: c.onPrimary, font: 'inherit' }}>
+          Close
+        </button>
+      </div>
+      <ControlsEditor bindings={bindings} onChange={change} theme={theme} />
+      <hr style={{ border: 0, borderTop: `1px solid ${c.divider}`, margin: '16px 0' }} />
+      <TouchSettings layout={touch} onChange={changeTouch} physical={physical} onPhysicalChange={changePhysical} theme={theme} />
+    </section>
+  );
+}
+
+export default AdventureSettingsView;
