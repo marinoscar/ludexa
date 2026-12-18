@@ -72,6 +72,11 @@ export function moduleProblems(module: AnyGameModule): string[] {
     if (typeof module?.engine?.[method] !== 'function') problems.push(`${at}: engine.${method} is missing`);
   }
   if (typeof module?.loadView !== 'function') problems.push(`${at}: loadView is missing`);
+  const packs = (module as { packs?: { typeId?: unknown; load?: unknown } })?.packs;
+  if (packs !== undefined) {
+    if (typeof packs?.typeId !== 'string' || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(packs.typeId)) problems.push(`${at}: packs.typeId must be a kebab-case id`);
+    if (typeof packs?.load !== 'function') problems.push(`${at}: packs.load is missing`);
+  }
   return problems;
 }
 

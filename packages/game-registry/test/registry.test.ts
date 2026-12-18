@@ -71,6 +71,13 @@ describe('defineRegistry', () => {
     expect(() => defineRegistry([lowContrast])).toThrow(/Contrast text\/ground/);
   });
 
+  it('checks a game pack slot (E04): a kebab-case type id and a loader', () => {
+    const ok = { ...tallyModule, packs: { typeId: 'retro-adventure', load: async () => ({}) } } as unknown as AnyGameModule;
+    expect(() => defineRegistry([ok])).not.toThrow();
+    const bad = { ...tallyModule, packs: { typeId: 'Retro Adventure' } } as unknown as AnyGameModule;
+    expect(() => defineRegistry([bad])).toThrow(/packs.typeId must be a kebab-case id[\s\S]*packs.load is missing/);
+  });
+
   it('rejects an incomplete engine and a missing view', () => {
     const broken = { ...tallyModule, engine: { ...tallyModule.engine, reduce: undefined }, loadView: undefined } as unknown as AnyGameModule;
     expect(() => defineRegistry([broken])).toThrow(/engine.reduce is missing[\s\S]*loadView is missing/);

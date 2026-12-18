@@ -19,11 +19,19 @@ const FILES = 'files';
 const PACKS = 'packs';
 const KEY = 'personal';
 
+/**
+ * Where the stored pack came from (E04): the server (with its sha256, so the shell can
+ * tell whether the server's pack changed) or the player's own import. A record written
+ * before E04 has no origin and counts as an own import.
+ */
+export type PackOrigin = { readonly source: 'server'; readonly sha256: string } | { readonly source: 'import' };
+
 interface PackRecord {
   readonly id: typeof KEY;
   readonly manifest: PackManifest;
   readonly complete: true;
   readonly importedAt: number;
+  readonly origin?: PackOrigin;
 }
 
 export type IdbFactoryLike = Pick<IDBFactory, 'open' | 'deleteDatabase'>;
@@ -59,7 +67,10 @@ export interface PersonalPackStore {
   /** The imported pack's manifest, or null when there is none (or it is incomplete). */
   manifest(): Promise<PackManifest | null>;
   read(path: string): Promise<Uint8Array>;
-  save(manifest: PackManifest, files: ReadonlyMap<string, Uint8Array>): Promise<void>;
+  /** Replaces the stored pack; `origin` defaults to an own import. */
+  save(manifest: PackManifest, files: ReadonlyMap<string, Uint8Array>, origin?: PackOrigin): Promise<void>;
+  /** Where the complete stored pack came from, or null when there is none. */
+  origin(): Promise<PackOrigin | null>;
   remove(): Promise<void>;
 }
 
@@ -101,7 +112,18 @@ export function personalPackStore(factory: IdbFactoryLike | null = defaultFactor
       if (value === undefined) throw new PackStoreError('storage', `missing ${path}`);
       return value instanceof Uint8Array ? value : new Uint8Array(value);
     },
-    async save(manifest, files) {
+    async origin() {
+      let d: IDBDatabase;
+      try {
+        d = await open();
+      } catch {
+        return null;
+      }
+      const record = (await request(d.transaction(PACKS, 'readonly').objectStore(PACKS).get(KEY))) as PackRecord | undefined;
+      if (!record || record.complete !== true) return null;
+      return record.origin ?? { source: 'import' };
+    },
+    async save(manifest, files, origin = { source: 'import' }) {
       const d = await open();
       const tx = d.transaction([FILES, PACKS], 'readwrite');
       const finished = done(tx);
@@ -113,7 +135,7 @@ export function personalPackStore(factory: IdbFactoryLike | null = defaultFactor
           if (!bytes) throw new PackStoreError('storage', `missing ${f.path}`);
           tx.objectStore(FILES).put(bytes.slice().buffer, f.path);
         }
-        const record: PackRecord = { id: KEY, manifest, complete: true, importedAt: Date.now() };
+        const record: PackRecord = { id: KEY, manifest, complete: true, importedAt: Date.now(), origin };
         tx.objectStore(PACKS).put(record);
       } catch (error) {
         tx.abort();

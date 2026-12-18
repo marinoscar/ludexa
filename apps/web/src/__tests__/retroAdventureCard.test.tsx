@@ -4,7 +4,7 @@
  * and Details links.
  */
 import 'fake-indexeddb/auto';
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { freshStore, renderConsumer } from './consumerHarness';
 
@@ -27,5 +27,25 @@ describe('Retro Adventure in the library', () => {
     renderConsumer('/');
     const card = await screen.findByRole('article', { name: 'Solitaire' });
     expect(card.querySelector('[data-availability]')).toBeNull();
+  });
+});
+
+describe('Retro Adventure while the server pack downloads (#164)', () => {
+  it('says "Getting ready" and still offers Play, then reads its line again', async () => {
+    const { setPackPending, notePackChanged, resetPackState } = await import('../packs/state');
+    await freshStore();
+    renderConsumer('/');
+    const card = await screen.findByRole('article', { name: 'Retro Adventure' });
+    await within(card).findByText('Practice levels included · Game files not imported');
+    act(() => setPackPending('retro-adventure', true));
+    const line = await within(card).findByText('Getting ready · downloading the game files');
+    expect(line).toHaveAttribute('data-availability', 'getting-ready');
+    expect(within(card).getByRole('link', { name: 'Play Retro Adventure' })).toBeInTheDocument();
+    act(() => {
+      setPackPending('retro-adventure', false);
+      notePackChanged();
+    });
+    await within(card).findByText('Practice levels included · Game files not imported');
+    resetPackState();
   });
 });

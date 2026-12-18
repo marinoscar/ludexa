@@ -6,6 +6,7 @@ import type { GameViewProps, NewGameRequest, SessionSnapshot } from '@ludexa/gam
 import { useEffect, useState, type ComponentType, type ReactElement } from 'react';
 import { Link as RouterLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
+import { markGameOpen } from '../../packs/state';
 import { loadGameView } from '../../services/gameViews';
 import { openPlaySession, preferredPlayMode, type PlaySession } from '../../services/playSession';
 import { toResultRecord } from '../../services/saveStore';
@@ -36,6 +37,8 @@ interface Loaded {
  * in memory and a quiet notice says progress can't be saved right now.
  */
 export function PlayPage(): ReactElement {
+  // While a game is open the server game pack sync waits (E04, #164).
+  useEffect(() => markGameOpen(), []);
   const { gameId = '' } = useParams();
   const game = getGame(gameId);
   if (!game) {

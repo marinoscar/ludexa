@@ -34,6 +34,8 @@ export const adventureModule: GameModule<CampaignState, CampaignAction, Campaign
   resultsSummary: adventureResultsSummary,
   // Read lazily: the storage module stays out of the library's first chunk (#96).
   availability: () => adventureAvailability(async () => (await import('./content/personal')).personalPackTitle()),
+  // The server's pack of this type (E04): the shell downloads it, this installs it.
+  packs: { typeId: 'retro-adventure', load: async () => (await import('./content/server-pack')).serverPackInstaller() },
   loadView: () => import('./view/GameView'),
   loadSettingsView: () => import('./view/SettingsView'),
 };
