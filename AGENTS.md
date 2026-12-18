@@ -14,6 +14,7 @@ Shared rules for every coding agent in this repository (Claude Code, OpenCode an
 | Android bundled runtime | `apps/android` |
 | Games, one workspace each | `games/<id>` |
 | Game SDK, registry, shared game UI | `packages/game-sdk`, `packages/game-registry`, `packages/game-ui` |
+| Game packs (pack types, builder, ZIP reader and writer, importer checks; shared by the games, the CLI and the API) | `packages/game-packs` |
 | Local persistence and backup sync | `packages/local-storage`, `packages/cloud-sync` |
 | Identity and slice manifest | `packages/shared/identity.json`, `packages/shared/slices.json` |
 | Brand, decisions, runbooks | `docs/brand`, `docs/decisions`, `docs/runbooks` |
@@ -107,7 +108,7 @@ npm run dev --workspace=web            # Vite on :5173, /api proxied to :3000
 cd apps/api && npm run db:compose      # after editing a fragment in apps/api/prisma/fragments/; then prisma:generate
 ```
 
-A Ludexa package or game defines exactly two scripts, `test:unit` (vitest run) and `check:types` (tsc --noEmit); the root `test` and `typecheck` run them in every workspace. The API tests need the environment in the `env:` block of `.github/workflows/ci.yml`. Use the `npm run prisma:*` scripts, never bare `npx prisma`.
+A Ludexa package or game defines exactly two scripts, `test:unit` (vitest run) and `check:types` (tsc --noEmit); the root `test` and `typecheck` run them in every workspace. The one exception is `packages/game-packs`, which Node also runs (the CLI and the API): it adds `build` (tsc to `dist/`), which `npm run build:packages` and the CLI's `prebuild` run; bundlers and Vitest in the browser read its `src/`. The API tests need the environment in the `env:` block of `.github/workflows/ci.yml`. Use the `npm run prisma:*` scripts, never bare `npx prisma`.
 
 ## Commits
 

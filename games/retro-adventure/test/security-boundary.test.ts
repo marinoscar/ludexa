@@ -2,7 +2,7 @@
  * #99 security review, pinned. The game's own code:
  * - reaches the network only through the local asset reader (same-origin, no redirects);
  * - has no socket, beacon, event stream or worker import of a remote script;
- * - imports only the game SDK, React and the pinned Phaser build: never another game,
+ * - imports only the game SDK, the game-packs package, React and the pinned Phaser build: never another game,
  *   the session, sync, the API client or storage of the shell.
  * A new import or network call fails here and needs a reviewed change to this list.
  */
@@ -21,7 +21,8 @@ function* walk(dir: string): Generator<string> {
 }
 const files = [...walk(SRC)].map((path) => ({ rel: relative(SRC, path).split(sep).join('/'), text: readFileSync(path, 'utf8') }));
 
-const ALLOWED_PACKAGES = ['@ludexa/game-sdk', 'react', 'phaser/build/phaser.min.js?url'];
+// `@ludexa/game-packs` (#160): the pack reader and checks, pure data code with no network (its own tests prove it).
+const ALLOWED_PACKAGES = ['@ludexa/game-sdk', '@ludexa/game-packs', 'react', 'phaser/build/phaser.min.js?url'];
 const FETCH_ALLOWED = ['runtime/local-asset.ts'];
 
 describe('the game code security boundary (#99)', () => {
@@ -29,7 +30,7 @@ describe('the game code security boundary (#99)', () => {
     expect(files.length).toBeGreaterThan(20);
   });
 
-  it('imports only the SDK, React and the pinned Phaser build', () => {
+  it('imports only the SDK, game-packs, React and the pinned Phaser build', () => {
     const bare = files.flatMap(({ rel, text }) =>
       [...text.matchAll(/(?:from\s+|import\(\s*)'([^'.][^']*)'/g)].map((m) => ({ rel, spec: m[1]! })),
     );

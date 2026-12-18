@@ -1,0 +1,38 @@
+{
+  "name": "@ludexa/game-packs",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Game packs: the pack types and their registry, the strict ZIP reader and writer, the manifest, the builder and the importer's checks, shared by the games, the CLI and the API (#160).",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "node": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "default": "./src/index.ts"
+    },
+    "./build": {
+      "node": {
+        "types": "./dist/building.d.ts",
+        "default": "./dist/building.js"
+      },
+      "default": "./src/building.ts"
+    },
+    "./node": {
+      "types": "./dist/node.d.ts",
+      "default": "./dist/node.js"
+    }
+  },
+  "scripts": {
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json",
+    "test:unit": "vitest run",
+    "check:types": "tsc --noEmit -p ."
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.12"
+  }
+}
