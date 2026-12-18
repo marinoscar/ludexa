@@ -221,6 +221,13 @@ async function run(browser) {
   const laptop = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
   const page2 = await laptop.newPage();
   page2.on('pageerror', (error) => errors.push(String(error)));
+  // Evidence for a failure below: device 2's API calls and console, printed only if a check fails.
+  const trail = [];
+  page2.on('response', (response) => {
+    const url = new URL(response.url());
+    if (url.pathname.startsWith('/api/')) trail.push(`${response.request().method()} ${url.pathname} ${response.status()}`);
+  });
+  page2.on('console', (message) => trail.push(`console.${message.type()}: ${message.text().slice(0, 200)}`));
   await page2.goto(`${BASE}/`);
   await page2.getByRole('heading', { name: 'Sign in to play' }).waitFor({ timeout: 30000 });
   await signInContext(laptop, PLAYER);
@@ -229,6 +236,28 @@ async function run(browser) {
   check(new URL(page2.url()).pathname === '/', 'device 2 signed in: the library');
   const device2Games = await finishedGames(page2);
   check(device2Games >= 2, `device 2 has Player A's games from device 1 (${device2Games} finished)`);
+  if (device2Games < 2 || process.env.PLAYERS_E2E_TRAIL === "1") {
+    const local = await page2.evaluate(
+      () =>
+        new Promise((resolve) => {
+          const req = indexedDB.open('ludexa');
+          req.onsuccess = () => {
+            const db = req.result;
+            const tx = db.transaction(['profiles', 'results', 'syncMeta', 'settings'].filter((n) => db.objectStoreNames.contains(n)));
+            const out = {};
+            let left = tx.objectStoreNames.length;
+            for (const name of tx.objectStoreNames) {
+              const all = tx.objectStore(name).getAll();
+              all.onsuccess = () => {
+                out[name] = name === 'results' ? all.result.map((r) => r.profileId) : all.result;
+                if ((left -= 1) === 0) resolve(JSON.stringify(out).slice(0, 4000));
+              };
+            }
+          };
+        }),
+    );
+    console.log(`  device 2 trail:\n    ${trail.join('\n    ')}\n  device 2 local data: ${local}`);
+  }
   await shot(page2, '5-device-2-stats.png');
 
   check(errors.length === 0, `no page error (${errors.join('; ')})`);
