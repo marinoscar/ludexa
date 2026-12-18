@@ -154,7 +154,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.db == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     services:
       postgres:
         image: postgres:16-alpine
@@ -186,6 +186,23 @@ jobs:
       - run: npm run prisma:migrate --workspace=api
       - run: npm run prisma:seed --workspace=api
       - run: npm run test:db --workspace=api
+      # The whole "invited players only" path end to end (#142): the real API on this database,
+      # the production web build, a real headful Chromium (xvfb), two devices.
+      - name: Install Playwright and Chromium (headful)
+        run: |
+          npm install --prefix "$GITHUB_WORKSPACE/../pw" --no-save --no-package-lock playwright@1.63.0
+          "$GITHUB_WORKSPACE/../pw/node_modules/.bin/playwright" install --with-deps --no-shell chromium
+      - run: npm run build --workspace=api
+      - run: npm run build --workspace=web
+      - name: Players end to end (headful, xvfb)
+        run: npm run e2e:players --workspace=web
+      - name: Upload the evidence (screenshots)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-players
+          path: apps/web/e2e/results/players
+          if-no-files-found: ignore
 
   # The headful browser suites (real Chromium under a virtual display, never headless: AGENTS.md),
   # sharded so the slowest shard sets the time. Each suite is unchanged and runs whole; a shard runs

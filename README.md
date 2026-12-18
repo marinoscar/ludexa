@@ -56,7 +56,7 @@ The Android app will load locally packaged web assets, not a remote website. The
 | Android | Kotlin, Gradle, secure bundled WebView with AndroidX WebViewAssetLoader |
 | Web offline | Service worker and complete versioned asset precache |
 | Local data | SQLite on Android, IndexedDB on web, shared persistence contract |
-| Optional cloud | EAB NestJS/Fastify, Prisma, PostgreSQL, optional OAuth |
+| Cloud (sign-in once, backup) | EAB NestJS/Fastify, Prisma, PostgreSQL, Google sign-in for invited players |
 | Deployment and releases | EAB CLI, Docker, Nginx, GitHub Actions, signed APKs |
 | Testing | Vitest, Playwright, Android instrumentation and API integration tests |
 
@@ -96,7 +96,7 @@ See [EAB](https://github.com/marinoscar/EnterpriseAppBase) and [Hexactra](https:
 
 ## Getting started
 
-Ludexa is an npm monorepo on the [EAB starter](docs/platform.md) and the published `@marinoscar/platform-*` packages. It needs **Node 24** (`.nvmrc`) and, for the optional API, PostgreSQL 16 (Docker or local; a deployment uses PostgreSQL 17, see [docs/runbooks/deploy.md](docs/runbooks/deploy.md#database-version)).
+Ludexa is an npm monorepo on the [EAB starter](docs/platform.md) and the published `@marinoscar/platform-*` packages. It needs **Node 24** (`.nvmrc`) and, for the API (sign-in and backup), PostgreSQL 16 (Docker or local; a deployment uses PostgreSQL 17, see [docs/runbooks/deploy.md](docs/runbooks/deploy.md#database-version)).
 
 ```bash
 git clone https://github.com/marinoscar/ludexa.git

@@ -127,6 +127,7 @@ npm run build --workspace=web && NODE_PATH=<playwright> npm run e2e:backup --wor
 - `apps/api/test/restore.db.spec.ts`: against the real API and database, a second device signed in to the same account gets the first device's profile, results and achievements with the app's own sync client; another account gets none.
 - `apps/web/src/__tests__/players.test.ts`: which profiles each account plays (first player adopts, others get a new profile, idempotent, isolation).
 - `apps/web/e2e/backup.e2e.mjs`: the same in a real headful Chromium, with a fake API.
+- `apps/web/e2e/players.e2e.mjs` (`npm run e2e:players --workspace=web`, CI's database tier): the whole path against the real API and PostgreSQL, headful, on two devices. The owner invites Player A. Device 1 shows the sign-in screen, signs in, plays, plays offline and backs up. The owner deactivates Player A: the game in progress keeps playing, the library asks to sign in again, and nothing local is lost. The owner reactivates Player A, and device 2 signs in with Player A's games.
 - `apps/android/.../NativeSignInTest.kt` (CI emulator): the first launch shows only the sign-in screen naming the server; sign-in through the system browser; 364 days offline still plays; day 366 asks to sign in again at the library, never during a game; OFF-05; sign-out keeps local data. The other instrumented tests run as a player who signed in before (`SignedInPlayer`), and OFF-01 checks the first launch's sign-in screen, then the offline library after one sign-in.
 
 Android (#14):
