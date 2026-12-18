@@ -127,10 +127,24 @@ export const campaignEngine: GameEngine<CampaignState, CampaignAction, CampaignO
   isFinished: (state) => state.status !== 'playing',
   getResult(state) {
     if (state.status === 'playing') return null;
-    const { mode, level, deaths, levelsCompleted, levelsSkipped, elapsedMs, rules } = state;
-    return { outcome: state.status, mode, level, deaths, levelsCompleted, levelsSkipped, elapsedMs, rules: { ...rules } };
+    return resultOf(state, state.status);
   },
 };
+
+function resultOf(state: CampaignState, outcome: CampaignResult['outcome']): CampaignResult {
+  const { mode, level, deaths, levelsCompleted, levelsSkipped, elapsedMs, rules, highestLevel, contentPackId } = state;
+  return { outcome, mode, level, deaths, levelsCompleted, levelsSkipped, elapsedMs, rules: { ...rules }, highestLevel, contentPackId };
+}
+
+/**
+ * The result a campaign ended by the player records (#98), once, through the SDK's `abandon`:
+ * a campaign that began (its clock started) and is not the training room. A campaign never
+ * started, or Training, records nothing.
+ */
+export function campaignAbandonResult(state: CampaignState): CampaignResult | null {
+  if (state.status !== 'playing' || state.mode === 'training' || !state.clockStarted) return null;
+  return resultOf(state, 'abandoned');
+}
 
 function clampMax(reported: unknown, current: number): number {
   return isIntIn(reported, 1, 10) ? reported : current;

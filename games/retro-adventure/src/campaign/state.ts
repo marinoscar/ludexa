@@ -16,6 +16,8 @@ export type CheckpointKind = (typeof CHECKPOINT_KINDS)[number];
 /** A pack id, a content version or an engine version: short, plain text. */
 export const isContentTag = (v: unknown): v is string => typeof v === 'string' && /^[A-Za-z0-9][A-Za-z0-9._+@/-]{0,63}$/.test(v);
 export const GAME_ID = 'retro-adventure';
+/** The bundled practice pack's id (`fixtures/pack-original/pack.json`): its runs are practice levels, never the campaign. */
+export const PRACTICE_PACK_ID = 'ludexa-practice';
 export const MAX_LEVEL = 99;
 
 export const ADVENTURE_MODES = [
@@ -118,7 +120,8 @@ export interface CampaignOptions {
 }
 
 export interface CampaignResult {
-  readonly outcome: 'won' | 'lost';
+  /** `abandoned` (#98): ended by the player (a new campaign) after it began; recorded once, never a loss. */
+  readonly outcome: 'won' | 'lost' | 'abandoned';
   readonly mode: AdventureMode;
   readonly level: number;
   readonly deaths: number;
@@ -127,6 +130,10 @@ export interface CampaignResult {
   /** Active play time of the campaign. */
   readonly elapsedMs: number;
   readonly rules: CampaignRules;
+  /** The highest level reached (#98). */
+  readonly highestLevel: number;
+  /** The pack it was played with (#98); null when none was bound. Results before #98 have neither field. */
+  readonly contentPackId: string | null;
 }
 
 export const START_HEALTH = 3;
