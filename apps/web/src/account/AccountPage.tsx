@@ -6,9 +6,10 @@ import { Link as RouterLink, useLocation, useNavigate, useSearchParams } from 'r
 
 import { BrandLogo } from '../brand/BrandLogo';
 import { readDeviceAccount, useBackupView, writeDeviceAccount, type DeviceAccount } from '../services/backup';
+import { bindPlayer } from '../services/players';
 import { useProfiles } from '../services/profiles';
 import { endDeviceBackup, startSyncRuntime } from '../sync/runtime';
-import { BackupStatus, Card, ProfileLinks } from './BackupCards';
+import { BackupStatus, Card, PlayerProfiles } from './BackupCards';
 
 /**
  * Where to go once this device is signed in (`/account?next=/`, from the
@@ -70,22 +71,23 @@ function SessionEnded({ account }: { account: DeviceAccount }): ReactElement {
   );
 }
 
-/** Signed in as another account than the one this device backs up with: switching is explicit. */
+/** Signed in as another account than the device's player: playing as it is explicit (#138: players are accounts). */
 function SwitchAccount({ user, previous, onUse }: { user: AuthUser; previous: DeviceAccount; onUse(): void }): ReactElement {
   const { logout } = useAuth();
+  const name = user.displayName ?? user.email;
   return (
-    <Card id="account-switch" title="Switch account?">
+    <Card id="account-switch" title="Switch player?">
       <Stack spacing={2} sx={{ alignItems: 'flex-start' }}>
         <Typography>
-          This device backs up with {previous.displayName ?? 'another account'}. You signed in as {user.displayName ?? user.email}.
+          {previous.displayName ?? 'Another player'} plays on this device. You signed in as {name}.
         </Typography>
         <Typography variant="body2" color="text.secondary">
-          Profiles backed up with the other account stay with it: this account never receives their data. You choose which profiles to back up with this
-          account.
+          Each player has their own games, stats and achievements: {name} never sees {previous.displayName ?? 'the other player'}&apos;s, which stay on this
+          device for when they sign in again.
         </Typography>
         <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1 }}>
           <Button variant="contained" disableElevation sx={{ minHeight: 48 }} onClick={onUse}>
-            Use this account
+            Play as {name}
           </Button>
           <Button variant="text" sx={{ minHeight: 48 }} onClick={() => void logout()}>
             Sign out
@@ -96,7 +98,34 @@ function SwitchAccount({ user, previous, onUse }: { user: AuthUser; previous: De
   );
 }
 
-function SignedIn({ user, account }: { user: AuthUser; account: DeviceAccount }): ReactElement {
+/**
+ * Switch player (#138), from the Profiles page (`?switch=1`): this player signs
+ * out on this device, keeping everything, and another signs in.
+ */
+function SwitchPlayer({ user }: { user: AuthUser }): ReactElement {
+  const { logout } = useAuth();
+  const name = user.displayName ?? user.email;
+  return (
+    <Card id="account-switch-player" title="Switch player">
+      <Stack spacing={2} sx={{ alignItems: 'flex-start' }}>
+        <Typography>{name} signs out on this device, then the next player signs in with their own account.</Typography>
+        <Typography variant="body2" color="text.secondary">
+          {name}&apos;s games, stats and achievements stay on this device and come back when {name} signs in again.
+        </Typography>
+        <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1 }}>
+          <Button variant="contained" disableElevation sx={{ minHeight: 48 }} onClick={() => void logout()}>
+            Sign out {name}
+          </Button>
+          <Button component={RouterLink} to="/profiles" sx={{ minHeight: 48 }}>
+            Cancel
+          </Button>
+        </Stack>
+      </Stack>
+    </Card>
+  );
+}
+
+function SignedIn({ user }: { user: AuthUser }): ReactElement {
   const { logout } = useAuth();
   const { status } = useBackupView();
   return (
@@ -105,7 +134,7 @@ function SignedIn({ user, account }: { user: AuthUser; account: DeviceAccount })
         <Stack spacing={2} sx={{ alignItems: 'flex-start' }}>
           <Typography>Signed in as {user.displayName ?? user.email}.</Typography>
           <Typography variant="body2" color="text.secondary">
-            Signing out stops backup. Everything on this device stays.
+            Signing out locks Ludexa on this device until a player signs in. Everything on this device stays.
           </Typography>
           <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1 }}>
             <Button component={RouterLink} to="/account/settings" variant="outlined" sx={{ minHeight: 48 }}>
@@ -118,7 +147,7 @@ function SignedIn({ user, account }: { user: AuthUser; account: DeviceAccount })
         </Stack>
       </Card>
       <BackupStatus status={status} />
-      <ProfileLinks account={account} />
+      <PlayerProfiles />
     </>
   );
 }
@@ -136,6 +165,7 @@ export function AccountPage(): ReactElement {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const next = safeNext(searchParams.get('next'));
+  const switching = searchParams.get('switch') === '1';
   const { account } = useBackupView();
   const [deviceAccount, setDeviceAccount] = useState<DeviceAccount | null | undefined>(undefined);
 
@@ -155,6 +185,8 @@ export function AccountPage(): ReactElement {
 
   const adoptAccount = useCallback(
     async (next: DeviceAccount) => {
+      // The account's profiles first (#138), so its first backup already holds them.
+      await bindPlayer(store, next).catch(() => undefined);
       await writeDeviceAccount(store, next).catch(() => undefined);
       setDeviceAccount(next);
       const runtime = await startSyncRuntime({ store, account: next });
@@ -171,7 +203,7 @@ export function AccountPage(): ReactElement {
     if (isLoading || !user || deviceAccount === undefined) return;
     // Back to where the sign-in screen was (`next`), once this device plays as the account.
     const done = () => {
-      if (next !== null) navigate(next, { replace: true });
+      if (next !== null && !switching) navigate(next, { replace: true });
     };
     if (deviceAccount === null) void adoptAccount(deviceAccountOf(user)).then(done);
     else if (deviceAccount.accountId === user.id) {
@@ -188,7 +220,8 @@ export function AccountPage(): ReactElement {
   else if (!user) body = deviceAccount ? <SessionEnded account={deviceAccount} /> : <SignedOut />;
   else if (deviceAccount && deviceAccount.accountId !== user.id)
     body = <SwitchAccount user={user} previous={deviceAccount} onUse={() => void adoptAccount(deviceAccountOf(user))} />;
-  else body = <SignedIn user={user} account={deviceAccount ?? deviceAccountOf(user)} />;
+  else if (switching) body = <SwitchPlayer user={user} />;
+  else body = <SignedIn user={user} />;
 
   return (
     <Box component="main" id="main" sx={{ minHeight: '100dvh', display: 'flex', justifyContent: 'center', p: { xs: 2, sm: 4 }, bgcolor: 'background.default' }}>

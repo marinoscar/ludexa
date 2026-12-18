@@ -46,7 +46,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isBackupSync, signInDevice } from './signed-in.mjs';
+import { isBackupSync, PLAYER_A, signInDevice } from './signed-in.mjs';
 
 const WEB = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT ?? 5317);
@@ -89,7 +89,7 @@ const server = await startServer();
 const browser = await chromium.launch({ headless: false });
 try {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
-  await signInDevice(context, server.base);
+  await signInDevice(context, server.base, PLAYER_A, { profiles: ['Player B'] });
   const origin = new URL(server.base).origin;
   const offsite = [];
   const engine = [];
@@ -205,10 +205,9 @@ try {
   // A profile switch (in the app, no reload), then the game under the new profile.
   await page.locator('a[href="/settings"]').first().click();
   await page.locator('a[href="/profiles"]').first().click();
-  const form = page.locator('section[aria-labelledby="new-profile-heading"]');
-  await form.getByLabel('Name').fill('Player B');
-  await form.getByRole('button', { name: 'Add' }).click();
-  await page.getByText('Player B').first().waitFor();
+  // Player A's second profile (a player's profiles, #138); another player would be another account.
+  await page.getByRole('button', { name: 'Switch to Player B' }).click();
+  await page.waitForFunction(() => document.querySelector('[aria-current="true"] h2')?.textContent?.trim() === 'Player B');
   await page.locator('a[href="/"]').first().click();
   await page.getByRole('article', { name: 'Retro Adventure' }).waitFor({ timeout: 30000 });
   await openGame();

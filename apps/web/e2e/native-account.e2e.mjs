@@ -179,9 +179,8 @@ async function run(browser, base) {
   check(await playToEnd(page), 'a game played after signing in');
   await page.goto(`${base}/account`);
   check(await waitText(page, 'Signed in as Player A.'), 'Settings → Account shows the account');
+  // The player's profiles are backed up to their account (#138), with nothing to link.
   const row = page.getByRole('listitem', { name: 'Player 1' });
-  await row.getByRole('button', { name: 'Back up' }).click();
-  await page.getByRole('dialog', { name: 'Back up Player 1?' }).getByRole('button', { name: 'Back up' }).click();
   await row.getByText('Backed up').waitFor();
   for (let i = 0; i < 50 && !native.state.pushedOps.some((op) => op.entity === 'result'); i += 1) await page.waitForTimeout(200);
   check(await waitText(page, /Last backed up/), 'backup ran through the bridge');

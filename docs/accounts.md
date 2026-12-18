@@ -6,7 +6,8 @@ Ludexa is for invited players: playing requires signing in with an account the o
 |---|---|
 | The session lifetime (365 days, renewed on use) and the refresh cookie's lifetime | `apps/api/src/session/session-lifetime.ts`, `apps/api/src/config/configuration.ts`, `apps/api/src/main.ts` |
 | The sign-in gate (the sign-in screen, "Sign in again", a browser that keeps nothing) | `apps/web/src/account/PlayerGate.tsx`, wrapping every consumer route in `apps/web/src/routes.tsx` |
-| Settings → Account (sign-in, "Sign in again", the return to `next`, backup status, linking profiles, switching, sign-out) | `apps/web/src/account/AccountPage.tsx`, `apps/web/src/account/AccountApp.tsx` |
+| Settings → Account (sign-in, "Sign in again", the return to `next`, backup status, the player's profiles, switch player, sign-out) | `apps/web/src/account/AccountPage.tsx`, `apps/web/src/account/AccountApp.tsx` |
+| Players are accounts (which profiles each account plays on a device) | `apps/web/src/services/players.ts`, `apps/web/src/services/profiles.tsx` |
 | The backup state the consumer app reads (no API client) | `apps/web/src/services/backup.ts` |
 | Starting backup in the background, the sync runtime and its transport | `apps/web/src/sync/SyncBoot.tsx`, `apps/web/src/sync/runtime.ts`, `apps/web/src/sync/transport.ts` |
 | Android: the device sign-in, its 365-day renewal and the native bridge | `apps/api/src/device-session/`, `apps/android/app/src/main/kotlin/app/ludexa/android/` (`NativeSession`, `EncryptedSessionStore`, `BridgePolicy`, `BridgeDispatcher`, `ApiOrigin`), `apps/web/src/native/`, `apps/web/src/sync/nativeTransport.ts`, `apps/web/src/account/NativeAccountPage.tsx` |
@@ -48,7 +49,7 @@ What a player sees: nothing, as long as they open the app online now and then. A
 
 The device remembers which account it backs up with in its sync metadata (`device.account`: the account id and a display name, never a token) and a stable installation id (`device.id`). Both are device-local: never synced, never in an export.
 
-- **First sign-in** from Settings → Account sets the device's account and starts backup. Nothing is uploaded until the player **links** a profile.
+- **First sign-in** from Settings → Account sets the device's account and starts backup. Every profile of the player is backed up to their account; there is nothing to link.
 - **On launch**, `SyncBoot` reads the device's account. With none (the player never signed in, or signed out) nothing more happens: no module is loaded and no request is made. With one, it imports the sync runtime 1.5 s after the first render, when the browser is idle; the runtime refreshes the session from the cookie and syncs on foreground, reconnection and request ([sync.md](sync.md), "Triggers"). The app never waits for it.
 - **Status.** The runtime publishes the sync status to `services/backup.ts`. The shell's status chip shows the pending count; the Account row of Settings shows one quiet line (`backupSummary`); Settings → Account shows the state, the last backup, the pending count and **Sync now**.
 
@@ -61,12 +62,19 @@ The device remembers which account it backs up with in its sync metadata (`devic
 
 The transport (`sync/transport.ts`) tells an ended session from an unreachable server: its refresh answers `unauthorized` only for a 401/403, `offline` when the request did not reach the server. The sync client never throws, so no failure can reach a game.
 
-## Linking, switching and unlinking
+## Players
 
-- **Linking a profile** (Back up) opens a dialog that says what is uploaded (finished games, achievements, game settings), what stays on the device (games in progress, the profile's name, the device's settings), and that records already in the account are never added twice; "Also upload what this profile already has on this device" is on by default. The server deduplicates by id ([sync.md](sync.md), "Merge rules").
-- **Stop backing up** unlinks a profile: nothing more is uploaded and nothing local is deleted.
-- **Switching accounts is explicit.** Signed in as an account other than the device's, Settings → Account asks "Switch account?" before anything is sent. A profile linked to the other account stays with it: the new account cannot link it (`linked_to_other_account`) and never receives its data. **Unlink from the other account** frees it, explicitly.
-- **Signing out** forgets the device's account and stops backup; links stay, so signing in again with the same account resumes them, and another account still cannot inherit them.
+Each player is their own account (#138, [decisions/sign-in-required.md](decisions/sign-in-required.md)). Their stats, saves and achievements belong to it.
+
+- **A player's profiles** are the profiles linked to their account on this device (the sync link map, `sync.profileAccounts`). They are all backed up to the account; Settings → Account lists them read-only under "Your profiles".
+- **The first player keeps the device's progress.** While no other account has a profile on the device, the player signing in takes over every profile no account has (the guest's, from before sign-in was required), and what those profiles already hold is uploaded once. The server deduplicates by id ([sync.md](sync.md), "Merge rules").
+- **Any other player gets a new profile**, named after their account, with nothing in it. They never see, play or upload another player's profiles, which stay on the device for when that player signs in again.
+- **Profiles lists only the player's own profiles.** A player can change a profile's name on this device and switch between their own profiles; there is no "Add" for another person: another person signs in.
+- **Switch player** (Profiles → Switch player, `/account?switch=1&next=%2F`) signs this player out on the device, keeping everything, and the next player signs in with their own account. It is never offered over a running game.
+- **Signed in as another account than the device's player**, Settings → Account asks "Switch player?" before anything is sent; "Play as …" makes the new account the device's player.
+- **Signing out** forgets the device's account and stops backup; the links stay, so signing in again with the same account finds that player's profiles again, and another account never inherits them.
+
+Binding a player (`bindPlayer`) changes only local metadata: it sends no request and deletes nothing.
 
 ## Android
 
@@ -113,7 +121,8 @@ npm run build --workspace=web && NODE_PATH=<playwright> npm run e2e:backup --wor
 
 - `apps/api/test/session-lifetime.db.spec.ts`: a session used every few months survives two years of simulated time, each refresh rotating the token and renewing its 365 days (stored expiry and cookie `Max-Age`); it ends after 365 days unused and 365 days after the last use; the access token lasts 15 minutes; a replayed rotated token and a signed-out token are refused. Only `Date` is faked.
 - `apps/web/src/__tests__/backupSession.test.tsx` (OFF-05): with a revoked or unreachable session a whole game plays and saves, no dialog appears, no route moves to sign-in, and only Settings says so.
-- `apps/web/src/__tests__/accountPage.test.tsx`: the sign-in offer, "Sign in again" and stopping backup, linking with its explanation, unlinking, recovery after signing in again, explicit switching.
+- `apps/web/src/__tests__/accountPage.test.tsx`: sign in to play, "Sign in again", the first player keeping the device's progress, a second player's own profile, recovery after signing in again, explicit switching, Switch player.
+- `apps/web/src/__tests__/players.test.ts`: which profiles each account plays (first player adopts, others get a new profile, idempotent, isolation).
 - `apps/web/e2e/backup.e2e.mjs`: the same in a real headful Chromium, with a fake API.
 
 Android (#14):

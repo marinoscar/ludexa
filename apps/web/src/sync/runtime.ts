@@ -110,19 +110,6 @@ export function stopSyncRuntime(): void {
 }
 
 /**
- * Frees a local profile that is linked to another account (the player's
- * explicit "Unlink" in Settings → Account): it stops being that account's,
- * and nothing local is deleted. Only metadata changes; no request is made.
- */
-export async function unlinkFromOtherAccount(store: LocalStore, profileId: string, otherAccountId: string): Promise<void> {
-  const offline: SyncTransport = {
-    push: () => Promise.reject(new Error('not used')),
-    pull: () => Promise.reject(new Error('not used')),
-  };
-  await createSyncClient({ store, transport: offline, accountId: otherAccountId, deviceId: 'unlink', isSignedIn: () => false }).unlinkProfile(profileId);
-}
-
-/**
  * Ends backup on this device (sign-out, or "Stop backup" after the session
  * ended): sync stops and the device forgets its account. Local profiles,
  * games, results and their links stay; nothing local is deleted.

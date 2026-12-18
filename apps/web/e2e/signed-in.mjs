@@ -11,19 +11,35 @@ export const PLAYER_A = Object.freeze({ accountId: 'account-player-a', displayNa
  * Signs `context` in as `account`: opens the app once (it creates its database
  * and shows the sign-in screen), writes the device's account, and closes the
  * page. Every page the context opens afterwards plays as that account.
+ *
+ * `profiles` names more profiles the device already had before the sign-in
+ * (a guest's): the first player keeps them all (#138), so a suite can switch
+ * profile in the app. Another player is another account, never a profile.
  */
-export async function signInDevice(context, base, account = PLAYER_A) {
+export async function signInDevice(context, base, account = PLAYER_A, { profiles = [] } = {}) {
   const page = await context.newPage();
   await page.goto(`${base}/`);
   await page.waitForSelector('[data-sign-in-required]', { timeout: 30_000 });
   await page.evaluate(
-    (value) =>
+    ({ value, names }) =>
       new Promise((resolve, reject) => {
         const open = indexedDB.open('ludexa');
         open.onerror = () => reject(open.error);
         open.onsuccess = () => {
           const db = open.result;
-          const tx = db.transaction('syncMeta', 'readwrite');
+          const tx = db.transaction(names.length > 0 ? ['syncMeta', 'profiles'] : ['syncMeta'], 'readwrite');
+          if (names.length > 0) {
+            const store = tx.objectStore('profiles');
+            const all = store.getAll();
+            all.onsuccess = () => {
+              const at = new Date().toISOString();
+              const existing = all.result;
+              if (!existing.some((profile) => profile.isDefault)) {
+                store.put({ id: crypto.randomUUID(), name: 'Player 1', createdAt: at, updatedAt: at, isDefault: true });
+              }
+              for (const name of names) store.put({ id: crypto.randomUUID(), name, createdAt: at, updatedAt: at, isDefault: false });
+            };
+          }
           tx.objectStore('syncMeta').put({ key: 'device.account', value });
           tx.oncomplete = () => {
             db.close();
@@ -32,7 +48,7 @@ export async function signInDevice(context, base, account = PLAYER_A) {
           tx.onerror = () => reject(tx.error);
         };
       }),
-    { ...account },
+    { value: { ...account }, names: [...profiles] },
   );
   await page.close();
 }

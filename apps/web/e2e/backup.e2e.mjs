@@ -127,24 +127,17 @@ async function run(browser, base) {
   await page.getByRole('article', { name: 'Tally' }).waitFor({ timeout: 15000 });
   check(new URL(page.url()).pathname === '/', `signing in returns to the library (${new URL(page.url()).pathname})`);
 
-  // A finished game: it is on this device only until its profile is backed up.
+  // A finished game: the player's profiles are backed up to their account (#138), with nothing to link.
   await page.goto(`${base}/play/test-game`);
   check(await playToEnd(page), 'a game played after signing in');
 
-  // 1. Signed in: Settings → Account, link Player 1.
+  // 1. Signed in: Settings → Account lists the player's profiles, backed up.
   await page.goto(`${base}/settings`);
   await page.getByRole('link', { name: /^Account/ }).click();
   await page.getByText('Signed in as Player A.').waitFor({ timeout: 10000 });
   const row = page.getByRole('listitem', { name: 'Player 1' });
-  await row.getByText('This device only').waitFor();
-  check(state.pushedOps.length === 0, 'nothing is uploaded before a profile is linked');
-  await row.getByRole('button', { name: 'Back up' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Back up Player 1?' });
-  await dialog.waitFor();
-  check(await dialog.getByText(/will be uploaded to your account/).isVisible(), 'linking explains what will be uploaded');
-  await page.screenshot({ path: join(SHOTS, 'link-dialog-390.png') });
-  await dialog.getByRole('button', { name: 'Back up' }).click();
   await row.getByText('Backed up').waitFor();
+  check((await row.getByRole('button').count()) === 0, 'nothing to link or unlink: the player\'s profiles are theirs');
   await page.getByText(/Last backed up/).waitFor({ timeout: 10000 });
   // Sent from the outbox and from the "upload existing" snapshot: the same result id, which the server keeps once.
   const results1 = [...new Set(state.pushedOps.filter((op) => op.entity === 'result').map((op) => op.entityId))];
