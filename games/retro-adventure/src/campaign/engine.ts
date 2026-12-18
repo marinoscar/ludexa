@@ -1,7 +1,9 @@
 import type { GameEngine } from '@ludexa/game-sdk';
-import { deserializeCampaign, serializeCampaign } from './codec';
+import { deserializeCampaign, migrateCampaign, serializeCampaign } from './codec';
 import {
   isAdventureMode,
+  MAX_ELAPSED_MS,
+  rulesFor,
   isCampaignState,
   isIntIn,
   MAX_LEVEL,
@@ -13,7 +15,7 @@ import {
 } from './state';
 
 export * from './state';
-export { deserializeCampaign, serializeCampaign } from './codec';
+export { deserializeCampaign, migrateCampaign, serializeCampaign } from './codec';
 
 /**
  * The campaign as the Game SDK sees it (#82, #84). The legacy runtime owns
@@ -21,6 +23,12 @@ export { deserializeCampaign, serializeCampaign } from './codec';
  * events (a level started, completed, a death, the clock ran out, the
  * campaign ended), never frames or inputs. Each accepted action is one
  * committed revision through the SDK controller. Pure, like every engine.
+ *
+ * Time (#90): the runtime's active clock advances only with the simulation;
+ * the view copies it in (`clockSynced`) and the state keeps the largest value
+ * seen, so a pause, a restart or a reload can never refill a Classic countdown.
+ * The mode's rules are fixed at `create` from the options (the profile's
+ * settings at that moment) and never change inside the campaign.
  */
 export const campaignEngine: GameEngine<CampaignState, CampaignAction, CampaignOptions, CampaignResult> = {
   create(options) {
@@ -28,11 +36,34 @@ export const campaignEngine: GameEngine<CampaignState, CampaignAction, CampaignO
     if (!isAdventureMode(mode)) throw new RangeError(`unknown mode ${String(mode)}`);
     const level = options.startLevel ?? 1;
     if (!isIntIn(level, 1, MAX_LEVEL)) throw new RangeError('startLevel must be an integer from 1 to 99');
-    return { mode, level, health: null, maxHealth: START_HEALTH, status: 'playing', deaths: 0, levelsCompleted: 0, levelsSkipped: 0, moves: 0 };
+    // Only Practice starts past the first level; a campaign that counts starts at the beginning.
+    if (level !== 1 && mode !== 'practice') throw new RangeError('only practice starts past level 1');
+    return {
+      mode,
+      level,
+      health: null,
+      maxHealth: START_HEALTH,
+      status: 'playing',
+      deaths: 0,
+      levelsCompleted: 0,
+      levelsSkipped: 0,
+      moves: 0,
+      elapsedMs: 0,
+      clockStarted: false,
+      rules: rulesFor(mode, options.guardStrength),
+    };
   },
 
   reduce(state, action) {
     if (state.status !== 'playing') return { error: 'game_over' };
+    if (action.type === 'clockSynced') {
+      if (!isIntIn(action.elapsedMs, 0, MAX_ELAPSED_MS) || typeof action.clockStarted !== 'boolean') return { error: 'bad_clock' };
+      // A stale or restarted runtime never winds the clock back.
+      const elapsedMs = Math.max(state.elapsedMs, action.elapsedMs);
+      const clockStarted = state.clockStarted || action.clockStarted;
+      if (elapsedMs === state.elapsedMs && clockStarted === state.clockStarted) return { error: 'unchanged' };
+      return { state: { ...state, elapsedMs, clockStarted } };
+    }
     const moves = state.moves + 1;
     switch (action.type) {
       case 'levelStarted':
@@ -59,7 +90,9 @@ export const campaignEngine: GameEngine<CampaignState, CampaignAction, CampaignO
         // A death restarts the level with full health; the campaign goes on.
         return { state: { ...state, deaths: state.deaths + 1, health: null, moves }, events: [{ type: 'died' }] };
       case 'timerExpired':
-        if (state.mode === 'classic') return { state: { ...state, status: 'lost', moves }, events: [{ type: 'lost' }] };
+        if (state.rules.timeLimitMs !== null) {
+          return { state: { ...state, status: 'lost', elapsedMs: Math.max(state.elapsedMs, state.rules.timeLimitMs), moves }, events: [{ type: 'lost' }] };
+        }
         return { error: 'untimed_mode' };
       case 'campaignCompleted':
         return { state: { ...state, status: 'won', levelsCompleted: state.levelsCompleted + 1, moves }, events: [{ type: 'won' }] };
@@ -71,11 +104,12 @@ export const campaignEngine: GameEngine<CampaignState, CampaignAction, CampaignO
   validate: isCampaignState,
   serialize: serializeCampaign,
   deserialize: deserializeCampaign,
+  migrate: migrateCampaign,
   isFinished: (state) => state.status !== 'playing',
   getResult(state) {
     if (state.status === 'playing') return null;
-    const { mode, level, deaths, levelsCompleted, levelsSkipped } = state;
-    return { outcome: state.status, mode, level, deaths, levelsCompleted, levelsSkipped };
+    const { mode, level, deaths, levelsCompleted, levelsSkipped, elapsedMs, rules } = state;
+    return { outcome: state.status, mode, level, deaths, levelsCompleted, levelsSkipped, elapsedMs, rules: { ...rules } };
   },
 };
 

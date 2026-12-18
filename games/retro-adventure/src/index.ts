@@ -6,7 +6,8 @@
  * imported from its own paths (src/runtime/*) by tests and the view.
  */
 import type { GameModule } from '@ludexa/game-sdk';
-import { campaignEngine, type CampaignAction, type CampaignOptions, type CampaignResult, type CampaignState, isAdventureMode } from './campaign/engine';
+import { campaignEngine, type CampaignAction, type CampaignOptions, type CampaignResult, type CampaignState } from './campaign/engine';
+import { campaignOptions } from './campaign/mode-settings';
 import { adventureAvailability, noPersonalPack } from './content/availability';
 import { adventureManifest } from './manifest';
 
@@ -17,7 +18,8 @@ export { adventureAvailability } from './content/availability';
 export const adventureModule: GameModule<CampaignState, CampaignAction, CampaignOptions, CampaignResult> = {
   manifest: adventureManifest,
   engine: campaignEngine,
-  defaultOptions: (mode) => ({ mode: isAdventureMode(mode) ? mode : 'classic' }),
+  // The mode's rules come from the profile's settings when the campaign starts (#90).
+  defaultOptions: (mode, settings) => campaignOptions(mode, settings),
   availability: () => adventureAvailability(noPersonalPack),
   loadView: () => import('./view/GameView'),
   loadSettingsView: () => import('./view/SettingsView'),

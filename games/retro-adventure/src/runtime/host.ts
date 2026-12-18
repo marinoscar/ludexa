@@ -3,6 +3,7 @@
  * 0001–0004): timers, the active campaign clock, the instance's own DOM,
  * normalised input, typed events and the session's start configuration.
  */
+import type { ActiveClock } from './clock';
 import type { PausableScheduler } from './scheduler';
 
 /** The five held gameplay signals and the edge-triggered actions (spec §5.1). */
@@ -73,39 +74,7 @@ export interface LegacyHost {
   classicGestures(): boolean;
 }
 
-/** The campaign's active clock: advances only with the simulation (spec §7.2). */
-export interface ActiveClock {
-  elapsedMs(): number;
-  readonly running: boolean;
-  readonly started: boolean;
-  start(): void;
-  stop(): void;
-  tick(ms: number): void;
-}
-
-export function createActiveClock(initialMs = 0, started = false): ActiveClock {
-  let elapsed = Math.max(0, Number.isFinite(initialMs) ? initialMs : 0);
-  let isStarted = started;
-  let stopped = false;
-  return {
-    elapsedMs: () => elapsed,
-    get running() {
-      return isStarted && !stopped;
-    },
-    get started() {
-      return isStarted;
-    },
-    start() {
-      isStarted = true;
-    },
-    stop() {
-      stopped = true;
-    },
-    tick(ms) {
-      if (isStarted && !stopped && Number.isFinite(ms) && ms > 0) elapsed += ms;
-    },
-  };
-}
+export { createActiveClock, type ActiveClock } from './clock';
 
 const HELD = new Set<string>(['left', 'right', 'up', 'down', 'action']);
 const EDGES = new Set<string>(['info', 'continue', 'pause']);

@@ -14,11 +14,17 @@
  * controller surrounds the stage (D-pad left, Jump and Action right, Pause and
  * Time on top), outside the picture, so it never covers health or time. Its
  * Jump and Action labels follow the hero's current action.
+ *
+ * Time (#90): each runtime starts from the campaign's saved clock, never from
+ * zero, and the view copies the runtime's active clock into the campaign
+ * (`clockSynced`) on pause, every few seconds of play, before each campaign
+ * event and on exit, so a restart or reload cannot refill a Classic countdown.
  */
 import type { GameViewProps } from '@ludexa/game-sdk';
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 import { toCampaignAction } from '../campaign/actions';
 import type { CampaignAction, CampaignState } from '../campaign/engine';
+import { HIGHEST_LEVEL_SETTING, readHighestLevel } from '../campaign/mode-settings';
 import { practicePackManifest, practicePackSource } from '../content/bundled';
 import { createInputCore, type InputCore } from '../input/core';
 import { heroContext, TouchController, type HeroContext } from '../input/touch-controller';
@@ -58,7 +64,9 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
   const touch = tc.touch;
   const [editing, setEditing] = useState(false);
   const [context, setContext] = useState<HeroContext>('moving');
-  const entry = useRef({ level: state.level, health: state.health, maxHealth: state.maxHealth, mode: state.mode });
+  const entry = useRef({ level: state.level, health: state.health, maxHealth: state.maxHealth, elapsedMs: state.elapsedMs, clockStarted: state.clockStarted, rules: state.rules });
+  const servicesRef = useRef(services);
+  servicesRef.current = services;
   const finished = state.status !== 'playing';
   const dispatchRef = useRef(dispatch);
   dispatchRef.current = dispatch;
@@ -77,12 +85,22 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
     setCore(input);
     let ready = false;
     let isPaused = false;
+    // The campaign's clock as last copied in; the runtime's only moves forward from it.
+    let synced = { elapsedMs: entry.current.elapsedMs, clockStarted: entry.current.clockStarted };
+    const syncClock = () => {
+      const snap = runtime.snapshot();
+      if (!snap) return;
+      if (snap.elapsedMs <= synced.elapsedMs && snap.clockStarted === synced.clockStarted) return;
+      synced = { elapsedMs: Math.max(synced.elapsedMs, snap.elapsedMs), clockStarted: synced.clockStarted || snap.clockStarted };
+      void dispatchRef.current({ type: 'clockSynced', ...synced });
+    };
     const pause = () => {
       if (!ready || isPaused || runtime.destroyed) return;
       isPaused = true;
       playing.current = false;
       input.suspend('pause');
       runtime.pause();
+      syncClock();
       setPaused(true);
     };
     const resume = () => {
@@ -121,22 +139,34 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
       } else if (event.type === 'fatalError') setPhase({ kind: 'error', message: event.detail });
       const action = toCampaignAction(event, lastLevel);
       if (!action) return;
-      dispatchRef.current(action);
+      syncClock();
+      void dispatchRef.current(action);
+      // A level reached in a campaign that counts unlocks it for Practice.
+      if (action.type === 'levelCompleted' && entry.current.rules.credit) {
+        const settings = servicesRef.current.settings;
+        if (action.nextLevel > readHighestLevel(settings)) void settings.set(HIGHEST_LEVEL_SETTING, action.nextLevel);
+      }
       if (action.type === 'campaignCompleted') runtime.destroy();
     });
+    const clockTimer = window.setInterval(() => {
+      if (playing.current) syncClock();
+    }, 5000);
     void practicePackManifest()
       .then((manifest) => {
         lastLevel = Math.max(...manifest.levels.map((l) => l.number));
-        const { level, health, maxHealth, mode } = entry.current;
+        const { level, health, maxHealth, elapsedMs, clockStarted, rules } = entry.current;
         return runtime.start({
-          timed: mode === 'classic',
-          checkpoint: { level: level <= lastLevel ? level : 1, health, maxHealth, elapsedMs: 0, clockStarted: false },
+          timed: rules.timeLimitMs !== null,
+          strength: rules.guardStrength,
+          checkpoint: { level: level <= lastLevel ? level : 1, health, maxHealth, elapsedMs, clockStarted },
         });
       })
       .catch((error: unknown) => {
         if (!runtime.destroyed) setPhase({ kind: 'error', message: error instanceof Error ? error.message : String(error) });
       });
     return () => {
+      window.clearInterval(clockTimer);
+      if (!runtime.destroyed) syncClock();
       playing.current = false;
       control.current = null;
       setCore(null);
@@ -157,10 +187,12 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
   useEffect(() => {
     if (!live) return;
     const timer = window.setInterval(() => {
-      const probe = control.current?.runtime.snapshot()?.probe ?? null;
+      const snap = control.current?.runtime.snapshot() ?? null;
+      const probe = snap?.probe ?? null;
       if (touch) setContext(heroContext(probe?.action));
       const el = host.current;
       if (!el) return;
+      el.setAttribute('data-clock-ms', String(snap?.elapsedMs ?? 0));
       el.setAttribute('data-hero-action', probe?.action ?? '');
       el.setAttribute('data-hero', probe ? JSON.stringify({ level: probe.level, room: probe.room, x: probe.blockX, alive: probe.alive }) : '');
     }, 100);
@@ -283,6 +315,7 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
       {finished && (
         <div role="status" style={{ textAlign: 'center' }}>
           <p>{state.status === 'won' ? 'You finished the practice levels.' : 'Time ran out.'}</p>
+          {!state.rules.credit && state.status === 'won' && <p style={{ color: c.muted, margin: 0 }}>Practice runs do not count as a finished campaign.</p>}
           {onExit && (
             <button type="button" onClick={onExit} style={button}>
               Back to library

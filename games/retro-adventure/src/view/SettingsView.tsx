@@ -3,7 +3,8 @@
  * per profile under `game.retro-adventure.keyboard.bindings`, and the touch
  * controls (#88, `touch.layout`, `touch.physicalInput`), the controller (#89,
  * `gamepad.bindings`, `gamepad.deadZone`) and the controls test, which needs no
- * campaign. #93 adds sound and display.
+ * campaign; the modes (#90: Relaxed's guard strength, Practice's level).
+ * #93 adds sound and display.
  */
 import type { GameSettingsViewProps } from '@ludexa/game-sdk';
 import { useState, type ReactElement } from 'react';
@@ -12,6 +13,7 @@ import { parseTouchLayout, TOUCH_LAYOUT_SETTING, type TouchLayout } from '../inp
 import { ControlsEditor } from './ControlsEditor';
 import { ControlsTest } from './ControlsTest';
 import { GamepadSettings } from './GamepadSettings';
+import { ModeSettings } from './ModeSettings';
 import { usePadSettings } from './usePadSettings';
 import { parsePhysicalChoice, PHYSICAL_INPUT_SETTING, TouchSettings, type PhysicalInputChoice } from './TouchSettings';
 
@@ -71,6 +73,8 @@ export function AdventureSettingsView({ settings, theme, manifest, onClose }: Ga
       <div id="adventure-controls-test" hidden={!testing} style={{ marginTop: 12 }}>
         {testing && <ControlsTest keys={bindings} pad={pad.bindings} deadZone={pad.deadZone} theme={theme} />}
       </div>
+      <hr style={{ border: 0, borderTop: `1px solid ${c.divider}`, margin: '16px 0' }} />
+      <ModeSettings settings={settings} theme={theme} />
     </section>
   );
 }
