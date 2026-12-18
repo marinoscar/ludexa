@@ -12,10 +12,11 @@ import {
 } from '@marinoscar/platform-api/manifest';
 
 import { DOCUMENT_MODEL_OWNERSHIP, DOCUMENT_USER_OWNED_MODELS } from '../documents/documents.ownership';
+import { GAME_PACKS_MODEL_OWNERSHIP, GAME_PACKS_USER_OWNED_MODELS } from '../game-packs/game-packs.ownership';
 import { APP_MODEL_OWNERSHIP, APP_USER_OWNED_MODELS } from '../notes/notes.ownership';
 import { SYNC_MODEL_OWNERSHIP, SYNC_USER_OWNED_MODELS } from '../sync/sync.ownership';
 import { PERMISSION_OPTIONS } from './permissions';
 
 registerPlatformPermissions(PERMISSION_OPTIONS);
-registerPlatformUserOwnedModels([...APP_USER_OWNED_MODELS, ...DOCUMENT_USER_OWNED_MODELS, ...SYNC_USER_OWNED_MODELS]);
-registerPlatformModelOwnership([...APP_MODEL_OWNERSHIP, ...DOCUMENT_MODEL_OWNERSHIP, ...SYNC_MODEL_OWNERSHIP]);
+registerPlatformUserOwnedModels([...APP_USER_OWNED_MODELS, ...DOCUMENT_USER_OWNED_MODELS, ...SYNC_USER_OWNED_MODELS, ...GAME_PACKS_USER_OWNED_MODELS]);
+registerPlatformModelOwnership([...APP_MODEL_OWNERSHIP, ...DOCUMENT_MODEL_OWNERSHIP, ...SYNC_MODEL_OWNERSHIP, ...GAME_PACKS_MODEL_OWNERSHIP]);

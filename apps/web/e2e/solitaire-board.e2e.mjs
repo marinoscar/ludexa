@@ -29,7 +29,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { signInDevice } from './signed-in.mjs';
+import { isBackupSync, signInDevice } from './signed-in.mjs';
 
 import { capture } from './capture.mjs';
 
@@ -111,7 +111,8 @@ async function newContext(browser, viewport, mode, base) {
   );
   const apiRequests = [];
   context.on('request', (request) => {
-    if (new URL(request.url()).pathname.startsWith('/api')) apiRequests.push(`${request.method()} ${request.url()}`);
+    // The shell's own background sync (backup, server game packs) is aborted too, and not counted.
+    if (new URL(request.url()).pathname.startsWith('/api') && !isBackupSync(request.url())) apiRequests.push(`${request.method()} ${request.url()}`);
   });
   await context.route('**/api/**', (route) => route.abort());
   return { context, apiRequests };

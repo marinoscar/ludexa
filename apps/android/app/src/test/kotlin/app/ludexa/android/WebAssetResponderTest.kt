@@ -118,4 +118,20 @@ class WebAssetResponderTest {
         assertEquals("application/octet-stream", WebAssetResponder.mimeTypeOf("data.bin"))
         assertEquals("text/javascript", WebAssetResponder.mimeTypeOf("A.JS"))
     }
+
+    @Test
+    fun aDownloadedGamePackIsServedByItsHashOnlyAndNeverCached() {
+        val sha = "b".repeat(64)
+        val withPacks = WebAssetResponder(packs = { name -> if (name == "$sha.zip") ByteArrayInputStream("zip".toByteArray()) else null }) { path -> files[path]?.let { ByteArrayInputStream(it.toByteArray()) } }
+        val served = withPacks.respond("/__packs/$sha.zip")
+        assertEquals(200, served.status)
+        assertEquals("application/zip", served.mimeType)
+        assertEquals("no-store", served.headers["Cache-Control"])
+        assertEquals("zip", body(served))
+        assertEquals(404, withPacks.respond("/__packs/${"c".repeat(64)}.zip").status)
+        assertEquals(404, withPacks.respond("/__packs/a/$sha.zip").status)
+        assertEquals(404, withPacks.respond("/__packs/../$sha.zip").status)
+        // Without packs (the default), the path is not found, never the SPA.
+        assertEquals(404, responder.respond("/__packs/$sha.zip").status)
+    }
 }

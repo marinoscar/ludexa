@@ -1,0 +1,17 @@
+/**
+ * `@ludexa/game-packs` (#160): the one place that knows what a game pack is.
+ * Pure TypeScript (no Node, no DOM, no framework). This main entry is the
+ * reading side a game uses on the device: the strict ZIP reader, the manifest
+ * and the importer's checks. `@ludexa/game-packs/build` adds the pack types,
+ * their registry, the builder and the ZIP writer (still pure);
+ * `@ludexa/game-packs/node` adds Node's hashing, deflate and folder reading for
+ * the CLI and the API.
+ */
+export { contentProblem } from './content-check.js';
+export { isSafePackPath, PACK_EXTENSIONS, PACK_FORMAT, PACK_LIMITS, PackManifestError, parsePackManifest, verifyPackFile, webCryptoSha256 } from './manifest.js';
+export type { PackFileEntry, PackManifest, PackManifestErrorCode, Sha256 } from './manifest.js';
+export { AUDIO_EXTENSIONS, levelMapPath, provides, REQUIRED_ASSETS } from './retro-adventure.js';
+export { ARCHIVE_LIMITS, IMPORT_ERROR_TEXT, PackImportError, validatePackArchive } from './validate.js';
+export type { PackImportErrorCode, ValidatedPack, ValidateOptions } from './validate.js';
+export { crc32, isPlainZipName, listZip, readZipEntry, ZipError } from './zip-read.js';
+export type { ZipEntry, ZipErrorCode, ZipLimits } from './zip-read.js';

@@ -16,21 +16,35 @@ import org.junit.rules.ExternalResource
  *
  * [NativeSignInTest] does not use it: it signs in through the real flow.
  */
-class SignedInPlayer : ExternalResource() {
+class SignedInPlayer(
+    /** A fake server for a test that needs one (#165: server packs); none = every request fails, as offline. */
+    private val api: FakeApi? = null,
+) : ExternalResource() {
     override fun before() {
         val now = System.currentTimeMillis()
         NativeBackup.reset()
-        NativeBackup.sessionForTests = NativeSession(
-            origin = ApiOrigin.parse(SERVER),
-            store = InMemorySessionStore(StoredSession(TOKEN, "token-test", ACCOUNT_ID, DISPLAY_NAME, now + 365L * DAY_MS, now)),
-            http = HttpTransport { throw java.io.IOException("offline in this test") },
-        )
+        NativeBackup.sessionForTests = if (api == null) {
+            NativeSession(
+                origin = ApiOrigin.parse(SERVER),
+                store = InMemorySessionStore(StoredSession(TOKEN, "token-test", ACCOUNT_ID, DISPLAY_NAME, now + 365L * DAY_MS, now)),
+                http = HttpTransport { throw java.io.IOException("offline in this test") },
+            )
+        } else {
+            api.tokenExpiresAtMs = now + 365L * DAY_MS
+            NativeBackup.packDownloaderForTests = api.downloader
+            NativeSession(
+                origin = ApiOrigin.parse(api.origin),
+                store = InMemorySessionStore(StoredSession(api.token, api.tokenId, ACCOUNT_ID, DISPLAY_NAME, api.tokenExpiresAtMs, now)),
+                http = api,
+            )
+        }
         active = true
     }
 
     override fun after() {
         active = false
         NativeBackup.sessionForTests = null
+        NativeBackup.packDownloaderForTests = null
         NativeBackup.reset()
     }
 

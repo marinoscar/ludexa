@@ -15,6 +15,7 @@
     "check:types": "tsc --noEmit -p ."
   },
   "dependencies": {
+    "@ludexa/game-packs": "*",
     "@ludexa/game-sdk": "*",
     "phaser": "2.6.2"
   },

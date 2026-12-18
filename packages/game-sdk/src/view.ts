@@ -178,6 +178,34 @@ export interface GameModule<State = unknown, Action = unknown, Options = unknown
    * never the network. Optional: a game with everything bundled omits it.
    */
   readonly availability?: () => Promise<GameAvailability>;
+  /**
+   * The game's files from the server (E04, #164): for a game whose content is a game
+   * pack, the type of pack it takes and the installer the shell hands a downloaded pack
+   * to. The shell lists, downloads and checks the pack (sha256) with the player's
+   * session; the game never reads the session or the network. Loaded lazily.
+   */
+  readonly packs?: GamePackSlot;
+}
+
+/** Which game pack type a game takes, and its installer (loaded only when needed). */
+export interface GamePackSlot {
+  /** The pack type id the server builds, for example "retro-adventure". */
+  readonly typeId: string;
+  readonly load: () => Promise<GamePackInstaller>;
+}
+
+/**
+ * A game's side of a server pack. The shell calls `install` only while the game is not
+ * open, with bytes whose sha256 it has already checked against the server's list; the
+ * game still validates the archive itself and refuses one it cannot use (it throws).
+ */
+export interface GamePackInstaller {
+  /** The sha256 of the server pack on this device, or null when none is (an own import is not one). */
+  installed(): Promise<{ readonly sha256: string } | null>;
+  /** Validates and stores the pack, replacing whatever pack the game had. Throws on refusal. */
+  install(archive: Uint8Array, info: { readonly sha256: string; readonly version: number }): Promise<void>;
+  /** Removes the server pack from this device (the server no longer lists it). */
+  remove(): Promise<void>;
 }
 
 /**
@@ -186,7 +214,7 @@ export interface GameModule<State = unknown, Action = unknown, Options = unknown
  * the card never claims more than `label` says. Data only: the shell shows it.
  */
 export interface GameAvailability {
-  /** One short line for the card, for example "Import your game files". */
+  /** One short line for an action the card offers, for example "Choose a deck". */
   readonly label: string;
   /** True when every mode plays with what is on this device. */
   readonly ready: boolean;

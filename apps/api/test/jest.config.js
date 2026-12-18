@@ -16,7 +16,13 @@ module.exports = {
   },
   transformIgnorePatterns: ['/node_modules/(?!(@fastify/middie/node_modules/)?path-to-regexp/)'],
   // The packages import their own files as `./x.js` (ES module style): resolve them to the `.ts` sources.
-  moduleNameMapper: { '^(\\.{1,2}/.*)\\.js$': '$1' },
+  // `@ludexa/game-packs` (#161) is read from its sources, so a spec needs no prior package build.
+  moduleNameMapper: {
+    '^@ludexa/game-packs$': '<rootDir>/../../packages/game-packs/src/index.ts',
+    '^@ludexa/game-packs/build$': '<rootDir>/../../packages/game-packs/src/building.ts',
+    '^@ludexa/game-packs/node$': '<rootDir>/../../packages/game-packs/src/node.ts',
+    '^(\\.{1,2}/.*)\\.js$': '$1',
+  },
   testEnvironment: 'node',
   roots: ['<rootDir>/src/', '<rootDir>/test/'],
   testTimeout: 30000,

@@ -113,6 +113,9 @@ jobs:
           echo "Deleting apps/web/dist/assets/$chunk"
           rm "apps/web/dist/assets/$chunk"
 
+      - name: Fixture pack for the server-pack emulator test (#165)
+        run: npm run build --workspace=@ludexa/game-packs && node scripts/ci/build-fixture-pack.mjs apps/android/app/build/generated/fixture-pack
+
       - name: Gradle (JVM tests, debug APK, test APK, lint)
         working-directory: apps/android
         run: ./gradlew --no-daemon testDebugUnitTest assembleDebug assembleDebugAndroidTest lint

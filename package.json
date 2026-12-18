@@ -16,9 +16,10 @@
   },
   "scripts": {
     "setup": "npm run build --workspace=cli && node apps/cli/dist/cli.js init",
-    "build": "npm run build --workspace=api && npm run build --workspace=web && npm run build --workspace=cli",
-    "typecheck": "npm run typecheck --workspace=api && npm run typecheck --workspace=web && npm run typecheck --workspace=cli && npm run check:types --workspaces --if-present",
-    "test": "npm test --workspace=api && npm run test:run --workspace=web && npm run test:run --workspace=cli && npm run test:unit --workspaces --if-present",
+    "build:packages": "npm run build --workspace=@ludexa/game-packs",
+    "build": "npm run build:packages && npm run build --workspace=api && npm run build --workspace=web && npm run build --workspace=cli",
+    "typecheck": "npm run build:packages && npm run typecheck --workspace=api && npm run typecheck --workspace=web && npm run typecheck --workspace=cli && npm run check:types --workspaces --if-present",
+    "test": "npm run build:packages && npm test --workspace=api && npm run test:run --workspace=web && npm run test:run --workspace=cli && npm run test:unit --workspaces --if-present",
     "platform:infra:sync": "platform-infra sync",
     "platform:check": "npm run db:check --workspace=api && npm run db:compose:check --workspace=api && platform-infra sync --check",
     "rename": "node scripts/rename.mjs",

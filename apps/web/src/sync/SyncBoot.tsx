@@ -7,7 +7,7 @@ import { useProfiles } from '../services/profiles';
 export const SYNC_START_DELAY_MS = 1500;
 
 /**
- * Starts backup sync in the background on a device where the player signed in
+ * Starts backup sync, and the server game pack sync, in the background on a device where the player signed in
  * (docs/accounts.md). It renders nothing and the app never waits for it: the
  * runtime (and with it the API client) is imported only when this device has
  * an account, after the first render, when the browser is idle. A player who
@@ -27,6 +27,12 @@ export function SyncBoot(): null {
         if (!live) return;
         void import('./runtime')
           .then(({ startSyncRuntime }) => startSyncRuntime({ store, account }))
+          .catch(() => undefined);
+        // The server's game packs (E04, #164; in the Android app through the bridge, #165).
+        void import('../packs/runtime')
+          .then(({ startPackSync }) => {
+            if (live) startPackSync();
+          })
           .catch(() => undefined);
       };
       const timer = setTimeout(() => {

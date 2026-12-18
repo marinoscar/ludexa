@@ -14,6 +14,7 @@ Shared rules for every coding agent in this repository (Claude Code, OpenCode an
 | Android bundled runtime | `apps/android` |
 | Games, one workspace each | `games/<id>` |
 | Game SDK, registry, shared game UI | `packages/game-sdk`, `packages/game-registry`, `packages/game-ui` |
+| Game packs (pack types, builder, ZIP reader and writer, importer checks; shared by the games, the CLI and the API) | `packages/game-packs` |
 | Local persistence and backup sync | `packages/local-storage`, `packages/cloud-sync` |
 | Identity and slice manifest | `packages/shared/identity.json`, `packages/shared/slices.json` |
 | Brand, decisions, runbooks | `docs/brand`, `docs/decisions`, `docs/runbooks` |
@@ -65,6 +66,7 @@ Generated files are never hand-edited either: `apps/api/prisma/schema/` (`npm ru
 |---|---|
 | The platform's composition (every `forRoot()`, the host-port adapters, the seeded permissions) | `apps/api/src/platform/` |
 | Which optional platform slices are mounted (storage, email, notifications, sharing, AI, backup, exports, onboarding, Android, telemetry, software update) | `packages/shared/slices.json` `enabled` (read by the API and the web app); a slice is `apps/api/src/platform/<id>/` plus `apps/web/src/slices/<id>.tsx`; README, "Optional slices" |
+| Game packs on the server (admin routes, the `game-packs.build` job, the guarded Git/zip fetch, `game_packs`) | `apps/api/src/game-packs/`, `apps/api/prisma/fragments/game-packs.prisma`; [docs/game-packs.md](docs/game-packs.md) |
 | The sample feature (model, permission, settings namespace, job, Doctor check) | `apps/api/src/notes/`, `apps/api/prisma/fragments/notes.prisma` (the sharing slice's sample record: `apps/api/src/platform/sharing/documents/`, `prisma/fragments/documents.prisma`) |
 | The routes and the two settings registries | `apps/web/src/routes.tsx` (the consumer app, the entry) and `apps/web/src/account/AccountApp.tsx` (sign-in, account settings and administration, loaded lazily), `apps/web/src/config/` (the core's cards; an optional slice's cards and routes are in `apps/web/src/slices/<id>.tsx`); `apps/web/README.md` |
 | The CLI composition | `apps/cli/src/app.ts` |
@@ -107,7 +109,7 @@ npm run dev --workspace=web            # Vite on :5173, /api proxied to :3000
 cd apps/api && npm run db:compose      # after editing a fragment in apps/api/prisma/fragments/; then prisma:generate
 ```
 
-A Ludexa package or game defines exactly two scripts, `test:unit` (vitest run) and `check:types` (tsc --noEmit); the root `test` and `typecheck` run them in every workspace. The API tests need the environment in the `env:` block of `.github/workflows/ci.yml`. Use the `npm run prisma:*` scripts, never bare `npx prisma`.
+A Ludexa package or game defines exactly two scripts, `test:unit` (vitest run) and `check:types` (tsc --noEmit); the root `test` and `typecheck` run them in every workspace. The one exception is `packages/game-packs`, which Node also runs (the CLI and the API): it adds `build` (tsc to `dist/`), which `npm run build:packages` and the CLI's `prebuild` run; bundlers and Vitest in the browser read its `src/`. The API tests need the environment in the `env:` block of `.github/workflows/ci.yml`. Use the `npm run prisma:*` scripts, never bare `npx prisma`.
 
 ## Commits
 

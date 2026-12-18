@@ -23,7 +23,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { signInDevice } from './signed-in.mjs';
+import { isBackupSync, signInDevice } from './signed-in.mjs';
 
 const WEB = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT ?? 5310);
@@ -93,7 +93,8 @@ async function newContext(browser, viewport, base) {
   await signInDevice(context, base);
   const apiRequests = [];
   context.on('request', (request) => {
-    if (new URL(request.url()).pathname.startsWith('/api')) apiRequests.push(`${request.method()} ${request.url()}`);
+    // The shell's own background sync (backup, server game packs) is aborted like the rest, and not counted.
+    if (new URL(request.url()).pathname.startsWith('/api') && !isBackupSync(request.url())) apiRequests.push(`${request.method()} ${request.url()}`);
   });
   await context.route('**/api/**', (route) => route.abort());
   return { context, apiRequests };

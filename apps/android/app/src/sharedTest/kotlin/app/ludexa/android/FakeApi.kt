@@ -28,6 +28,40 @@ class FakeApi(val origin: String = "https://api.example.test", private val clock
     val tokenId = "00000000-0000-4000-8000-000000000001"
     var pushed: String? = null
 
+    /** The server's game packs (E04, #165): what `GET /api/game-packs` lists and their files by id. */
+    @Volatile
+    var packsJson: String = "[]"
+    val packFiles: MutableMap<String, ByteArray> = java.util.concurrent.ConcurrentHashMap()
+
+    /** Whether [token] is the current, unrevoked, unexpired device token. */
+    fun authorizes(headers: Map<String, String>): Boolean =
+        headers["Authorization"] == "Bearer $token" && !revoked && tokenExpiresAtMs > clock()
+
+    /**
+     * The pack downloads, the way [UrlConnectionPackDownloader] answers: the status, and the
+     * file written to `dest` only for a 200 (the same network switches as [send]).
+     */
+    val downloader = PackDownloader { url, headers, dest, maxBytes ->
+        requests += HttpRequest("GET", url, headers)
+        when (network) {
+            Network.DNS_FAILURE -> throw UnknownHostException("api.example.test")
+            Network.SERVER_DOWN -> return@PackDownloader 503
+            Network.UP -> Unit
+        }
+        if (!url.startsWith("$origin/")) throw IOException("wrong origin")
+        val id = Regex("^/api/game-packs/([^/]+)/download$").find(url.removePrefix(origin))?.groupValues?.get(1)
+        when {
+            !authorizes(headers) -> 401
+            id == null -> 404
+            else -> {
+                val bytes = packFiles[id] ?: return@PackDownloader 404
+                if (bytes.size > maxBytes) throw IOException("pack too large")
+                dest.writeBytes(bytes)
+                200
+            }
+        }
+    }
+
     override fun send(request: HttpRequest): HttpResponse {
         requests += request
         when (network) {
@@ -70,6 +104,7 @@ class FakeApi(val origin: String = "https://api.example.test", private val clock
                 val acked = ops.orEmpty().mapNotNull { ((it as? JsonObject)?.get("opId") as? JsonPrimitive)?.content }
                 ok("{\"acked\":${acked.joinToString(",", "[", "]") { "\"$it\"" }},\"rejected\":[],\"serverRevision\":1}")
             }
+            path == "/api/game-packs" -> if (!authed) HttpResponse(401, "{\"statusCode\":401}") else ok("{\"packs\":$packsJson}")
             path.startsWith("/api/sync/pull") -> if (!authed) HttpResponse(401, "{\"statusCode\":401}") else ok("{\"records\":[],\"nextSince\":3,\"hasMore\":false,\"serverRevision\":3}")
             path == "/api/pat/$tokenId" && request.method == "DELETE" -> {
                 if (authed) revoked = true

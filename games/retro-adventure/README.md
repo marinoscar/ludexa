@@ -42,7 +42,7 @@ Keys and buttons are remapped in Settings → Controls. The touch layout can be 
 ## Known limitations
 
 - **Continue resumes at the start of the saved level**, with that level's health. Not mid-room: the #92 spike showed the legacy engine can't restore mid-room state truthfully.
-- **The campaign needs your own game files.** Only the original practice pack is bundled. Import, which works offline, is in Settings → Game files. Files you import stay in this browser or app (IndexedDB) and are never backed up or synced.
+- **The campaign needs your own game files.** Only the original practice pack is bundled (server packs: epic #158). Import, which works offline, is in Settings → Game files. Files you import stay in this browser or app (IndexedDB) and are never backed up or synced.
 - **Input latency p95 is about 140 ms** against the 120 ms target. The p50 is 40 ms on desktop. The legacy engine advances the hero on its own fixed animation tick, so a key can wait up to one tick before the hero changes pose. That is the original game's behaviour, kept for fidelity (ADR §19).
 - **No "first ledge grab" or "first duel" achievement.** Nothing durable records them mid-level.
 - **Unverified items** from the table above: a physical device or controller, 120 Hz, battery, cutscenes on an imported pack, and the FID-01 comparison (`docs/runbooks/retro-adventure-fidelity.md`).
@@ -64,11 +64,11 @@ cd apps/android && ./gradlew assembleDebug        # the APK, which packages apps
 | `vendor/princejs/build.mjs` | Builds `generated/retro-legacy-princejs.js` (one classic script, a factory with no page globals), `generated/ludexa-changes.diff` and `vendor-manifest.json`. |
 | `src/runtime/adapter.ts`, `runtime-events.ts` | The typed adapter (#83): `start(checkpoint)` is a new generation, events carry the session id and generation and stale ones are dropped, `destroy()` is idempotent. `checkpoint` is emitted at every level start. |
 | `src/runtime/` | The TypeScript side: script loading, the host the patched code calls, the pausable scheduler, pack preparation, the loader bridge and the session mount. |
-| `src/content/manifest.ts` | The pack manifest (`pack.json`, `ludexa-retro-pack/1`): one schema for the Practice pack and an owner's import; unlisted, resized or re-hashed files are refused. |
+| `src/content/manifest.ts` | The pack manifest (`pack.json`, `ludexa-retro-pack/1`): one schema for the Practice pack and an owner's import; unlisted, resized or re-hashed files are refused. Since #160 the code is in [`@ludexa/game-packs`](../../packages/game-packs/README.md) (shared with the CLI and the server); this file and `zip.ts`, `import.ts` and `required-assets.ts` re-export it. |
 | `src/index.ts`, `src/manifest.ts` | The game module the registry lists (#82): manifest (`retro-adventure`, modes Classic, Relaxed, Practice), engine, availability line and the lazy view. Imports nothing heavy: it is in the library's first chunk. |
 | `src/campaign/` | The campaign as the Game SDK sees it (#84): `state.ts` (the data fields with the active clock and the mode's rules, a strict validator), `codec.ts` (save version 3, upgrades 1 → 2 → 3), `resume-line.ts` (Continue's honest line), `mode-settings.ts` (the next campaign's rules from the profile's settings), `engine.ts` (the pure reducer over runtime checkpoint events), `actions.ts` (runtime events to actions). One event is one committed revision. |
 | `src/content/bundled.ts` | The Practice pack bundled with the game: every file is a build asset (web bundle, APK, precache), read through the resolver. Imported only by the view. |
-| `src/content/availability.ts` | The library card's line: "Practice levels included · Import your game files" until the player's files are on the device; never "ready" without them. |
+| `src/content/availability.ts` | The library card's line: "Practice levels included · Game files not on this device yet" until the server's files are on the device; never "ready" without them. |
 | `src/view/GameView.tsx` | The view, loaded on Play: owns one runtime adapter per mount (StrictMode-safe), forwards campaign events, destroys the adapter on leave. Input goes through the input core; the stage is the focusable game screen the keyboard listens on. |
 | `src/input/core.ts` | The input core (#85): per-source held sets unioned, opposite directions resolve to neutral, a short tap is latched for one tick, edges (info, continue, pause) are latched until consumed, `clear`/`suspend` drop everything so nothing replays. The runtime calls `beginTick()` once per 80 ms simulation tick (`host.tick`), before the hero reads `held`. |
 | `src/input/bindings.ts`, `key-labels.ts`, `keyboard.ts` | The keyboard (#86): bindings by `KeyboardEvent.code` (classic arrows and either Shift, optional W A S D, at most two keys per action, a key on one action only, Esc always pauses, Tab, modifiers, function and system keys never bound), stored per profile as `game.retro-adventure.keyboard.bindings`; labels from the player's layout (`navigator.keyboard.getLayoutMap`); a source that listens on the focused game screen only, while playing, never takes a key with Ctrl, Alt or Meta or one typed in a field. |
@@ -129,6 +129,8 @@ owner's own import, locally (#98).
 
 ## Playing the original campaign (#145)
 
+> **Changing (epic #158):** game files move to the server: the owner adds them once on Administration → Game packs, and every invited player's device gets them. The per-device import below is being removed. Decision: [docs/decisions/game-packs-on-server.md](../../docs/decisions/game-packs-on-server.md).
+
 On your own computer, build the import file from your copy of the PrinceJS game files, then import it on each device:
 
 ```bash
@@ -136,11 +138,11 @@ git clone https://github.com/oklemenz/PrinceJS
 ludexa retro pack ./PrinceJS --out ~/prince-of-persia-pack.zip   # apps/cli/src/retro-pack.ts
 ```
 
-Then open **Settings → Game files → Import** in the game, and choose the `.zip`. The original game's sounds are MP3; a required sound is satisfied by the same name in WAV, MP3 or Ogg (`provides` in `src/content/required-assets.ts`). The card shows the pack's title on that device. `test/retro-pack-cli.test.ts` proves that a pack the command builds imports. Its files are the cleared fixture pack's, never the original game's.
+Then upload the `.zip` once on **Administration → Game packs** (docs/game-packs.md); every signed-in player's device downloads it by itself. The original game's sounds are MP3; a required sound is satisfied by the same name in WAV, MP3 or Ogg (`provides` in `@ludexa/game-packs`, Retro Adventure's pack type). The card shows the pack's title on that device. `test/retro-pack-cli.test.ts` proves that a pack the command builds imports. Its files are the cleared fixture pack's, never the original game's.
 
-## Pack format: importing your own game files (#96)
+## Pack format: your own game files (#96, #166)
 
-The campaign plays from game files you own, imported from a local `.zip`: open the game's settings (or **Import your game files** on its library card) and choose the file. There is no address field and no download, and the import works with no network. The files stay on this device, in the game's own IndexedDB database (`ludexa-retro-adventure-packs`). They are never uploaded, synced or put in a backup or export.
+The campaign plays from game files you own. The server's administrator uploads them once, as a `.zip` in this format, on **Administration → Game packs**; every signed-in player's device downloads the pack by itself and plays it offline, in the game's own IndexedDB database (`ludexa-retro-adventure-packs`). There is no import on the device (#166; decision [docs/decisions/game-packs-on-server.md](../../docs/decisions/game-packs-on-server.md)). A pack a device imported before E04 still plays until the server has a pack of this game, which replaces it. The files are never synced or put in a backup or export.
 
 The archive holds a `pack.json` and the files it lists, at its root or inside one folder:
 
@@ -170,7 +172,7 @@ my-pack.zip
 }
 ```
 
-**Rules** (`src/content/import.ts`, `src/content/zip.ts`; each refusal is said in plain words, and the previous files stay as they were):
+**Rules** (`validatePackArchive` and the ZIP reader in `@ludexa/game-packs`, re-exported by `src/content/import.ts` and `src/content/zip.ts`; each refusal is said in plain words, and the previous files stay as they were):
 
 - **What may be in it:**
   - Every file the engine needs (`src/content/required-assets.ts`: the practice pack's files, apart from its maps) and a map for each level listed.
