@@ -61,5 +61,6 @@ export async function signInDevice(context, base, account = PLAYER_A, { profiles
  */
 export function isBackupSync(url) {
   const { pathname } = new URL(url);
-  return pathname === '/api/auth/refresh' || pathname.startsWith('/api/sync/');
+  // Backup sync, and the server game pack sync that starts with it (#164).
+  return pathname === '/api/auth/refresh' || pathname.startsWith('/api/sync/') || pathname === '/api/game-packs' || /^\/api\/game-packs\/[^/]+\/download$/.test(pathname);
 }
