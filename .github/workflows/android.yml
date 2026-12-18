@@ -229,6 +229,14 @@ jobs:
           Xvfb :99 -screen 0 1280x1024x24 >/tmp/xvfb.log 2>&1 &
           echo "DISPLAY=:99" >> "$GITHUB_ENV"
 
+      # The API 34 system image, cached: three shards each downloading it from Google is slower and
+      # sometimes breaks mid-download ("Premature EOF"), failing a shard before any test runs.
+      - name: Cache the emulator system image
+        uses: actions/cache@v4
+        with:
+          path: /usr/local/lib/android/sdk/system-images/android-34/google_apis/x86_64
+          key: android-system-image-34-google_apis-x86_64-v1
+
       - name: Run the offline acceptance tests
         uses: reactivecircus/android-emulator-runner@v2
         env:
