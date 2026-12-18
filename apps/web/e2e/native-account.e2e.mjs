@@ -76,7 +76,7 @@ function fakeNative() {
       case 'expired':
         return { type: 'session', available: true, state: 'expired', account: ACCOUNT };
       default:
-        return { type: 'session', available: true, state: 'signed-out' };
+        return { type: 'session', available: true, state: 'signed-out', server: 'https://ludexa.example.test' };
     }
   };
   const sync = (data) => {
@@ -165,6 +165,7 @@ async function run(browser, base) {
   await page.goto(`${base}/play/test-game`);
   await page.getByRole('heading', { name: 'Sign in to play' }).waitFor({ timeout: 30000 });
   check((await page.getByRole('button', { name: 'Take' }).count()) === 0, 'before signing in: the sign-in screen, no game');
+  check(await waitText(page, 'Signs in to ludexa.example.test.'), 'the sign-in screen names the server the app signs in to (#140)');
 
   // 1. Sign in through the (fake) system browser; the app returns to the library.
   await page.getByRole('link', { name: 'Sign in' }).click();

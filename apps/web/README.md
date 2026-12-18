@@ -81,7 +81,7 @@ Any other path goes to the library.
 
 - `useOfflineStatus()` → `{ kind, label, description }`: `Offline ready` only when storage is usable **and** the precache source reports `true`; `Saved on this device` when storage is usable; `Not saving` when it is not. Never an error colour or dialog. The PWA (#9) calls `setPrecacheSource({ get, subscribe })` with its precache state (`true`, `false` or `null` for unknown).
 - `usePendingSync()` → the pending count, or `null` (shown only when not `null`). `src/services/backup.ts` plugs it in while this device backs up with an account, and removes it on sign-out.
-- `useBackupView()` → `{ account, status }`: the device's account (id and name, never a token) and the sync status; `backupSummary(view)` is the Account row's one line in Settings ("Sign in again to resume backup" after the session ended).
+- `useBackupView()` → `{ account, status }`: the device's account (id and name, never a token) and the sync status; `backupSummary(view)` is the Account row's one line in Settings ("Sign in again to keep playing" after the session ended).
 
 ## How a game is mounted
 
@@ -183,7 +183,7 @@ NODE_PATH=/path/to/node_modules npm run e2e:solitaire-stats --workspace=web
 
 ## End-to-end: backup with a revoked session (`e2e/backup.e2e.mjs`)
 
-Headful Chromium against `vite preview` (port 5312), with a fake API served by Playwright's request routing (no server, no OAuth provider, no real account). Signed in, Settings → Account links Player 1 after explaining what is uploaded and backs up its finished game; then every refresh and sync answers 401 (revoked). After a reload, Tally starts, plays to the end and saves; no dialog appears and nothing navigates to a sign-in page; Settings says "Sign in again to resume backup" and Account offers "Sign in again"; both games are kept. Screenshots and `results.json` go to `e2e/results/backup/`.
+Headful Chromium against `vite preview` (port 5312), with a fake API served by Playwright's request routing (no server, no OAuth provider, no real account). Signed in, Settings → Account links Player 1 after explaining what is uploaded and backs up its finished game; then every refresh and sync answers 401 (revoked). After a reload, Tally starts, plays to the end and saves; no dialog appears and nothing navigates to a sign-in page; the next library visit asks to "Sign in again to keep playing" and Account offers "Sign in again"; both games are kept. Screenshots and `results.json` go to `e2e/results/backup/`.
 
 ```bash
 npm run build --workspace=web

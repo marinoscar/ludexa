@@ -44,6 +44,18 @@ fun ActivityScenario<MainActivity>.awaitLibrary() {
             "document.getElementById('root') && document.getElementById('root').childElementCount > 0",
     )
     awaitSettledRoute()
+    // The page decides between the library and the sign-in screen from local data: wait for it.
+    awaitTrue("document.querySelector('[aria-label=\"Opening Ludexa\"]') === null")
+    // Playing requires a sign-in (#140). A test that is not about signing in runs as a player who
+    // signed in before ([SignedInPlayer]): the first time the sign-in screen shows, the device's
+    // account is recorded the way Settings → Account does, and the page opens again.
+    if (SignedInPlayer.active && js("document.querySelector('[data-sign-in-required=\"first\"]') !== null") == "true") {
+        SignedInPlayer.recordDeviceAccount(this)
+        js("location.reload()")
+        awaitTrue("document.readyState === 'complete' && document.querySelector('[data-sign-in-required]') === null && " +
+            "document.getElementById('root') && document.getElementById('root').childElementCount > 0")
+        awaitSettledRoute()
+    }
 }
 
 /** Waits until `location.pathname` stays the same for [stableMs]. */

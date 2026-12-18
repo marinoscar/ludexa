@@ -127,6 +127,11 @@ class BridgePolicyTest {
             "{\"type\":\"session\",\"id\":\"2\",\"available\":false,\"state\":\"signed-out\"}",
             BridgePolicy.sessionReply("2", SessionState.Unavailable),
         )
+        // Signed out, the reply names the server the app signs in to (#140), and only that.
+        assertEquals(
+            "{\"type\":\"session\",\"id\":\"4\",\"available\":true,\"state\":\"signed-out\",\"server\":\"https://api.example.test\"}",
+            BridgePolicy.sessionReply("4", SessionState.SignedOut, "https://api.example.test"),
+        )
         assertEquals(
             "{\"type\":\"sync\",\"id\":\"3\",\"ok\":false,\"kind\":\"deferred\",\"status\":426,\"code\":\"client_too_old\"}",
             BridgePolicy.syncReply("3", SyncCallResult.Failed("deferred", 426, "client_too_old")),

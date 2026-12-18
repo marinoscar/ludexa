@@ -284,13 +284,14 @@ describe('a first sign-in on this device (#139)', () => {
     );
     const user = userEvent.setup();
     const { router } = renderAccount(auth(userA), '/account?next=%2F');
-    expect(await screen.findByText('Bringing Player A’s games, stats and achievements to this device.'.replace('’', "'"))).toBeInTheDocument();
+    expect(await screen.findByText('Bringing Player A’s games, stats and achievements to this device.'.replace('’', "'"), {}, { timeout: 5_000 })).toBeInTheDocument();
     expect(screen.getByRole('progressbar', { name: "Getting Player A's games" })).toBeInTheDocument();
     // Not playing as the account yet: the sign-in screen would still show.
     expect(await store.getSyncMeta(DEVICE_ACCOUNT_KEY)).toBeUndefined();
     await user.click(screen.getByRole('button', { name: 'Skip and play now' }));
-    expect(await screen.findByText('The library')).toBeInTheDocument();
+    expect(await screen.findByText('The library', {}, { timeout: 5_000 })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/');
     expect(await store.getSyncMeta(DEVICE_ACCOUNT_KEY)).toEqual({ accountId: 'account-a', displayName: 'Player A' });
-  });
+    // A whole sign-in, restore and Skip: more than the default 5 s on a loaded runner.
+  }, 15_000);
 });

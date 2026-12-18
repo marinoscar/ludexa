@@ -25,7 +25,7 @@ Sign-in is the platform's identity slice (`@marinoscar/platform-api/identity`, `
 | Signed in, the server refused the session (`paused-unauthorized`: expired, signed out everywhere, deactivated) | "Sign in again to keep playing" on every consumer route **except a running game** (`/play/...`), which plays on; the lock applies at the next library visit |
 | A browser that keeps nothing (IndexedDB refused) | "Ludexa can't store anything in this browser", with how to fix it: a sign-in could not be remembered |
 
-**Android:** inside the APK (its app-local origin) the gate is turned on by E03.6 (#140), together with the emulator's offline acceptance tests; until then the APK built from the epic branch plays as before. The account pages are outside the gate, so signing in is always reachable. No consumer route redirects: the screen replaces the page in place, and local data is never touched.
+**Android:** the APK runs the same gate (#140). Its sign-in screen names the server built into the APK ("Signs in to api.example.test."), read from the device with no request; a build without a server says that nobody can sign in with it. The account pages are outside the gate, so signing in is always reachable. No consumer route redirects: the screen replaces the page in place, and local data is never touched.
 
 - **Sign in** on the sign-in screen opens Settings → Account with `?next=/`; its Sign in goes to `/login` and comes back to `/account?next=/`, which returns to the library once this device plays as the account (a first sign-in, or the same account again). `next` is only ever an in-app path.
 - **Sign out** (`AuthProvider` with `loginPath="/account"`) stops backup on this device, revokes the refresh token on the server and comes back to Settings → Account; the device then shows the sign-in screen. Local profiles, games, results and their links are kept, and signing in again finds them.
@@ -56,7 +56,7 @@ The device remembers which account it backs up with in its sync metadata (`devic
 | Situation | What happens | Settings |
 |---|---|---|
 | Server unreachable (DNS, outage, offline) | Backoff, tries again on the next trigger | "Backup paused: no connection. Games play as usual." |
-| Session expired (365 days unused) or revoked | The refresh answers 401; no sync request is sent; no retry is spent | "Sign in again to resume backup"; Account offers **Sign in again** |
+| Session expired (365 days unused) or revoked | The refresh answers 401; no sync request is sent; no retry is spent | The library shows "Sign in again to keep playing" (never in front of a game); Account offers **Sign in again** |
 | Signed in again | Backup resumes at once (`syncNow({ ignoreBackoff: true })`) | Backup is on |
 | The session in this browser is another account's | Nothing is sent (`unauthorized`) | Account asks before switching |
 
@@ -79,16 +79,16 @@ Binding a player (`bindPlayer`) changes only local metadata: it sends no request
 
 ## Android
 
-The Android app (`apps/android`, the bundled runtime) serves the web app from `https://appassets.androidplatform.net`, an origin of its own: a cookie for the API's origin would be cross-site there, and the game WebView must never host a provider's sign-in page. So on Android the sign-in, the session and every sync call are **native**, and the web layer only asks for them through the typed `ludexaNative` bridge. The player sees the same Settings → Account (`NativeAccountPage`) and the same quiet status lines.
+The Android app (`apps/android`, the bundled runtime) serves the web app from `https://appassets.androidplatform.net`, an origin of its own: a cookie for the API's origin would be cross-site there, and the game WebView must never host a provider's sign-in page. So on Android the sign-in, the session and every sync call are **native**, and the web layer only asks for them through the typed `ludexaNative` bridge. The player sees the same sign-in screen, Settings → Account (`NativeAccountPage`) and the same quiet status lines. After the first sign-in the device plays offline: the gate reads the device's account from IndexedDB.
 
-**Signing in.** Settings → Account → **Sign in** asks the native side (`session.signIn`) to start the platform's device authorization flow (RFC 8628, `POST /api/auth/device/code` with `clientInfo.tokenType: "pat"`). The approval page (`/activate?code=...` on the API's own origin, checked natively) opens in the **system browser**, where the player signs in as on the web and approves; the page shows the code to compare. The native side polls `POST /api/auth/device/token` and collects a personal access token, then calls `POST /api/device-session/renew` once to learn whose it is. Cancel abandons the flow.
+**Signing in.** The first launch shows only the sign-in screen; **Sign in** opens Settings → Account, whose **Sign in** asks the native side (`session.signIn`) to start the platform's device authorization flow (RFC 8628, `POST /api/auth/device/code` with `clientInfo.tokenType: "pat"`). The approval page (`/activate?code=...` on the API's own origin, checked natively) opens in the **system browser**, where the player signs in as on the web and approves; the page shows the code to compare. The native side polls `POST /api/auth/device/token` and collects a personal access token, then calls `POST /api/device-session/renew` once to learn whose it is. Cancel abandons the flow.
 
 | | Android |
 |---|---|
 | Credential | A device-flow personal access token (`pat_...`), **365 days** (`DEVICE_PAT_EXPIRY_DAYS`, a product rule set in `configuration.ts`, like the web's refresh lifetime) |
 | Where it lives | `EncryptedSharedPreferences` (`shared_prefs/ludexa_session.xml`, AES-256 with a Keystore key), excluded from cloud backup and device transfer. Never in the WebView: not in IndexedDB, local storage, a cookie, a bridge message, a log or a crash report |
 | Renewal | Before a sync call, at most once a day, when online: `POST /api/device-session/renew` moves the token's expiry (and its device session's) to 365 days from now. Opening Ludexa online at least once every 12 months keeps the phone signed in |
-| Expiry, revocation | Past its expiry by the clock, or on a 401, the token is forgotten and the account kept: sync answers `unauthorized` without a request; Settings says "Sign in again to resume backup" |
+| Expiry, revocation | Past its expiry by the clock, or on a 401, the token is forgotten and the account kept: sync answers `unauthorized` without a request; a game already open keeps playing, and the next library visit shows "Sign in again to keep playing" |
 | Sign out (unpair) | `DELETE /api/pat/{id}` with the token when reachable, then the token and account are forgotten natively; the web forgets the device's account. Profiles, games and results stay |
 | Revoking from elsewhere | The phone is listed under the account's device sessions (`/api/auth/device/sessions`) and access tokens; revoking either ends it at once |
 | Network | Only the build's API origin (`-Pludexa.apiOrigin=https://...`, https only, `ApiOrigin`), every URL built from a fixed path; no cleartext, no redirect followed. A build without it has no backup and Settings → Account says so |
@@ -99,7 +99,7 @@ The Android app (`apps/android`, the bundled runtime) serves the web app from `h
 
 | Operation | Fields | Answer |
 |---|---|---|
-| `session.state`, `session.signIn`, `session.cancelSignIn`, `session.signOut` | `id` | `{type:"session", available, state: "signed-out" \| "pending" \| "signed-in" \| "expired", account?: {accountId, displayName}, userCode?, expiresAt?}` |
+| `session.state`, `session.signIn`, `session.cancelSignIn`, `session.signOut` | `id` | `{type:"session", available, state: "signed-out" \| "pending" \| "signed-in" \| "expired", account?: {accountId, displayName}, userCode?, expiresAt?, server?}` (`server`: the build's API origin, while signed out or pending, so the sign-in screen can name it) |
 | `sync.push` | `id`, `body` (the push request) | `{type:"sync", ok:true, data}` or `{type:"sync", ok:false, kind, status?, code?}` (`@ludexa/cloud-sync` error kinds) |
 | `sync.pull` | `id`, `since`, `limit` (1–500), `clientSchemaVersion` | as above |
 
@@ -108,7 +108,7 @@ There is no general native call, no file access and no operation that returns th
 | Situation (Android) | What happens | Settings |
 |---|---|---|
 | No network, DNS failure, backend down | The sync call fails (`offline`, `server`); backoff | "Backup paused: no connection. Games play as usual." / "Backup will try again later" |
-| 365 days without a renewal, or revoked | No request is sent with the old token | "Sign in again to resume backup"; Account offers **Sign in again** |
+| 365 days without a renewal, or revoked | No request is sent with the old token; the open game keeps playing | The library shows "Sign in again to keep playing"; Account offers **Sign in again** |
 | App data restored on a new phone | The encrypted sign-in was not restored; the device's account was | "Sign in again"; Account offers **Sign in again** or **Stop backup on this device** |
 
 ## Tests
@@ -127,6 +127,7 @@ npm run build --workspace=web && NODE_PATH=<playwright> npm run e2e:backup --wor
 - `apps/api/test/restore.db.spec.ts`: against the real API and database, a second device signed in to the same account gets the first device's profile, results and achievements with the app's own sync client; another account gets none.
 - `apps/web/src/__tests__/players.test.ts`: which profiles each account plays (first player adopts, others get a new profile, idempotent, isolation).
 - `apps/web/e2e/backup.e2e.mjs`: the same in a real headful Chromium, with a fake API.
+- `apps/android/.../NativeSignInTest.kt` (CI emulator): the first launch shows only the sign-in screen naming the server; sign-in through the system browser; 364 days offline still plays; day 366 asks to sign in again at the library, never during a game; OFF-05; sign-out keeps local data. The other instrumented tests run as a player who signed in before (`SignedInPlayer`), and OFF-01 checks the first launch's sign-in screen, then the offline library after one sign-in.
 
 Android (#14):
 

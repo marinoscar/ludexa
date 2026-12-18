@@ -31,6 +31,9 @@ export interface FakeNative {
 
 export const PLAYER_A = { accountId: 'account-a', displayName: 'Player A' };
 
+/** The server the fake app was built for (#140: the APK names it on the sign-in screen). */
+export const FAKE_SERVER = 'https://ludexa.example.test';
+
 export function installFakeNative(initial: FakeSession = { state: 'signed-out' }): FakeNative {
   const fake: FakeNative = {
     session: initial,
@@ -55,7 +58,7 @@ export function installFakeNative(initial: FakeSession = { state: 'signed-out' }
     if (s.state === 'pending') return { type: 'session', available: true, state: 'pending', userCode: s.userCode };
     if (s.state === 'signed-in') return { type: 'session', available: true, state: 'signed-in', account: s.account, expiresAt: '2027-07-01T00:00:00.000Z' };
     if (s.state === 'expired') return { type: 'session', available: true, state: 'expired', account: s.account };
-    return { type: 'session', available: true, state: 'signed-out' };
+    return { type: 'session', available: true, state: 'signed-out', server: FAKE_SERVER };
   };
 
   const syncReply = (data: unknown) => {
