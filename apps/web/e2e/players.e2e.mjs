@@ -122,6 +122,8 @@ async function playToEnd(page) {
 
 async function finishedGames(page) {
   await page.goto(`${BASE}/stats`);
+  // The page shows 0 until it has read the profile's results: read the figure only after that.
+  await page.locator('[data-stats-loaded="true"]').waitFor({ timeout: 10000 });
   const games = page.getByText('Games finished').locator('..');
   await games.waitFor({ timeout: 10000 });
   return Number(((await games.textContent()) ?? '').replace(/\D+/g, ' ').trim().split(' ')[0] ?? NaN);
