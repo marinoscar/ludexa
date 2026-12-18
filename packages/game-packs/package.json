@@ -13,6 +13,13 @@
       },
       "default": "./src/index.ts"
     },
+    "./build": {
+      "node": {
+        "types": "./dist/building.d.ts",
+        "default": "./dist/building.js"
+      },
+      "default": "./src/building.ts"
+    },
     "./node": {
       "types": "./dist/node.d.ts",
       "default": "./dist/node.js"

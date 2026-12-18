@@ -6,7 +6,7 @@
  * effect, so loading this module twice cannot register anything twice).
  */
 import type { PackType } from './pack-type.js';
-import { retroAdventurePackType } from './retro-adventure.js';
+import { retroAdventurePackType } from './retro-adventure-type.js';
 
 /** The built-in types: the games Ludexa ships whose files the owner supplies. */
 const types = new Map<string, PackType>([[retroAdventurePackType.id, retroAdventurePackType]]);

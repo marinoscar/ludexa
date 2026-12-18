@@ -10,7 +10,7 @@ import { deflateRawSync } from 'node:zlib';
 import { buildPack, type BuiltPack, type PackBuildOptions, type PackSource, type PackTools } from './build.js';
 import type { PackType } from './pack-type.js';
 
-export * from './index.js';
+export * from './building.js';
 
 export const nodePackTools: PackTools = {
   sha256Hex: (data) => createHash('sha256').update(data).digest('hex'),

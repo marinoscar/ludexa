@@ -2,8 +2,15 @@
 
 The one place that knows what a **game pack** is (#160, epic #158): the files a game whose content the owner supplies needs, packed as a `.zip` with a `pack.json` that lists every file with its size and SHA-256. The same code builds a pack in `ludexa retro pack`, builds it on the server from a Git URL or an uploaded `.zip` (Administration → Game packs, #161), and checks it on every device before the game plays it.
 
-- **Pure TypeScript** in the main entry: no Node, no DOM, no framework, no network, no dynamic code (a test scans `src/`). It runs in the browser, the Android WebView, the CLI and the API.
-- **`@ludexa/game-packs/node`** adds Node's SHA-256 and deflate (`nodePackTools`, `buildPackNode`) and a folder on disk as a source (`folderSource`, `folderRoot`, `listFolder`).
+Three entry points:
+
+| Entry | What | Who |
+|---|---|---|
+| `@ludexa/game-packs` | The reading side: the strict ZIP reader, the manifest, the importer's checks (`validatePackArchive`). | The game, on the device. |
+| `@ludexa/game-packs/build` | Adds the pack types and their registry, the builder (`buildPack`, `sourceFromZip`) and the ZIP writer. | Builders. A game never imports it, so the build-side file names stay out of the web build and the APK (OFF-08). |
+| `@ludexa/game-packs/node` | Adds Node's SHA-256 and deflate (`nodePackTools`, `buildPackNode`) and a folder on disk as a source (`folderSource`, `folderRoot`, `listFolder`). | The CLI and the API. |
+
+- **Pure TypeScript** in the first two: no Node, no DOM, no framework, no network, no dynamic code (a test scans `src/`).
 - **Data only.** Nothing in a pack or a source is ever run. A source's file names, sizes and bytes are checked before they reach a pack; a refusal is a closed code with a path, never a file's content.
 
 ## Building a pack
@@ -41,7 +48,7 @@ The device's importer (`validatePackArchive`) has its own codes (`PackImportErro
 
 ## Adding a pack type
 
-A game whose files the owner supplies registers one `PackType` (`src/pack-type.ts`): its id (the game's id), `pack.json`'s format and kind, the allowed extensions, the limits, the landmark and required files, which source files it keeps (`select`), which names it accepts (`isSafePath`), and optionally alternatives for a required file (`provides`), a content check (`checkContent`) and extra manifest fields (`describe`). Built-in types are in the registry from the start (`src/registry.ts`); `registerPackType` adds one and refuses a duplicate id. `test/build.test.ts` builds a test-only second type end to end.
+A game whose files the owner supplies registers one `PackType` (`src/pack-type.ts`): its id (the game's id), `pack.json`'s format and kind, the allowed extensions, the limits, the landmark and required files, which source files it keeps (`select`), which names it accepts (`isSafePath`), and optionally alternatives for a required file (`provides`), a content check (`checkContent`) and extra manifest fields (`describe`). Built-in types are in the registry from the start (`src/registry.ts`; Retro Adventure's is `src/retro-adventure-type.ts`); `registerPackType` adds one and refuses a duplicate id. `test/build.test.ts` builds a test-only second type end to end.
 
 ## Scripts
 

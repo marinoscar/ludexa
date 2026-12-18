@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { deflateRawSync } from 'node:zlib';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { buildPack, findPackType, PackBuildError, packTypes, registerPackType, retroAdventurePackType, sourceFromZip, validatePackArchive, writeZip, type PackSource, type PackType } from '../src/index.js';
+import { buildPack, findPackType, PackBuildError, packTypes, registerPackType, retroAdventurePackType, sourceFromZip, validatePackArchive, writeZip, type PackSource, type PackType } from '../src/building.js';
 import { buildPackNode, folderRoot, folderSource, nodePackTools } from '../src/node.js';
 
 const here = __dirname;
