@@ -9,12 +9,17 @@
 //      (when the device comes back online) gets the pack.
 //   5. The owner replaces the pack: on its next online visit the device has the new one.
 //   6. The owner removes it: on its next online visit the device no longer has it.
+//   7. The owner adds it from a Git address on Administration → Game packs (#167): the server
+//      fetches the archive from a local test Git server (e2e/api-git-fixture.cjs maps
+//      github.com/example-org there; any other address keeps the egress guard), builds it,
+//      and the device gets it and plays it offline.
 //
 // The game files are the cleared CC0 fixture (games/retro-adventure/fixtures/pack-original).
 // Object storage is the small S3 stand-in (e2e/fake-s3.mjs). Headful only (AGENTS.md).
 //
 //   npm run e2e:pack-sync --workspace=web     # = xvfb-run -a node e2e/pack-sync.e2e.mjs
 import { spawn } from 'node:child_process';
+import { createServer } from 'node:http';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
@@ -102,15 +107,30 @@ async function call(token, method, path, body) {
 }
 
 /** The fixture's game files as a .zip; `vary` adds a newline to one JSON file (still valid), so a second upload builds a different pack. */
-function fixtureZip(vary = false) {
+function fixtureZip(vary = false, top = 'game-files-main') {
   const root = packs.folderRoot(join(ROOT, 'games/retro-adventure/fixtures/pack-original'), 'assets');
   const source = packs.folderSource(root, 'assets');
   const items = source.list().map((path) => {
     const data = new Uint8Array(source.read(path));
-    return { path: `game-files-main/${path}`, data: vary && path === 'assets/gfx/title.json' ? new Uint8Array([...data, 10]) : data };
+    return { path: `${top}/${path}`, data: vary && path === 'assets/gfx/title.json' ? new Uint8Array([...data, 10]) : data };
   });
   if (vary && !source.list().includes('assets/gfx/title.json')) throw new Error(`no assets/gfx/title.json in ${source.list().slice(0, 5)}`);
   return Buffer.from(packs.writeZip(items, (d) => deflateRawSync(d)));
+}
+
+/**
+ * A local test Git server: answers a repository's archive download, `/<org>/<repo>/archive/<ref>.zip`,
+ * as a Git host does (one top folder, `<repo>-<ref>/`), with the cleared fixture pack.
+ */
+function startGitServer() {
+  const requests = [];
+  const server = createServer((req, res) => {
+    requests.push(req.url);
+    const m = /^\/example-org\/fixture-pack\/archive\/([A-Za-z0-9._-]+)\.zip$/.exec(req.url ?? '');
+    if (!m) return void res.writeHead(404).end();
+    res.writeHead(200, { 'content-type': 'application/zip' }).end(fixtureZip(false, `fixture-pack-${m[1]}`));
+  });
+  return new Promise((ok) => server.listen(0, '127.0.0.1', () => ok({ origin: `http://127.0.0.1:${server.address().port}`, requests, close: () => new Promise((done) => server.close(done)) })));
 }
 
 async function upload(owner, zip) {
@@ -249,17 +269,51 @@ async function run(browser, s3) {
   check(true, 'the card is back to the practice levels');
   await shot(page, '4-removed.png');
 
+  // 7. The owner adds the pack from a Git address on Administration → Game packs (#167): the
+  //    server fetches the repository's archive (here from the local test Git server), builds it,
+  //    and the device gets it on its next online visit and plays it offline.
+  const admin = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const adminPage = await admin.newPage();
+  adminPage.on('pageerror', (error) => errors.push(String(error)));
+  await admin.request.post(`${BASE}/api/auth/test/login`, { data: { email: OWNER, role: 'admin' }, maxRedirects: 0 });
+  await adminPage.goto(`${BASE}/admin/settings/game-packs`);
+  await adminPage.getByRole('heading', { name: 'Game packs' }).waitFor({ timeout: 30000 });
+  await adminPage.getByRole('tab', { name: 'From a Git URL' }).click();
+  await adminPage.getByLabel('Repository or .zip address').fill('https://github.com/example-org/fixture-pack');
+  await adminPage.getByLabel('Branch or tag (optional)').fill('v1');
+  await adminPage.getByRole('button', { name: 'Add', exact: true }).click();
+  await adminPage.getByText('Ready', { exact: true }).waitFor({ timeout: 90000 });
+  check(gitServer.requests.includes('/example-org/fixture-pack/archive/v1.zip'), `the server fetched the repository's archive (${gitServer.requests.join(', ')})`);
+  const gitLine = await adminPage.getByText(/^Version \d+ · /).textContent();
+  check(/^Version \d+ · \d+ KB · \d+ files$/.test(gitLine ?? ''), `a Git address reaches Ready on the admin page: "${gitLine}"`);
+  await shot(adminPage, '5-git-ready.png');
+  const fromGit = await readyPack(playerToken, null);
+  await page.goto(`${BASE}/`);
+  await card(page).waitFor({ timeout: 30000 });
+  check(await untilDeviceSha(page, fromGit.sha256), 'on its next online visit the device has the pack from Git');
+  await phone.setOffline(true);
+  await page.goto(`${BASE}/play/retro-adventure`).catch(() => undefined);
+  await page.locator('[data-pack]').first().waitFor({ timeout: 30000 });
+  check((await page.locator('[data-pack]').first().getAttribute('data-pack')) === 'prince-of-persia', 'offline, the game runs the pack from Git');
+  await shot(page, '6-git-offline-playing.png');
+  await phone.setOffline(false);
+  await admin.close();
+
   check(errors.length === 0, `no page error (${errors.join('; ')})`);
-  Object.assign(results, { first: first.sha256, second: second.sha256, downloads: downloads.length });
+  Object.assign(results, { first: first.sha256, second: second.sha256, fromGit: fromGit.sha256, downloads: downloads.length });
   await phone.close();
 }
 
 const s3 = await startFakeS3(BUCKET);
-const api = start('node', ['dist/main.js'], {
+const gitServer = await startGitServer();
+// The API, with Git archive addresses under github.com/example-org read from the local test Git
+// server (e2e/api-git-fixture.cjs); every other address keeps the production egress guard.
+const api = start('node', [join(WEB, 'e2e/api-git-fixture.cjs')], {
   cwd: API,
   env: {
     ...process.env,
     PORT: String(API_PORT),
+    GIT_FIXTURE_ORIGIN: gitServer.origin,
     APP_URL: BASE,
     NODE_ENV: process.env.NODE_ENV ?? 'development',
     SECRETS_ENCRYPTION_KEY: process.env.SECRETS_ENCRYPTION_KEY || Buffer.alloc(32, 9).toString('base64'),
@@ -285,6 +339,7 @@ try {
   web.stop();
   api.stop();
   await s3.close();
+  await gitServer.close();
   writeFileSync(join(SHOTS, 'results.json'), `${JSON.stringify({ ...results, failures }, null, 2)}\n`);
 }
 console.log(failures.length === 0 ? `\npack-sync e2e: all checks passed (screenshots in ${SHOTS})` : `\npack-sync e2e: ${failures.length} failure(s)`);

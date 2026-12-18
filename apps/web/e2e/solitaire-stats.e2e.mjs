@@ -27,7 +27,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { signInDevice } from './signed-in.mjs';
+import { isBackupSync, signInDevice } from './signed-in.mjs';
 
 const WEB = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const REPO = resolve(WEB, '..', '..');
@@ -176,7 +176,8 @@ async function run(browser, base) {
   await context.route('**/*', (route) => {
     const url = new URL(route.request().url());
     if (url.origin !== origin || url.pathname.startsWith('/api')) {
-      offsite.push(route.request().url());
+      // The shell's own background sync (backup, server game packs) is aborted too, and not counted.
+      if (!isBackupSync(route.request().url())) offsite.push(route.request().url());
       return route.abort();
     }
     return route.continue();
