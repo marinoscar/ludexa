@@ -34,7 +34,7 @@ function SignedOut(): ReactElement {
         <Typography>Sign in to back up your progress (optional).</Typography>
         <Typography variant="body2" color="text.secondary">
           Every game plays without an account. Your profiles and saves stay on this device either way. You stay signed in on this device as long as you open
-          Ludexa online at least once every 6 months.
+          Ludexa online at least once a year.
         </Typography>
         <SignInButton />
       </Stack>

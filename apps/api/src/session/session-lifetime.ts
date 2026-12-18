@@ -3,9 +3,9 @@ import type { FastifyInstance } from 'fastify';
 /**
  * Ludexa's sign-in lifetime (#13, VISION §7.2, docs/accounts.md).
  *
- * A player who opens the app online at least once in 180 days stays signed
+ * A player who opens the app online at least once in 365 days stays signed
  * in: every refresh rotates the refresh token and the new one lives another
- * 180 days. A token unused for 180 days expires. The access token stays short
+ * 365 days. A token unused for 365 days expires. The access token stays short
  * (the platform's `JWT_ACCESS_TTL_MINUTES`, 15 minutes by default) and lives
  * only in the page's memory.
  *
@@ -14,7 +14,7 @@ import type { FastifyInstance } from 'fastify';
  * every deployment copies, so the app sets the value itself in
  * `config/configuration.ts` instead of reading that variable.
  */
-export const SESSION_REFRESH_TTL_DAYS = 180;
+export const SESSION_REFRESH_TTL_DAYS = 365;
 
 /** The refresh cookie the identity slice sets (`REFRESH_TOKEN_COOKIE`; HttpOnly, `Path=/api/auth`). */
 export const REFRESH_COOKIE_NAME = 'refresh_token';
@@ -41,7 +41,7 @@ export function withRefreshCookieLifetime(setCookie: string, days: number, now: 
 
 /**
  * Makes the browser keep the refresh cookie as long as the server keeps the
- * token. The identity slice stores the token for `jwt.refreshTtlDays` (180
+ * token. The identity slice stores the token for `jwt.refreshTtlDays` (365
  * here) but writes the cookie with a fixed 14-day `Max-Age`
  * (`REFRESH_TOKEN_COOKIE_OPTIONS`), so without this a player who did not open
  * the app for two weeks would lose a session the server still honours.

@@ -23,13 +23,13 @@ export default () => {
     appUrl: process.env.APP_URL || 'http://localhost:3535',
     database: { url: databaseUrl },
     ...identity,
-    // Ludexa's sign-in lasts 180 days, renewed on every refresh (#13,
+    // Ludexa's sign-in lasts 365 days, renewed on every refresh (#13,
     // src/session/session-lifetime.ts). A product rule: the platform's
     // JWT_REFRESH_TTL_DAYS (14 in the generated .env.example) is not read for
     // it. The access token stays JWT_ACCESS_TTL_MINUTES (15) long.
     jwt: { ...identity.jwt, refreshTtlDays: SESSION_REFRESH_TTL_DAYS },
     // The Android app's device sign-in (#14): the personal access token the
-    // device flow issues lives 180 days too, renewed by the app when online
+    // device flow issues lives 365 days too, renewed by the app when online
     // (src/device-session/). A product rule: DEVICE_PAT_EXPIRY_DAYS is not read.
     deviceAuth: { ...identity.deviceAuth, patExpiryDays: DEVICE_PAT_EXPIRY_DAYS },
     ...jobsConfiguration(process.env),

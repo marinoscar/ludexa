@@ -16,7 +16,7 @@ export const NOT_A_DEVICE_SESSION = 'not_a_device_session';
 /**
  * Renews the personal access token a device collected through the device
  * authorization flow: its expiry, and its device session's
- * `credentialExpiresAt`, move to 180 days from now. Only a PAT linked to a
+ * `credentialExpiresAt`, move to 365 days from now. Only a PAT linked to a
  * live (not revoked) device session of the caller is renewed, so a PAT made
  * by hand on the Access Tokens page is never extended, and revoking the
  * device session (or the token) still ends it at once.

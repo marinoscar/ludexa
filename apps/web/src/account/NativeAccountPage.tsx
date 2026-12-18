@@ -53,7 +53,7 @@ function SignInOffer({ again, account, busy, failed, onSignIn, onStop }: {
         <Typography variant="body2" color="text.secondary">
           {again
             ? 'Your games, saves and progress on this device are not affected. Changes wait on this device and are backed up after you sign in.'
-            : 'Every game plays without an account. Signing in opens your browser; the game never shows a sign-in page. You stay signed in on this phone as long as you open Ludexa online at least once every 6 months.'}
+            : 'Every game plays without an account. Signing in opens your browser; the game never shows a sign-in page. You stay signed in on this phone as long as you open Ludexa online at least once a year.'}
         </Typography>
         {failed && (
           <Alert severity="info" sx={{ width: '100%' }}>
