@@ -21,6 +21,11 @@ object NativeBackup {
     @Volatile
     var sessionForTests: NativeSession? = null
 
+    /** Tests: the game pack downloads go to this fake (E04, #165). */
+    @VisibleForTesting
+    @Volatile
+    var packDownloaderForTests: PackDownloader? = null
+
     fun dispatcher(context: Context): BridgeDispatcher =
         instance ?: synchronized(this) {
             instance ?: create(context).also { instance = it }
@@ -42,6 +47,10 @@ object NativeBackup {
             Thread(runnable, "ludexa-backup").apply { isDaemon = true }
         }
         val main = Handler(Looper.getMainLooper())
-        return BridgeDispatcher(session, executor) { block -> main.post(block) }
+        val downloader = packDownloaderForTests
+            ?: origin?.let(::UrlConnectionPackDownloader)
+            ?: PackDownloader { _, _, _, _ -> throw java.io.IOException("the server is not configured") }
+        val packs = NativePacks(session, downloader, NativePacks.dirIn(context.filesDir))
+        return BridgeDispatcher(session, executor, packs) { block -> main.post(block) }
     }
 }

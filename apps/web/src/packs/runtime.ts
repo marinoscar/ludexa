@@ -6,11 +6,13 @@
  * failure with a growing pause (30 s up to 30 min). Nothing it does appears in front of a
  * game: it asks the server, installs and removes only while no game is open, and a
  * failure only waits.
- * The Android app gets its packs through the native bridge instead (#165).
+ * In the Android app the server calls go through the native bridge (#165, `native.ts`).
  */
 import { listGames } from '@ludexa/game-registry';
 
 import { api } from '../api';
+import { getNativeBridge, type NativeBridge } from '../native/bridge';
+import { nativePackCalls } from './native';
 import { isAnyGameOpen, notePackChanged, setPackPending } from './state';
 import { runPackSync, sha256Hex, type PackSyncDeps, type PackSyncReport, type ServerPack } from './sync';
 
@@ -25,11 +27,17 @@ export function untilNoGameOpen(isOpen: () => boolean = isAnyGameOpen, pollMs = 
   });
 }
 
-export function defaultPackSyncDeps(): PackSyncDeps {
+export function defaultPackSyncDeps(bridge: NativeBridge | null = getNativeBridge()): PackSyncDeps {
+  // The Android app downloads natively (#165); the web and the PWA with the session.
+  const calls = bridge
+    ? nativePackCalls(bridge)
+    : {
+        list: async () => (await api.get<{ packs: ServerPack[] }>('/game-packs')).packs,
+        download: async (pack: ServerPack) => new Uint8Array(await (await api.getBlob(`/game-packs/${encodeURIComponent(pack.id)}/download`)).arrayBuffer()),
+      };
   return {
     games: listGames(),
-    list: async () => (await api.get<{ packs: ServerPack[] }>('/game-packs')).packs,
-    download: async (pack) => new Uint8Array(await (await api.getBlob(`/game-packs/${encodeURIComponent(pack.id)}/download`)).arrayBuffer()),
+    ...calls,
     sha256: sha256Hex,
     untilNoGameOpen: () => untilNoGameOpen(),
     onPending: setPackPending,

@@ -118,8 +118,12 @@ A signed-in player's browser gets the server's packs by itself (#164). Nobody im
 - **The card.** While a download runs, the card says "Getting ready · downloading the game files"; Play stays, because the bundled practice levels still play. Once the pack is stored, the card says, for example, "Prince of Persia · Ready offline on this device".
 - **Where it is stored.** In the game's own IndexedDB database (Retro Adventure: `ludexa-retro-adventure-packs`), marked as a server pack with its sha256. It is never in a save, a backup, an export or cloud sync. A server pack replaces a pack the player imported on that device; removal from the server never deletes an own import.
 - **Offline.** A stored pack plays with no network, like everything else on the device.
-- **Android.** The app gets its packs through the native bridge (#165).
-- **Proof.** `npm run e2e:pack-sync --workspace=web` (headful, real API and PostgreSQL): background download after the library shows, a failed attempt retried, offline play of the server pack, replacement and removal reaching the device.
+- **Android** (#165). The same pack sync runs in the app, but the server calls are native, because the WebView never reaches the network and never sees the device token (docs/accounts.md, "Android"):
+  - `packs.list` lists the packs with the device token;
+  - `packs.fetch` downloads one natively (no redirect, at most 512 MiB, streamed into app storage `files/game-packs/`), checks its sha256 against the list, and answers a local URL `/__packs/<sha256>.zip`;
+  - the page reads that file once from the app-local origin (`no-store`) and hands it to the game, as on the web; `packs.clear` then deletes the downloaded file. The game keeps its own copy in its IndexedDB database.
+  - A failed download (no network, the server down, a checksum mismatch) leaves the library usable; the next attempt tries again.
+- **Proof.** Android: the JVM tests (`NativePacksTest`, the bridge and the asset responder) and the emulator test `ServerPackTest` (a 503 first, then the download, then play with the network off), on the cleared fixture pack that `scripts/ci/build-fixture-pack.mjs` builds into the test APK. Web: `npm run e2e:pack-sync --workspace=web` (headful, real API and PostgreSQL): background download after the library shows, a failed attempt retried, offline play of the server pack, replacement and removal reaching the device.
 
 ## Rights
 

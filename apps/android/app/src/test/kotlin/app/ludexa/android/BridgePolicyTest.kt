@@ -137,4 +137,29 @@ class BridgePolicyTest {
             BridgePolicy.syncReply("3", SyncCallResult.Failed("deferred", 426, "client_too_old")),
         )
     }
+
+    @Test
+    fun packOperationsAreTypedAndChecked() {
+        val sha = "a".repeat(64)
+        assertEquals(BridgeCommand.PacksList, (BridgePolicy.handle("{\"type\":\"packs.list\",\"id\":\"p\"}", AppOrigin.ORIGIN, true) as BridgeOutcome.Run).command)
+        assertEquals(BridgeCommand.PacksClear, (BridgePolicy.handle("{\"type\":\"packs.clear\",\"id\":\"p\"}", AppOrigin.ORIGIN, true) as BridgeOutcome.Run).command)
+        val fetch = BridgePolicy.handle("{\"type\":\"packs.fetch\",\"id\":\"p\",\"packId\":\"pack-1\",\"sha256\":\"$sha\"}", AppOrigin.ORIGIN, true) as BridgeOutcome.Run
+        assertEquals(BridgeCommand.PacksFetch("pack-1", sha), fetch.command)
+        for (bad in listOf(
+            "{\"type\":\"packs.fetch\",\"id\":\"p\",\"packId\":\"../x\",\"sha256\":\"$sha\"}",
+            "{\"type\":\"packs.fetch\",\"id\":\"p\",\"packId\":\"pack-1\",\"sha256\":\"ABC\"}",
+            "{\"type\":\"packs.fetch\",\"id\":\"p\",\"packId\":1,\"sha256\":\"$sha\"}",
+        )) {
+            assertEquals(bad, "bad_field", (BridgePolicy.handle(bad, AppOrigin.ORIGIN, true) as BridgeOutcome.Reject).reason)
+        }
+        val extra = BridgePolicy.handle("{\"type\":\"packs.list\",\"id\":\"p\",\"url\":\"https://elsewhere\"}", AppOrigin.ORIGIN, true) as BridgeOutcome.Reject
+        assertEquals("unknown_field", extra.reason)
+    }
+
+    @Test
+    fun aPacksAnswerNeverCarriesMoreThanTheResult() {
+        val ok = BridgePolicy.packsReply("p", SyncCallResult.Ok(kotlinx.serialization.json.buildJsonObject { put("url", kotlinx.serialization.json.JsonPrimitive("/__packs/x.zip")) }))
+        assertEquals("{\"type\":\"packs\",\"id\":\"p\",\"ok\":true,\"data\":{\"url\":\"/__packs/x.zip\"}}", ok)
+        assertEquals("{\"type\":\"packs\",\"id\":\"p\",\"ok\":false,\"kind\":\"checksum\"}", BridgePolicy.packsReply("p", SyncCallResult.Failed("checksum")))
+    }
 }

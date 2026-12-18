@@ -202,6 +202,8 @@ android {
     sourceSets {
         getByName("test").java.srcDir("src/sharedTest/kotlin")
         getByName("androidTest").java.srcDir("src/sharedTest/kotlin")
+        // The cleared fixture pack the server-pack test downloads (#165; scripts/ci/build-fixture-pack.mjs).
+        getByName("androidTest").assets.srcDir(layout.buildDirectory.dir("generated/fixture-pack"))
     }
 
     lint {

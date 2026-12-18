@@ -13,6 +13,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 class BridgeDispatcher(
     private val session: NativeSession,
     private val executor: ScheduledExecutorService,
+    /** The server's game packs (E04, #165); `null` in a build or test without them. */
+    private val packs: NativePacks? = null,
     private val onMain: (() -> Unit) -> Unit,
 ) {
     private val polling = AtomicBoolean(false)
@@ -54,6 +56,9 @@ class BridgeDispatcher(
         }
         is BridgeCommand.Push -> BridgePolicy.syncReply(run.id, session.push(command.body))
         is BridgeCommand.Pull -> BridgePolicy.syncReply(run.id, session.pull(command.since, command.limit, command.clientSchemaVersion))
+        BridgeCommand.PacksList -> BridgePolicy.packsReply(run.id, packs?.list() ?: SyncCallResult.Failed("unavailable"))
+        is BridgeCommand.PacksFetch -> BridgePolicy.packsReply(run.id, packs?.fetch(command.packId, command.sha256) ?: SyncCallResult.Failed("unavailable"))
+        BridgeCommand.PacksClear -> BridgePolicy.packsReply(run.id, packs?.clear() ?: SyncCallResult.Failed("unavailable"))
     }
 
     private fun schedulePoll() {

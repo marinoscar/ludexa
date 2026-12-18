@@ -102,8 +102,11 @@ The Android app (`apps/android`, the bundled runtime) serves the web app from `h
 | `session.state`, `session.signIn`, `session.cancelSignIn`, `session.signOut` | `id` | `{type:"session", available, state: "signed-out" \| "pending" \| "signed-in" \| "expired", account?: {accountId, displayName}, userCode?, expiresAt?, server?}` (`server`: the build's API origin, while signed out or pending, so the sign-in screen can name it) |
 | `sync.push` | `id`, `body` (the push request) | `{type:"sync", ok:true, data}` or `{type:"sync", ok:false, kind, status?, code?}` (`@ludexa/cloud-sync` error kinds) |
 | `sync.pull` | `id`, `since`, `limit` (1–500), `clientSchemaVersion` | as above |
+| `packs.list` | `id` | `{type:"packs", ok:true, data:{packs}}` (the server's game packs, docs/game-packs.md) or `{type:"packs", ok:false, kind, status?}` |
+| `packs.fetch` | `id`, `packId`, `sha256` (64 hex) | `{type:"packs", ok:true, data:{url:"/__packs/<sha256>.zip"}}` once the file is downloaded and its sha256 checked; `kind: "checksum"` on a mismatch |
+| `packs.clear` | `id` | Deletes the downloaded pack file |
 
-There is no general native call, no file access and no operation that returns the token. The operations run on one background thread; nothing on the launch path or in a game calls them. In the WebView the API is never reached at all: the page's CSP stays `connect-src 'self'` and `/api` is still the local 503. The sync runtime uses `createNativeTransport` (`apps/web/src/sync/nativeTransport.ts`) whenever the bridge is present.
+There is no general native call, no file access beyond the one downloaded pack file, and no operation that returns the token. The operations run on one background thread; nothing on the launch path or in a game calls them. In the WebView the API is never reached at all: the page's CSP stays `connect-src 'self'` and `/api` is still the local 503. The sync runtime uses `createNativeTransport` (`apps/web/src/sync/nativeTransport.ts`) whenever the bridge is present.
 
 | Situation (Android) | What happens | Settings |
 |---|---|---|

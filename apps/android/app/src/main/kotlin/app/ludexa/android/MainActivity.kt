@@ -71,7 +71,7 @@ class MainActivity : ComponentActivity() {
         // Remote debugging in debug builds only; a release WebView cannot be inspected.
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
 
-        val assetLoader = WebAssetPathHandler.loader(assets)
+        val assetLoader = WebAssetPathHandler.loader(assets, NativePacks.dirIn(filesDir))
         LudexaWebView.routeServiceWorkers(assetLoader)
         webView = WebView(this)
         LudexaWebView.configure(
