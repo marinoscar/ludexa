@@ -32,7 +32,7 @@ afterEach(() => {
 });
 
 async function deviceSignedIn(): Promise<DexieLocalStore> {
-  const store = await freshStore();
+  const store = await freshStore({ signedIn: false });
   const profile = await store.ensureDefaultProfile();
   await store.setSyncMeta(DEVICE_ACCOUNT_KEY, PLAYER_A);
   await store.setSyncMeta(PROFILE_ACCOUNTS_KEY, { [profile.id]: PLAYER_A.accountId });
@@ -54,7 +54,7 @@ const syncAttempted = () => waitFor(() => expect(fake.messages.some((m) => m.typ
 
 describe('sign-in on Android', () => {
   it('opens the system browser, waits for approval, then backs up', async () => {
-    const store = await freshStore();
+    const store = await freshStore({ signedIn: false });
     await store.ensureDefaultProfile();
     fake = installFakeNative({ state: 'signed-out' });
     const user = userEvent.setup();
@@ -71,7 +71,7 @@ describe('sign-in on Android', () => {
   });
 
   it('offline, says so quietly and lets the player try again', async () => {
-    await freshStore();
+    await freshStore({ signedIn: false });
     fake = installFakeNative({ state: 'signed-out' });
     fake.network = 'dns-failure';
     const user = userEvent.setup();
@@ -84,7 +84,7 @@ describe('sign-in on Android', () => {
   });
 
   it('cancels a sign-in in progress', async () => {
-    await freshStore();
+    await freshStore({ signedIn: false });
     fake = installFakeNative({ state: 'pending', userCode: 'ABCD-1234' });
     const user = userEvent.setup();
     renderConsumer('/account');
@@ -93,14 +93,14 @@ describe('sign-in on Android', () => {
   });
 
   it('says when this build has no backup', async () => {
-    await freshStore();
+    await freshStore({ signedIn: false });
     fake = installFakeNative({ state: 'unavailable' });
     renderConsumer('/account');
     expect(await screen.findByText("Backup isn't available in this version of the app.")).toBeInTheDocument();
   });
 
   it('never opens the EAB sign-in pages: every account path comes back to Settings → Account', async () => {
-    await freshStore();
+    await freshStore({ signedIn: false });
     fake = installFakeNative({ state: 'signed-out' });
     const { router } = renderConsumer('/login');
     await waitFor(() => expect(router.state.location.pathname).toBe('/account'));
@@ -129,7 +129,7 @@ describe('an expired session on Android', () => {
     fake = installFakeNative({ state: 'expired', account: PLAYER_A });
     const user = userEvent.setup();
     renderConsumer('/account');
-    expect(await screen.findByText('Sign in again to resume backup for Player A.')).toBeInTheDocument();
+    expect(await screen.findByText('Sign in again as Player A to keep playing and backing up.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Sign in again' }));
     fake.approve();
     expect(await screen.findByText('Signed in as Player A.', {}, { timeout: 5000 })).toBeInTheDocument();
@@ -138,8 +138,8 @@ describe('an expired session on Android', () => {
 });
 
 describe.each<[string, (f: FakeNative) => void, string]>([
-  ['expired', (f) => (f.session = { state: 'expired', account: PLAYER_A }), 'Sign in again to resume backup'],
-  ['revoked', (f) => (f.revoked = true), 'Sign in again to resume backup'],
+  ['expired', (f) => (f.session = { state: 'expired', account: PLAYER_A }), 'Sign in again to keep playing'],
+  ['revoked', (f) => (f.revoked = true), 'Sign in again to keep playing'],
   ['DNS failure', (f) => (f.network = 'dns-failure' as FakeNetwork), 'Backup paused: no connection. Games play as usual.'],
   ['backend down', (f) => (f.network = 'server-down' as FakeNetwork), 'Backup will try again later'],
 ])('OFF-05 on Android with %s', (_, breakIt, quietLine) => {

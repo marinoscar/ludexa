@@ -228,7 +228,7 @@ export function AppRoutes() {
       <Route path="/auth/callback" element={<AuthCallbackPage />} />
       {/* Where the OAuth server sends a person it cannot send back to the client: no sign-in, no API call. */}
       <Route path="/oauth/error" element={<OAuthErrorPage />} />
-      {/* Settings -> Account: optional sign-in. Signed out it offers sign-in; signed in it links to the account settings. */}
+      {/* Settings -> Account: sign-in (required to play, #137). Signed out it offers sign-in; signed in it links to the account settings. */}
       <Route
         path="/account"
         element={

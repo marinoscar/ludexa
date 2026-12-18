@@ -46,6 +46,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isBackupSync, signInDevice } from './signed-in.mjs';
 
 const WEB = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT ?? 5317);
@@ -88,6 +89,7 @@ const server = await startServer();
 const browser = await chromium.launch({ headless: false });
 try {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+  await signInDevice(context, server.base);
   const origin = new URL(server.base).origin;
   const offsite = [];
   const engine = [];
@@ -304,6 +306,7 @@ try {
   // 7. A phone (#87): the touch controller, real touches.
   {
     const phone = await browser.newContext({ viewport: { width: 915, height: 412 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
+    await signInDevice(phone, server.base);
     await phone.route('**/*', (route) => {
       const url = new URL(route.request().url());
       if (url.origin !== origin || url.pathname.startsWith('/api')) {
@@ -468,6 +471,7 @@ try {
   {
     const driver = readFileSync(resolve(WEB, '..', 'android', 'app', 'src', 'androidTest', 'assets', 'retro-adventure-driver.js'), 'utf8');
     const player = await browser.newContext({ viewport: { width: 915, height: 412 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
+    await signInDevice(player, server.base);
     await player.route('**/*', (route) => {
       const url = new URL(route.request().url());
       if (url.origin !== origin || url.pathname.startsWith('/api')) {
@@ -513,6 +517,7 @@ try {
       Object.defineProperty(Navigator.prototype, 'getGamepads', { configurable: true, value: () => window.__pads });
     };
     const desk = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+    await signInDevice(desk, server.base);
     await desk.route('**/*', (route) => {
       const url = new URL(route.request().url());
       if (url.origin !== origin || url.pathname.startsWith('/api')) {
@@ -621,6 +626,7 @@ try {
 
     // Without the Gamepad API: the settings say so; touch and keys go on.
     const bare = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    await signInDevice(bare, server.base);
     await bare.route('**/*', (route) => (new URL(route.request().url()).origin !== origin ? (offsite.push(route.request().url()), route.abort()) : route.continue()));
     await bare.addInitScript(() => {
       delete Navigator.prototype.getGamepads;
@@ -664,6 +670,7 @@ try {
     let pg;
     for (const hz of [30, 120]) {
       const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+      await signInDevice(ctx, server.base);
       await ctx.route('**/*', (route) => (new URL(route.request().url()).origin !== origin ? (offsite.push(route.request().url()), route.abort()) : route.continue()));
       await ctx.addInitScript(pace, hz);
       const p = await ctx.newPage();
@@ -726,6 +733,7 @@ try {
   // 12. Saves (#91). IndexedDB writes are counted by an init script (IDBObjectStore put/add).
   {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+    await signInDevice(ctx, server.base);
     await ctx.route('**/*', (route) => (new URL(route.request().url()).origin !== origin ? (offsite.push(route.request().url()), route.abort()) : route.continue()));
     await ctx.addInitScript(() => {
       window.__writes = 0;
@@ -846,7 +854,8 @@ try {
   }
 
   check(errors.length === 0, `no page error (${errors.join(' | ') || 'none'})`);
-  check(offsite.length === 0, `no request left the dev server (${offsite.join(', ') || 'none'})`);
+  const leaked = offsite.filter((url) => !isBackupSync(url));
+  check(leaked.length === 0, `no request left the dev server, besides the app's backup sync (${leaked.join(', ') || 'none'})`);
 } finally {
   await browser.close();
   server.stop();

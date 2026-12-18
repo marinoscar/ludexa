@@ -41,7 +41,7 @@ const STATE_TEXT: Record<SyncStatus['state'], string> = {
   idle: 'Backup is on.',
   syncing: 'Backing up…',
   'paused-signed-out': 'Backup is paused.',
-  'paused-unauthorized': 'Sign in again to resume backup.',
+  'paused-unauthorized': 'Sign in again to keep playing and backing up.',
   deferred: 'Backup waits for an app update. Games play as usual.',
   offline: 'The server could not be reached. Backup tries again later; games play as usual.',
   error: 'Backup had a problem and tries again later. Games play as usual.',

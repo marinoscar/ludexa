@@ -3,6 +3,7 @@ import type { ReactElement } from 'react';
 import { Outlet, type RouteObject } from 'react-router-dom';
 
 import { AccountGate } from './account/AccountGate';
+import { PlayerGate } from './account/PlayerGate';
 import { AchievementsPage } from './pages/consumer/AchievementsPage';
 import { GameDetailsPage } from './pages/consumer/GameDetailsPage';
 import { GameStatsPage } from './pages/consumer/GameStatsPage';
@@ -21,12 +22,19 @@ const opening = (
   </Box>
 );
 
-/** The local store and the active profile around every consumer page, and backup sync in the background. */
+/**
+ * The local store and the active profile around every consumer page, backup
+ * sync in the background, and the sign-in gate (#137): a device that has not
+ * signed in sees only the sign-in screen. The account pages (`AccountGate`) sit
+ * outside it, so signing in is always reachable.
+ */
 function ConsumerRoot(): ReactElement {
   return (
     <ProfilesProvider fallback={opening}>
       <SyncBoot />
-      <Outlet />
+      <PlayerGate>
+        <Outlet />
+      </PlayerGate>
     </ProfilesProvider>
   );
 }

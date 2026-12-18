@@ -8,13 +8,22 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 
 import { APP_ROUTES } from '../routes';
 import { setLocalStoreFactory } from '../services/appStore';
+import { DEVICE_ACCOUNT_KEY } from '../services/backup';
 import { ThemeRoot } from '../theme';
 
 let n = 0;
 
-/** A new empty database, made the app's store. */
-export async function freshStore(): Promise<DexieLocalStore> {
+/** The account a test device signed in with (an invented placeholder). */
+export const TEST_ACCOUNT = { accountId: 'account-player-a', displayName: 'Player A' } as const;
+
+/**
+ * A new empty database, made the app's store. Playing requires a sign-in
+ * (#137), so the device has signed in as `TEST_ACCOUNT` unless `signedIn` is
+ * false (a device that never signed in sees only the sign-in screen).
+ */
+export async function freshStore({ signedIn = true }: { signedIn?: boolean } = {}): Promise<DexieLocalStore> {
   const store = createDexieStore({ name: `ludexa-consumer-${Date.now()}-${(n += 1)}` });
+  if (signedIn) await store.setSyncMeta(DEVICE_ACCOUNT_KEY, { ...TEST_ACCOUNT });
   setLocalStoreFactory(() => store);
   return store;
 }

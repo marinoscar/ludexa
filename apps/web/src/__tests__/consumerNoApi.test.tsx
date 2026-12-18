@@ -1,6 +1,8 @@
-// VISION §4.3 and #6: launching Ludexa sends nothing to the API. The account
-// module (the EAB AuthProvider and the API client) loads only when the player
-// opens Settings → Account; until then neither module is even imported.
+// VISION §4.3, #6 and #137: launching Ludexa on a signed-in device sends nothing
+// to the API before the library shows (the sign-in record is read locally;
+// backup sync starts later, in the background). The account module (the EAB
+// AuthProvider and the API client) loads only when the player opens Settings →
+// Account; until then neither module is even imported.
 import 'fake-indexeddb/auto';
 
 import { screen, waitFor } from '@testing-library/react';
@@ -67,7 +69,7 @@ describe('no request to the API before Settings → Account', () => {
     await freshStore();
     const user = userEvent.setup();
     renderConsumer('/settings');
-    const account = await screen.findByRole('link', { name: /Sign in to back up your progress/ });
+    const account = await screen.findByRole('link', { name: /Account/ });
     expectNoRequest();
     await user.click(account);
     expect(await screen.findByText('Account module')).toBeInTheDocument();

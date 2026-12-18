@@ -128,7 +128,7 @@ export function ProfilesPage(): ReactElement {
         </Box>
       </Paper>
       <Alert severity="info" variant="outlined">
-        Profiles stay on this device. Signing in is optional.
+        Profiles stay on this device until you back them up in Settings → Account.
       </Alert>
     </Stack>
   );

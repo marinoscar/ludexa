@@ -29,6 +29,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { signInDevice } from './signed-in.mjs';
 
 const WEB = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT ?? 5311);
@@ -89,8 +90,9 @@ async function startServer() {
 }
 
 /** A context with a pinned deal, the shell mode, and every /api request refused and counted. */
-async function newContext(browser, viewport, mode) {
+async function newContext(browser, viewport, mode, base) {
   const context = await browser.newContext({ viewport, deviceScaleFactor: 1 });
+  if (base) await signInDevice(context, base);
   await context.addInitScript(
     ([seed, themeMode]) => {
       localStorage.setItem('ludexa.theme-mode', themeMode);
@@ -259,7 +261,7 @@ try {
   for (const mode of MODES) {
     for (const viewport of VIEWPORTS) {
       const label = `${viewport.name} ${mode}`;
-      const { context, apiRequests } = await newContext(browser, { width: viewport.width, height: viewport.height }, mode);
+      const { context, apiRequests } = await newContext(browser, { width: viewport.width, height: viewport.height }, mode, base);
       const page = await context.newPage();
       if (viewport.name === '360x640') {
         await page.goto(base);
@@ -301,7 +303,7 @@ try {
 
   // 2: rotation, fold and resize keep the game; a reload resumes the deal.
   {
-    const { context } = await newContext(browser, { width: 360, height: 640 }, 'light');
+    const { context } = await newContext(browser, { width: 360, height: 640 }, 'light', base);
     const page = await context.newPage();
     await openTable(page, base);
     const before = await tableCards(page);
@@ -325,7 +327,7 @@ try {
 
   // 3: the longest column at 360 x 640, under a bar as tall as the shell's play header.
   {
-    const { context } = await newContext(browser, { width: 360, height: 640 }, 'light');
+    const { context } = await newContext(browser, { width: 360, height: 640 }, 'light', base);
     const page = await context.newPage();
     const header = await (async () => {
       await openTable(page, base);
