@@ -1,0 +1,48 @@
+// Game packs on the server (epic #158, #161, docs/decisions/game-packs-on-server.md):
+// the files a game whose content the owner supplies needs (Retro Adventure's), built
+// once by the server from a Git address or an uploaded .zip and handed to every
+// invited player's device. One row per game (pack type).
+//
+// The served pack and the latest build are kept apart: a replace or a retry
+// changes `status` (and the error), while devices keep the last good archive
+// (`objectKey`, `sha256`, `sizeBytes`, `contentVersion`) until a new build is ready.
+
+/** One game's pack: the source the owner gave, the latest build's outcome, and the archive devices download. */
+model GamePack {
+  id             String    @id @default(uuid()) @db.Uuid
+  /// The pack type id (`@ludexa/game-packs`), also the game's id. One pack per game.
+  typeId         String    @unique @map("type_id") @db.VarChar(64)
+  /// What players see: the content's name (for example the game's title).
+  title          String    @db.VarChar(120)
+  /// The latest build: `processing`, `ready` or `failed`.
+  status         String    @db.VarChar(16)
+  /// The refusal code of a failed build (a `PackBuildError` code or a fetch code); null otherwise.
+  errorCode      String?   @map("error_code") @db.VarChar(32)
+  /// The file or host the refusal is about; never a file's content or a credential.
+  errorDetail    String?   @map("error_detail") @db.VarChar(300)
+  /// `git` (an https repository address and a ref) or `zip` (an upload).
+  sourceKind     String    @map("source_kind") @db.VarChar(8)
+  /// The repository address as given, without credentials (refused when it has any).
+  sourceUrl      String?   @map("source_url") @db.VarChar(2048)
+  sourceRef      String?   @map("source_ref") @db.VarChar(255)
+  /// Where an uploaded .zip waits for its build (`game-packs/sources/...`); deleted after the build.
+  sourceKey      String?   @map("source_key") @db.VarChar(512)
+  /// The served pack: its archive key, SHA-256, size and version (one more on every good build).
+  objectKey      String?   @map("object_key") @db.VarChar(512)
+  sha256         String?   @db.Char(64)
+  sizeBytes      BigInt?   @map("size_bytes")
+  contentVersion Int       @default(0) @map("content_version")
+  fileCount      Int?      @map("file_count")
+  builtAt        DateTime? @map("built_at") @db.Timestamptz
+  createdById    String?   @map("created_by") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  createdBy User? @relation("GamePackCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@map("game_packs")
+}
+
+extend model User {
+  gamePacksCreated GamePack[] @relation("GamePackCreatedBy")
+}

@@ -43,6 +43,8 @@ export const APP_USER_DATA_MODELS: readonly UserDataModelHint<Prisma.ModelName>[
   { model: 'SyncSetting', category: 'game-backup' },
   { model: 'SyncOperation', category: 'game-backup' },
   { model: 'SyncCursor', category: 'game-backup' },
+  // A game pack is the deployment's, not its creator's: only `created_by` is cleared (#161).
+  { model: 'GamePack', keep: "The deployment's game pack: removing a player only clears who added it." },
 ];
 
 /** Narrow scopes, such as "delete my notes" (none by default: the built-in scopes cover every category). */

@@ -17,5 +17,19 @@ export const NOTE_ATTACHMENTS_KEY_PREFIX: StorageKeyPrefixDef = {
   description: 'Files attached to a note, under note-attachments/<userId>/',
 };
 
+/**
+ * Game packs (#161, epic #158): `game-packs/sources/<id>.zip` holds an uploaded
+ * source until its build ends; `game-packs/packs/<packId>/<sha256>.zip` is a
+ * built pack devices download. Deployment-wide: a pack belongs to no user or
+ * organization.
+ */
+export const GAME_PACKS_KEY_PREFIX: StorageKeyPrefixDef = {
+  id: 'game-packs',
+  prefix: 'game-packs/',
+  owner: 'game-packs',
+  scope: 'deployment',
+  description: 'Game packs: uploaded sources (sources/) and built packs (packs/<packId>/)',
+};
+
 /** Every prefix this app adds. Append here. */
-export const APP_STORAGE_KEY_PREFIXES: readonly StorageKeyPrefixDef[] = [NOTE_ATTACHMENTS_KEY_PREFIX];
+export const APP_STORAGE_KEY_PREFIXES: readonly StorageKeyPrefixDef[] = [NOTE_ATTACHMENTS_KEY_PREFIX, GAME_PACKS_KEY_PREFIX];
