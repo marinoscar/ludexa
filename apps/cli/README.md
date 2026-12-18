@@ -1,12 +1,16 @@
 # ludexa CLI
 
-`ludexa` is the platform CLI (`@marinoscar/platform-cli`) with Ludexa's identity and its `android` build step. It installs, updates and checks a Ludexa deployment, signs in to it, and builds the Android release. The deploy runbook is [docs/runbooks/deploy.md](../../docs/runbooks/deploy.md).
+`ludexa` is the platform CLI (`@marinoscar/platform-cli`) with Ludexa's identity and its `android` build step. It installs, updates and checks a Ludexa deployment on a server, signs in to one, and builds the Android release.
 
-Players never need it: every game plays offline with no account and no server.
+- **Players never need it.** Every game plays offline, with no account and no server.
+- **It runs on the server.** The CLI never connects to a server by itself: you SSH in and run `ludexa deploy …` there.
+- **The full deploy procedure** (owner inputs, verification, restore) is [docs/runbooks/deploy.md](../../docs/runbooks/deploy.md). This page is the quick path and the command reference.
+
+Contents: [Install](#install) · [Production quick path](#production-quick-path) · [Versions on a deploy](#versions-on-a-deploy) · [Command reference](#command-reference) · [Troubleshooting](#troubleshooting) · [Development](#development)
 
 ## Install
 
-You need git and Node.js 24 or later. On the server, run it as the ordinary account that will own the deployment, never with `sudo`:
+You need git and Node.js 24 or later. On the server, run it as the ordinary account that will own the deployment (in the `docker` group), never with `sudo`:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/marinoscar/ludexa/main/install.sh | bash
@@ -21,7 +25,7 @@ export PATH="$HOME/.local/bin:$PATH"
 Check it:
 
 ```bash
-ludexa --version        # e.g. 0.1.3 (platform 0.1.0-next.46)
+ludexa --version        # e.g. 0.2.0 (platform 0.1.0-next.46)
 ```
 
 ### Install a branch or tag
@@ -39,68 +43,262 @@ curl -fsSL https://raw.githubusercontent.com/marinoscar/ludexa/main/install.sh |
 | `INSTALL_BIN_DIR` | `~/.local/bin` | Where the `ludexa` command goes |
 | `INSTALL_UNINSTALL` | unset | `1` removes the CLI |
 
-### Update
+### Update the CLI
 
-Run the same line again. It fetches the ref, rebuilds and prints the new version.
+Run the same line again. It fetches the ref, rebuilds and prints the new version. **Update the CLI before every deploy**, so the deploy steps match the release you deploy.
 
-### Uninstall
+### Uninstall the CLI
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/marinoscar/ludexa/main/install.sh | INSTALL_UNINSTALL=1 bash
 ```
 
-It removes `~/.ludexa/app` and the command; your settings in `~/.ludexa` stay.
+It removes `~/.ludexa/app` and the command; your settings in `~/.ludexa` stay. It does not touch a deployment: that is [`ludexa deploy uninstall`](#deploy-uninstall).
 
-## The terminal UI
+## Production quick path
 
-`ludexa` with no arguments, in a terminal, opens the menu (install, update and status of a deployment, sign-in, Android). Every screen has a command below.
+Collect the owner inputs first: [deploy.md, "Owner inputs needed"](../../docs/runbooks/deploy.md#owner-inputs-needed). In short:
+- the address, with its DNS `A` record pointing at the server, and ports 80 and 443 open;
+- PostgreSQL **17** and its admin login;
+- a Google OAuth client with the redirect URI `https://<address>/api/auth/google/callback`;
+- the first administrator's Google e-mail;
+- a certificate e-mail;
+- a GitHub deploy key with write access, if the release commit should be pushed;
+- an S3-compatible bucket for backups.
 
-## Deploy and update a server
-
-The full procedure, with the owner inputs and the checks, is [docs/runbooks/deploy.md](../../docs/runbooks/deploy.md). In short:
+Every command runs **on the server**, as the deploy account.
 
 ```bash
-ludexa deploy doctor --domain <address>                   # prerequisites
-ludexa deploy install --domain <address> --email <certificate e-mail> \
+# 0. The CLI, and the shared Docker network the stack joins
+curl -fsSL https://raw.githubusercontent.com/marinoscar/ludexa/main/install.sh | bash
+ludexa --version
+docker network create devnet 2>/dev/null || true
+
+# 1. Prerequisites (changes nothing; fix every failure before going on)
+ludexa deploy doctor --domain <address>
+
+# 2. First install, against Let's Encrypt STAGING (it doesn't spend the real rate limit)
+read -rs LUDEXA_DB_ADMIN_PASSWORD && export LUDEXA_DB_ADMIN_PASSWORD   # never a flag, never in shell history
+ludexa deploy install \
+  --domain <address> --email <certificate e-mail> \
   --root /opt/infra/apps/ludexa --repo git@github.com:marinoscar/ludexa.git --ref main \
-  --admin-user postgres --provision-app-role --create-database --bootstrap-proxy
-ludexa deploy update --root /opt/infra/apps/ludexa         # bring it up to date (exits 0 when nothing moved)
-ludexa deploy status --root /opt/infra/apps/ludexa         # containers, probes, health
-ludexa deploy about --root /opt/infra/apps/ludexa          # what the server says it runs
+  --admin-user postgres --provision-app-role --create-database \
+  --bootstrap-proxy --staging
+#    A failed step prints its cause: fix it, then re-run the same command with --resume.
+
+# 3. The real certificate
+ludexa deploy certs --root /opt/infra/apps/ludexa --renew --force
+
+# 4. Check it
+ludexa deploy status --root /opt/infra/apps/ludexa --domain <address>
+ludexa deploy about  --root /opt/infra/apps/ludexa
 ```
 
-### Every deploy bumps the version
+Then, once, in the browser ([deploy.md §3](../../docs/runbooks/deploy.md#3-after-the-first-deploy-once)):
+1. Sign in with the `INITIAL_ADMIN_EMAIL` account.
+2. Set up Administration → Storage, and Test it.
+3. Switch on the Database backup schedule, and click **Back up now** once.
+4. Administration → Doctor: no `fail`.
 
-As in Hexactra, `install` and `update` bump the version (a patch by default; `--app-version <x.y.z>` to choose) in `apps/api`, `apps/web`, `apps/cli` and `packages/shared`, build with it, and after the deploy is verified push one commit, `chore(release): x.y.z`, to the deployed ref. That is how **Administration → About** (and Settings → About on any device) shows which version is live.
+Then run the checks in [deploy.md §4 Verify](../../docs/runbooks/deploy.md#4-verify): OFF-09 from a clean browser profile, and the 180-day session check.
 
-- The push needs write access to the repository from the server: a GitHub deploy key with write access for the deploy account, and `--repo git@github.com:marinoscar/ludexa.git` at install.
-- A failed push is a warning, not a failure: the deployment keeps its new version, and the server's checkout is reset to match the repository, so the next update bumps from there.
-- `--no-version-bump` deploys the current version (no write, no commit, no push), for example to redeploy the same code.
+**Later updates:**
 
-### Update from Administration
+```bash
+curl -fsSL https://raw.githubusercontent.com/marinoscar/ludexa/main/install.sh | bash   # the CLI first
+ludexa deploy update --root /opt/infra/apps/ludexa              # exits 0, doing nothing, when the ref hasn't moved
+ludexa deploy status --root /opt/infra/apps/ludexa
+```
 
-Once the host runner is installed, an administrator can update from **Administration → Software update**: check for updates, choose the version and options, back up the database first, and follow each step. The first `ludexa deploy install` or `update` run as an account that may use `sudo` installs the runner; otherwise run once:
+- Back up first (Administration → Database backup → Back up now) when the release carries a migration.
+- Add `--maintenance` to serve a 503 during the build and restart window, instead of whatever that window shows.
+
+**Roll back the code** to the previous revision ([deploy.md §6](../../docs/runbooks/deploy.md#6-roll-back-code)):
+
+```bash
+node -e 'const s=require("/opt/infra/apps/ludexa/.appctl-deploy.json"); console.log(s.previousSha, "->", s.commitSha)'
+ludexa deploy update --root /opt/infra/apps/ludexa --ref <previousSha> --no-version-bump
+```
+
+A rollback doesn't undo a migration. If the old code can't run on the new schema, restore the backup taken before the update ([deploy.md §7](../../docs/runbooks/deploy.md#7-restore-the-database-from-a-backup)).
+
+### Retro Adventure (0.2.0) on the server
+
+Nothing to configure:
+- **Nothing on the server.** The game, its engine and the practice levels are static files in the web build. The build's packaging gate checks that they are all precached for offline play.
+- **Game files never reach the server.** A player's own files are imported on their device and stay in that browser or app. They are never uploaded, backed up or synced, so the server needs no storage for them.
+- **The CSP is unchanged.** The platform's production CSP (`infra/nginx/csp.conf`) already allows the import worker (`worker-src 'self'`). The import e2e passes against the production build served with that exact policy.
+- **Verification covers it.** OFF-09 (`apps/web/e2e/pwa.e2e.mjs`) plays Retro Adventure offline along with every other game.
+
+## Versions on a deploy
+
+`install` and `update` **bump the version**, as Hexactra does:
+- the bump is a patch by default; pass `--app-version <x.y.z>` to choose one;
+- it is written to `apps/api`, `apps/web`, `apps/cli` and `packages/shared`, and the build uses it;
+- after the deploy is verified, it pushes one commit, `chore(release): x.y.z`, to the deployed ref.
+
+That is how **Administration → About** and **Settings → About** on any device show which version is live.
+
+| You want | Pass | Result with `main` at 0.2.0 |
+|---|---|---|
+| The release number exactly as merged | `--no-version-bump` | 0.2.0; no write, no commit, no push |
+| The next patch (default) | nothing | 0.2.1, committed and pushed |
+| A version you choose | `--app-version 0.3.0` | 0.3.0, committed and pushed. It must sort **above** the current version: `--app-version 0.2.0` is refused ("does not sort above the current version") |
+
+- **The push needs write access to the repository from the server.** Use a GitHub deploy key with write access for the deploy account, and install with `--repo git@github.com:marinoscar/ludexa.git`.
+- **A failed push is a warning, not a failure.** The deployment keeps its new version, and the server's checkout is reset to match the repository, so the next update bumps from there.
+
+## Command reference
+
+`ludexa <command> --help` prints every option with examples. Commands that find a deployment take `--root <path>` (the deployment directory), `--name <app>` or `--apps-root <path>` (default `/opt/infra/apps`). On a host with one Ludexa deployment, pass `--root /opt/infra/apps/ludexa` every time to be explicit.
+
+### `ludexa` (no arguments)
+
+In a terminal, opens the menu: install, update and status of a deployment, sign-in, and Android. Every screen has a command below.
+
+### `deploy doctor`
+
+Checks the prerequisites: Docker and Compose, the network, the proxy, ports, repository access, and with `--domain`, DNS and TLS. **Changes nothing**; safe at any time.
+
+- Options: `--domain`, `--repo`, `--port` (default 3535), `--proxy-root` (default `/opt/infra/proxy`), `--proxy-container`, `--proxy-mode container|host`, `--json`.
+- Exit codes: `0` every required check passed (warnings don't fail); `6` a required check failed.
+- A server with no shared proxy yet fails `Shared proxy directory` and `Proxy container running`. `install --bootstrap-proxy` creates it.
+
+### `deploy install`
+
+Installs from zero, in order:
+1. checks the prerequisites;
+2. clones the repository;
+3. collects `.env`;
+4. provisions an ordinary database role (the API never runs as the admin login);
+5. validates the database and the Google credentials;
+6. creates the database;
+7. builds, migrates, seeds and starts the stack;
+8. waits for health;
+9. creates the proxy if asked;
+10. issues the certificate and publishes the vhost;
+11. schedules renewal;
+12. verifies the result.
+
+| Option | Use |
+|---|---|
+| `--domain`, `--email` | Public address; certificate e-mail |
+| `--repo`, `--ref` | What to deploy (default: this checkout's origin and its default branch) |
+| `--staging` | Let's Encrypt staging for a first attempt |
+| `--admin-user <name>` | Admin login that provisions the role. Its password comes from `$LUDEXA_DB_ADMIN_PASSWORD` or `DB_ADMIN_PASSWORD` in the answers file, never a flag |
+| `--provision-app-role`, `--create-database`, `--bootstrap-proxy` | Consent in advance, so the run doesn't stop to ask |
+| `--app-db-user <name>` | The application role (default `ludexa_app`) |
+| `--non-interactive`, `--answer KEY=value`, `--answers-file <path>` | An unattended install: it fails, listing anything unresolved |
+| `--resume` | Continue from the step that failed |
+| `--reinstall` | Install over an existing deployment |
+| `--app-version`, `--no-version-bump` | See [Versions on a deploy](#versions-on-a-deploy) |
+| `--skip-doctor`, `--skip-proxy`, `--skip-seed`, `--skip-renewal`, `--skip-update-runner`, `--skip-oauth-check` | Skip a step (for rehearsals; not for production) |
+| `--show-credentials` | Print the generated application login once at the end |
+| `--no-cache`, `--force` | Rebuild without the layer cache; discard local changes in the checkout |
+| `--json` | Machine-readable result |
+
+Also, rarely needed: `--group`, `--all`, `--allow-superuser`, `--rotate-app-password`, `--transfer-ownership`, `--allow-reduced-role`, `--no-host-lock`, `--lock-timeout`, `--port`, `--proxy-root`, `--proxy-container`, `--proxy-mode`. See `--help`.
+
+### `deploy update`
+
+Brings a deployment up to its ref:
+1. fetches the ref;
+2. asks for any new `.env.example` key;
+3. builds;
+4. migrates;
+5. **re-runs the seed** (the only way a new release's permissions reach an existing deployment);
+6. restarts and waits for health;
+7. verifies.
+
+It exits 0 without doing anything when the revision hasn't moved, so it is safe from cron.
+
+- Options: `--ref` (move to another branch, tag or commit), `--force` (rebuild anyway), `--maintenance`, `--skip-seed`, `--app-version`, `--no-version-bump`, `--non-interactive`, `--answer`, `--answers-file`, `--json`, and the database-role options of `install`.
+- **No automatic rollback.** On failure it prints the previous revision and the command to redeploy it.
+
+### `deploy status`
+
+Checks the containers, the probes and migrations, and with `--domain`, an external HTTPS check.
+
+- Exit codes: `0` serving and the schema is current; `1` installed but unhealthy; `2` nothing installed at `--root`.
+- `Migrations: could not be determined` is a known platform gap (deploy.md, "Platform gaps"). Check from the API container instead: `npm run prisma -- migrate status`.
+
+### `deploy about`
+
+Prints what this server says it is running: version, commit, ref, when and by which CLI. It reads `deploy-info/info.json` off the disk, so it works while the app is down. Exits 0 when there is no record yet.
+
+### `deploy list`
+
+Lists every deployment under `--apps-root`. It reads the filesystem only: no git, Docker or network.
+
+### `deploy certs`
+
+Reports the certificate's expiry; with `--renew`, renews it only inside 30 days of expiry, and with `--force`, even when not due (it spends rate limit: Let's Encrypt allows 5 duplicate certificates a week). It reloads the proxy after a renewal.
+
+Exit codes: `0` reported, or renewed and reloaded; `1` the certificate is due and `--renew` wasn't passed, or the reload failed; `2` nothing installed.
+
+### `deploy uninstall`
+
+Removes the containers and volumes, the clone, the vhost, the logs, `.env` and the deployment record.
+- **Never removes** the shared Docker network, the shared proxy, the TLS certificate or the renewal cron.
+- `--drop-database` also needs `--confirm-database <its name>`; `--purge-storage` also needs `--confirm-bucket <its name>`.
+- **Run `--dry-run` first.**
+
+### `deploy runner`
+
+The host runner applies updates requested from **Administration → Software update**: an administrator checks for updates, chooses a version, backs up first and follows each step. Subcommands: `install`, `uninstall`, `status`, `process` (started by systemd).
+
+The first `install` or `update` run by an account that may use `sudo` installs it. Otherwise:
 
 ```bash
 sudo env "PATH=$PATH" ludexa deploy runner install
 ludexa deploy runner status
 ```
 
-A plain `sudo ludexa …` fails with `command not found`: sudo drops the folder that holds `ludexa` and its Node.
+### `init`
 
-## What is deployed
+Writes `infra/compose/.env` (mode 0600) in a checkout so it can be started locally. It generates the secrets and asks for Google OAuth, which is required: the API doesn't start without it.
 
-- **Administration → About** (`/admin/settings/about`, `GET /api/admin/about`): the API version, the deploy record (version, commit, ref, when, by which CLI), and how far the server is behind its ref.
-- **Settings → About** on any device, online or not: the version and build commit the app runs.
-- `ludexa deploy about` on the server.
+- Options: `--admin-email`, `--non-interactive`, `--force`, `--all`.
+- Exit codes: `0` written; `2` a `.env` exists (use `--force`) or a value is missing; `6` not a checkout.
+- **Not needed for a server deploy:** `deploy install` collects `.env` itself.
 
-## Sign in
+### `login`, `config`, `api`
 
-`ludexa login` authorizes this machine against a deployment (device flow) and stores a token; `ludexa config` shows the stored server and a masked token hint, and `ludexa api <method> <path>` calls any API route with it. Only those need a sign-in; deploying runs on the server and needs none.
+- **`login`:** authorizes this machine against a deployment (device flow) and stores a token. Options: `--server <url>`, `--token <pat>` (headless), `--device-name`, `--no-browser`. In CI, skip it and set `LUDEXA_SERVER_URL` and `LUDEXA_TOKEN`.
+- **`config`:** shows the stored server and a masked token hint.
+- **`api <method> <path>`:** calls any API route with the stored token. Examples: `ludexa api GET /api/admin/about`, `ludexa api GET /api/admin/doctor --raw | jq`. It exits 0 only for a 2xx.
 
-## Android
+Deploying needs no sign-in; only these commands do.
 
-`ludexa android` builds and signs the offline APK with the bundled runtime. See [apps/android/README.md](../android/README.md).
+### `node`
+
+Runs this machine as a worker node for the application's job queue: `enroll`, `register`, `start`, `stop`, `status`, `logs`, `config`, `set-concurrency`. Ludexa needs no worker node; the server runs its own jobs.
+
+### `android`
+
+Builds, signs and publishes the offline APK (the bundled runtime): `doctor [--fix]`, `setup`, `keystore`, `version`, `build`, `publish`, `releases`, `release`. Build the release against the live address:
+
+```bash
+ludexa login --server https://<address>
+ludexa android release --bump minor --notes "Retro Adventure"
+```
+
+See [apps/android/README.md](../android/README.md).
+
+## Troubleshooting
+
+| Symptom | Cause and fix |
+|---|---|
+| `sudo ludexa …: command not found` | sudo drops the folder that holds `ludexa` and its Node. Use `sudo env "PATH=$PATH" ludexa …`, and only for `deploy runner install`/`uninstall`. Everything else runs as the deploy account |
+| `doctor` fails only on the shared proxy | Expected on a fresh server: `install --bootstrap-proxy` creates it |
+| A step of `install` failed | Fix the cause it printed, then run the same command with `--resume` |
+| `update` after a resumed install says the ref is not a branch, tag or commit | Known platform gap: the resumed install recorded an empty ref. Pass `--ref main` once |
+| The certificate is untrusted | You installed with `--staging`. Run `ludexa deploy certs --root /opt/infra/apps/ludexa --renew --force` |
+| A feature answers 403 after an update | The seed was skipped. Run `ludexa deploy update --force` without `--skip-seed` |
+| `status` says `Migrations: could not be determined` | Known platform gap. In the API container, `npm run prisma -- migrate status` must say the schema is up to date |
+| Restore fails with `transaction_timeout` | The database server is PostgreSQL 16. Production needs **17** (deploy.md, "Database version") |
+| The release commit wasn't pushed (warning) | No write access from the server: add a deploy key with write access and use the `git@github.com:` URL. The deployment itself is fine |
+| `ludexa --version` is older than the release | Update the CLI first (re-run the install line) |
 
 ## Development
 
@@ -111,6 +309,7 @@ npm ci
 npm run build --workspace=cli
 node apps/cli/dist/cli.js --help
 npm run test:run --workspace=cli
+node scripts/check-cli-docs.mjs      # every command and flag the CLI README and the deploy runbook use exists
 ```
 
 The composition is `apps/cli/src/app.ts`; app commands are added through `extraCommands`.

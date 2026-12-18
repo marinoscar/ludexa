@@ -83,6 +83,8 @@ jobs:
       # Unit tests, runPlatformConformance(), web and CLI suites.
       - run: npm test
       - run: npm run build
+      # The CLI README and the deploy runbook name only commands and flags the built CLI has (#126).
+      - run: node scripts/check-cli-docs.mjs
       # The build output carries no restricted asset and keeps the engine's license headers (#77).
       - run: node scripts/check-retro-rights.mjs --scan apps/web/dist
       # Retro Adventure's offline packaging (#97): every practice-pack file, the engine, the view

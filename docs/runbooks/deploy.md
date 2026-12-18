@@ -4,6 +4,8 @@ How to run Ludexa at its public address with the platform's deployment tooling (
 
 **Status.** The whole procedure was rehearsed on a local stand-in for the server on 2026-12-17 (see [Rehearsal record](#rehearsal-record-2026-12-17)). **Nothing has been deployed to a real server yet**: the address, the server and the credentials are owner inputs that were not available (next section). Do not deploy until the owner has confirmed each of them.
 
+**The CLI's quick path and command reference** are in [apps/cli/README.md](../../apps/cli/README.md). Every command and flag on both pages is checked against the built CLI by `node scripts/check-cli-docs.mjs`.
+
 The platform's own runbook is the reference for every flag and failure: [Deploy to a VPS](https://github.com/marinoscar/EnterpriseAppBase/blob/main/docs/runbooks/deploy-to-vps.md) and its spec [vps-deploy.md](https://github.com/marinoscar/EnterpriseAppBase/blob/main/docs/specs/vps-deploy.md). This page is what is specific to Ludexa, and the order to do it in.
 
 ## Owner inputs needed
@@ -22,9 +24,9 @@ Nothing below can be generated or guessed. Collect all of it before the first de
 | 8 | **Object storage for backups** | An S3-compatible bucket (AWS S3, Cloudflare R2, or another S3-compatible service) and an access key with read, write, list and delete on it. Set in the admin UI after the install, **never** in `.env`. | The `db-backup` slice (and the storage slice it needs) |
 | 9 | **Secrets** | Generated on the server by the install wizard: `JWT_SECRET`, `COOKIE_SECRET`, `SECRETS_ENCRYPTION_KEY`, `STACK_AGENT_TOKEN`, the GreptimeDB passwords and the `ludexa_app` password. Owner decision: where the copy of `infra/compose/.env` is kept (a password manager). Losing `SECRETS_ENCRYPTION_KEY` makes the stored storage credential unreadable. | `infra/compose/.env` on the server (mode 0600), nowhere else |
 | 10 | **GitHub environment (only if CI deploys)** | Today nobody deploys from CI: the owner runs `ludexa deploy` on the server, or an administrator updates from Administration → Software update (host runner). If CI should deploy later: a GitHub environment `production` with required reviewers, secrets `DEPLOY_SSH_KEY` (a key for the ordinary deploy account only), `DEPLOY_HOST` and `DEPLOY_USER`, and a workflow that SSHes in and runs `ludexa deploy update --non-interactive`. Not built yet: it needs its own issue. | — |
-| 11 | **Which revision** | The ref to deploy: `main` once epic #2 is merged. | `--ref` |
+| 11 | **Which revision** | The ref to deploy: `main` (0.2.0 with Retro Adventure, epic #75). | `--ref` |
 | 12 | **A deploy key with write access** | An SSH key of the deploy account on the server, added to the repository as a deploy key **with write access** (Settings → Deploy keys), so the deploy can push its `chore(release): x.y.z` commit. Without it every deploy still bumps and shows its version, and the push is skipped with a warning. | `--repo git@github.com:marinoscar/ludexa.git` |
-| 12 | **Android** | After the address is live: release builds of the APK with `-Pludexa.apiOrigin=https://<address>` ([accounts.md](../accounts.md), "Android"). The web origin is the API origin (same origin). | Android sign-in and backup |
+| 13 | **Android** | After the address is live: release builds of the APK with `-Pludexa.apiOrigin=https://<address>` ([accounts.md](../accounts.md), "Android"). The web origin is the API origin (same origin). | Android sign-in and backup |
 
 ## What the deployment is
 
@@ -63,6 +65,28 @@ The API image installs the PostgreSQL **17** client (`postgresql17-client`, `app
 
 Development and CI keep using PostgreSQL 16 (the README); the schema is the same.
 
+## Pre-flight checklist
+
+Tick every line before the first install:
+
+- [ ] DNS: the address's `A` record resolves to the server (`dig +short <address>`).
+- [ ] Ports 80 and 443 are open to the internet; nothing else on the server listens on them except the shared proxy, if there is one.
+- [ ] Docker Engine with Compose v2 (2.24+), git and Node 24 are installed; the deploy account is in the `docker` group.
+- [ ] PostgreSQL **17** is reachable from the stack, and you have its admin login. Keep the password for `LUDEXA_DB_ADMIN_PASSWORD`, never on a command line.
+- [ ] The Google OAuth client has the redirect URI `https://<address>/api/auth/google/callback`.
+- [ ] You have the first administrator's Google e-mail and a certificate e-mail.
+- [ ] Optional: a GitHub deploy key with write access for the deploy account, so the `chore(release)` commit can be pushed.
+- [ ] You have decided where the copy of `infra/compose/.env` is kept (a password manager).
+- [ ] The S3-compatible bucket and its key are ready for Administration → Storage after the install.
+
+## Retro Adventure (0.2.0)
+
+Nothing on the server changes for it:
+- The game, its engine and the practice levels are static files of the web build, precached for offline play. The build's packaging gate checks them: `scripts/ci/check-retro-adventure-build.mjs`.
+- A player's own game files are imported on their device and stay in that browser or app. They are never uploaded, backed up or synced.
+- The production CSP is unchanged and already allows the import worker (`worker-src 'self'`). Rehearsed on 2026-12-18: the import e2e passed against the production build served with the policy from `infra/nginx/csp.conf`.
+- OFF-09 (§4) plays Retro Adventure offline along with the other games.
+
 ## 1. Before the first deploy
 
 On the server, as the ordinary deploy account (never `sudo`):
@@ -96,7 +120,8 @@ ludexa deploy install \
 ```
 
 - The wizard asks for `POSTGRES_HOST` (`postgres`), `POSTGRES_PORT` (5432), `POSTGRES_DB` (`ludexa`), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `INITIAL_ADMIN_EMAIL`, and offers to generate `JWT_SECRET`, `COOKIE_SECRET` and `SECRETS_ENCRYPTION_KEY` (accept). It provisions the ordinary role `ludexa_app` and writes its password into `.env`; the API never runs as the admin login.
-- **Every deploy bumps the version**, as in Hexactra: the `version` step writes a patch bump (or `--app-version <x.y.z>`) into the four manifests, builds with it, and after verify pushes `chore(release): x.y.z` to the deployed ref (the one commit allowed onto `main` outside a pull request, `AGENTS.md`). The push uses the deploy key (input 12) through the `--repo git@…` URL. A failed push is a warning: the deployment keeps the version, and the checkout is reset to match the repository. `--no-version-bump` redeploys the current version.
+- **Every deploy bumps the version**, as in Hexactra. `main` is already at 0.2.0: pass `--no-version-bump` to deploy it as 0.2.0, or let the default bump make it 0.2.1. `--app-version` must sort above the current version.
+- Details of the bump: the `version` step writes a patch bump (or `--app-version <x.y.z>`) into the four manifests, builds with it, and after verify pushes `chore(release): x.y.z` to the deployed ref (the one commit allowed onto `main` outside a pull request, `AGENTS.md`). The push uses the deploy key (input 12) through the `--repo git@…` URL. A failed push is a warning: the deployment keeps the version, and the checkout is reset to match the repository. `--no-version-bump` redeploys the current version.
 - A failed step prints its cause; fix it and run the same command with `--resume`.
 - Then the real certificate: `ludexa deploy certs --renew --force` (or run `install --reinstall` without `--staging`; see the platform runbook, section 8).
 
@@ -124,7 +149,7 @@ BASE_URL=https://<address> NODE_PATH=<dir with playwright>/node_modules \
   xvfb-run -a -s "-screen 0 1920x1080x24" node apps/web/e2e/pwa.e2e.mjs
 ```
 
-It loads the deployment, waits for "Offline ready" with all of the deployed `sw.js` manifest cached, goes offline, cold-launches, opens every game, plays Tally to the end, opens `/stats`, checks nothing reached the network and no `/api` call was made, and checks installability. It must end with `pwa e2e: all checks passed`.
+It loads the deployment, waits for "Offline ready" with all of the deployed `sw.js` manifest cached, goes offline, cold-launches, opens every game, plays Tally to the end, starts Retro Adventure's practice levels and runs the hero, opens `/stats`, checks nothing reached the network and no `/api` call was made, and checks installability. It must end with `pwa e2e: all checks passed`.
 
 **Sessions are 180 days, through the API**: sign in as the administrator in a **private window**, copy the `refresh_token` cookie (developer tools → Application → Cookies, path `/api/auth`), **close the window**, then:
 
