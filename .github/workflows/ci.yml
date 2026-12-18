@@ -85,6 +85,12 @@ jobs:
       - run: npm run build
       # The build output carries no restricted asset and keeps the engine's license headers (#77).
       - run: node scripts/check-retro-rights.mjs --scan apps/web/dist
+      # Retro Adventure's offline packaging (#97): every practice-pack file, the engine, the view
+      # and the import worker are in the build and the PWA precache list, within the size budget.
+      - run: node --test scripts/ci/check-retro-adventure-build.test.mjs
+      - run: node scripts/ci/check-retro-adventure-build.mjs apps/web/dist --report retro-adventure-size.json
+      - name: Retro Adventure size report
+        run: cat retro-adventure-size.json >> "$GITHUB_STEP_SUMMARY"
       # The production web build loads nothing from the network (fonts, scripts, styles).
       - run: npm run check:offline-assets --workspace=web
 

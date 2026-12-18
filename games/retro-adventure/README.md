@@ -70,6 +70,7 @@ xvfb-run -a node games/retro-adventure/e2e/play.e2e.mjs        # screenshots in 
 xvfb-run -a node games/retro-adventure/e2e/keyboard.e2e.mjs    # IN-01
 xvfb-run -a node games/retro-adventure/e2e/touch.e2e.mjs       # IN-02
 xvfb-run -a node games/retro-adventure/e2e/resume-spike.e2e.mjs # #92 resume spike, report in e2e/results/
+node scripts/ci/check-retro-adventure-build.mjs apps/web/dist [--apk app-debug.apk] [--report size.json]  # #97 packaging gate
 ```
 
 ## The Practice pack
@@ -133,6 +134,25 @@ my-pack.zip
   - Every read is checked against its hash again, so a changed file never plays.
 
 A campaign plays the pack it started with: removing or replacing the files keeps the saved campaign, and it plays again when the same files are imported.
+
+## Offline packaging (#97)
+
+`scripts/ci/check-retro-adventure-build.mjs` is the game's packaging gate. Its asset manifest is the
+Practice pack's own `pack.json` (every file, its size and SHA-256). Against the real build it checks:
+
+- the pack on disk matches `pack.json` exactly, case included (Android's asset store is case-sensitive);
+- every pack file is in `apps/web/dist`, emitted with the same bytes or inlined into a chunk as a data URL;
+- the engine (Phaser and the vendored runtime), the view chunk and the import worker are emitted;
+- every one of those files is in the PWA precache list (`sw.js`);
+- with `--apk`, every one is under `assets/web/` in the APK with the same bytes, and the APK is under the
+  150 MiB upload limit;
+- the game's own files stay under a 4 MiB budget (`RETRO_BUDGET_BYTES`).
+
+CI runs it after the web build (`ci.yml`, with the size report in the job summary) and against the debug
+APK (`android.yml`). `apps/web/e2e/pwa.e2e.mjs` plays the game on an offline cold launch, served only by
+the precache. The Android offline acceptance test plays all three practice levels to the end in airplane
+mode and logs the Web Audio state it reached. A personal pack is never part of a build: it exists only in
+the player's IndexedDB.
 
 ## Where assets come from
 
