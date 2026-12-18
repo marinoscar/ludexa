@@ -31,6 +31,8 @@ export interface MountOptions {
   readonly audio?: AudioMix;
   /** Called once if the WebGL picture is lost (#94); the session pauses itself first. */
   readonly onGraphicsLost?: () => void;
+  /** Each sound effect's key as it starts (#95, sound text cues); never music. */
+  readonly onSound?: (key: string) => void;
   /** Read live (#93): while true, the engine's full-screen flashes are not drawn. */
   readonly reducedFlashing?: () => boolean;
   /** For tests: an already-loaded Phaser and factory. */
@@ -168,7 +170,7 @@ export async function mountLegacySession(options: MountOptions): Promise<LegacyS
       return bridgedAudio(key, urls);
     };
     const manager = (g as unknown as { sound: SoundManagerLike | null }).sound;
-    if (manager && typeof manager.add === 'function') mixer = mixSounds(manager, (key) => musicKeys.has(key), mix);
+    if (manager && typeof manager.add === 'function') mixer = mixSounds(manager, (key) => musicKeys.has(key), mix, options.onSound);
     upstreamPreload.call(this);
   };
   boot.create = function create() {

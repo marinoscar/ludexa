@@ -93,6 +93,10 @@ export function SoundDisplaySettings({ value, onChange, deviceReducedMotion, the
         <input type="checkbox" checked={value.retroScreen} onChange={(event) => onChange({ retroScreen: event.target.checked })} style={{ width: 20, height: 20, accentColor: c.primary }} />
         <span>Retro screen lines (optional look)</span>
       </label>
+      <label style={row}>
+        <input type="checkbox" checked={value.soundCues} onChange={(event) => onChange({ soundCues: event.target.checked })} style={{ width: 20, height: 20, accentColor: c.primary }} />
+        <span>Show important sounds as text</span>
+      </label>
     </section>
   );
 }

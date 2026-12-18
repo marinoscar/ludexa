@@ -64,9 +64,9 @@ describe('runtime events to campaign actions', () => {
 });
 
 describe('the game module', () => {
-  it('declares an offline manifest with the three modes and a lazy view', () => {
+  it('declares an offline manifest with the four modes (Training since #95) and a lazy view', () => {
     expect(adventureModule.manifest).toMatchObject({ id: 'retro-adventure', offline: true, category: 'adventure' });
-    expect(adventureModule.manifest.modes.map((m) => m.id)).toEqual(['classic', 'relaxed', 'practice']);
+    expect(adventureModule.manifest.modes.map((m) => m.id)).toEqual(['classic', 'relaxed', 'practice', 'training']);
     const none = { get: <T,>(_key: string, fallback: T) => fallback, set: () => undefined };
     expect(adventureModule.defaultOptions?.('practice', none)).toEqual({ mode: 'practice', startLevel: 1 });
     expect(adventureModule.defaultOptions?.('relaxed', none)).toEqual({ mode: 'relaxed', guardStrength: 75 });

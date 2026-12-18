@@ -44,8 +44,8 @@ export interface SoundMixer {
   apply(mix: AudioMix): void;
 }
 
-/** Wrap one session's sound manager; `isMusic` says which keys are music. */
-export function mixSounds(manager: SoundManagerLike, isMusic: (key: string) => boolean, initial: AudioMix): SoundMixer {
+/** Wrap one session's sound manager; `isMusic` says which keys are music; `onEffect` hears each effect as it starts. */
+export function mixSounds(manager: SoundManagerLike, isMusic: (key: string) => boolean, initial: AudioMix, onEffect?: (key: string) => void): SoundMixer {
   const base = new WeakMap<SoundLike, number>();
   let mix = clampMix(initial);
   const level = (sound: SoundLike) => (base.get(sound) ?? 1) * (isMusic(sound.key) ? mix.music : mix.effects);
@@ -54,6 +54,14 @@ export function mixSounds(manager: SoundManagerLike, isMusic: (key: string) => b
     const sound = upstreamAdd.call(this, key, volume, loop, connect);
     base.set(sound, volume);
     sound.volume = level(sound);
+    // Sound text cues (#95) hear effects only; a listener's error never stops the sound.
+    if (onEffect && !isMusic(key)) {
+      try {
+        onEffect(key);
+      } catch {
+        /* ignored */
+      }
+    }
     return sound;
   };
   const apply = (next: AudioMix) => {

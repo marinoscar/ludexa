@@ -45,3 +45,4 @@ export type {
   StartResult,
 } from './controller';
 export { createGameController } from './controller';
+export { BACK_EVENT, onBack, requestBack } from './back';

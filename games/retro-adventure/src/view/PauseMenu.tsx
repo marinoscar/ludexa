@@ -1,7 +1,7 @@
 /**
  * The pause menu (#86; #89 adds the controller settings and controller
  * navigation; #91 the save status and Save and exit; #93 adds restart and the
- * rest of the settings).
+ * rest of the settings; #95 adds Help).
  * It covers the stage, takes focus on Resume when it opens, keeps Tab inside
  * itself, and Esc resumes (unless the controls editor is waiting for a key,
  * which keeps Esc to cancel). Nothing here reaches the game while it is open:
@@ -15,6 +15,7 @@ import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, 
 import type { KeyBindings } from '../input/bindings';
 import { ControlsEditor } from './ControlsEditor';
 import { GamepadSettings, type GamepadSettingsProps } from './GamepadSettings';
+import { HelpPanel, type HelpPanelProps } from './HelpPanel';
 import { SoundDisplaySettings, type SoundDisplaySettingsProps } from './SoundDisplaySettings';
 import { TouchSettings, type TouchSettingsProps } from './TouchSettings';
 
@@ -42,6 +43,8 @@ export interface PauseMenuProps {
   readonly newCampaignQuestion?: string;
   /** Full screen (#94): whether it is on, whether the last request was refused, and the switch. */
   readonly fullscreen?: { readonly active: boolean; readonly refused: boolean; readonly toggle: () => void };
+  /** Help (#95): the controls on this device, from the player's bindings, and the game's limits. */
+  readonly help?: Omit<HelpPanelProps, 'theme' | 'title'>;
 }
 
 type Asking = 'restart' | 'new' | null;
@@ -70,12 +73,14 @@ export function PauseMenu({
   onNewCampaign,
   newCampaignQuestion,
   fullscreen,
+  help,
 }: PauseMenuProps): ReactElement {
   const resume = useRef<HTMLButtonElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   const [controls, setControls] = useState(false);
   const [sound, setSound] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [asking, setAsking] = useState<Asking>(null);
   const opener = useRef<HTMLElement | null>(null);
   const ask = (what: Asking) => {
@@ -143,6 +148,11 @@ export function PauseMenu({
           <button type="button" aria-expanded={controls} aria-controls="adventure-pause-controls" onClick={() => setControls((open) => !open)} style={button}>
             Controls
           </button>
+          {help && (
+            <button type="button" aria-expanded={helpOpen} aria-controls="adventure-pause-help" onClick={() => setHelpOpen((open) => !open)} style={button}>
+              Help
+            </button>
+          )}
           {presentation && (
             <button type="button" aria-expanded={sound} aria-controls="adventure-pause-sound" onClick={() => setSound((open) => !open)} style={button}>
               Sound and display
@@ -229,6 +239,11 @@ export function PauseMenu({
                 Leave without saving
               </button>
             )}
+          </div>
+        )}
+        {help && (
+          <div id="adventure-pause-help" hidden={!helpOpen}>
+            {helpOpen && <HelpPanel {...help} theme={theme} />}
           </div>
         )}
         {presentation && (

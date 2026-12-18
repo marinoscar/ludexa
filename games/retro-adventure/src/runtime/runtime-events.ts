@@ -26,6 +26,8 @@ export type RuntimeEventPayload =
   | { readonly type: 'timerExpired'; readonly level: number }
   /** The WebGL picture was lost (#94): the view restarts from the campaign's checkpoint on canvas. */
   | { readonly type: 'graphicsLost' }
+  /** A sound effect started (#95): the view may show it as a text cue. Never music. */
+  | { readonly type: 'sound'; readonly key: string }
   | { readonly type: 'recoverableError'; readonly code: 'asset_missing'; readonly detail: string }
   | { readonly type: 'fatalError'; readonly code: 'pack_failed' | 'mount_failed'; readonly detail: string };
 

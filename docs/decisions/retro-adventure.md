@@ -291,3 +291,59 @@ The picture is centred, and the rest of its box is letterboxed. `useStageFit` me
   - sound after a key press and with the network off, and closed after exit;
   - a forced `WEBGL_lose_context` recovering on canvas with the save unchanged.
 - **Unverified** until #99: real phones, a real foldable, and the Android web view's full screen and wake lock.
+
+## 15. Training, help, accessibility and Back (#95)
+
+**Training mode.** A fourth mode, *Training*. It plays the pack's first level, the training room, and is never timed or credited (`rulesFor('training')`). Its guards are at the gentlest strength. Reaching the door starts the room again. Nothing is scored, and no level is unlocked for Practice.
+
+**Lessons.**
+- `src/campaign/training.ts` lists them: run, careful step, crouch, jump up, running jump, climb, strike and block.
+- A lesson is ticked when the hero does its move, read from the action the engine reports (`probe.action`; the careful steps are `step1`…`step14`). It is never ticked by a timer, and nothing is lost by failing.
+- The lessons done are kept per profile, on the device, under `training.lessons`. `training.completed` records that every required lesson is done.
+- The fixture training room has no guard and no ledge, so *Climb* and *Strike and block* are taught by their text only and are not required. The room and Help both say so.
+- The next lesson is named under the picture, never over the hero, with the player's own controls.
+
+**Help.** *Help* in the pause menu (play stays paused) and *How to play* in the settings sheet show the same table (`src/input/controls-guide.ts`, `src/view/HelpPanel.tsx`):
+- One row per move, then the time and pause.
+- It is generated from the player's keyboard bindings with the keyboard's own key labels, the controller bindings with the standard-layout button names and the left stick, or the touch controller's buttons. A remap shows at once.
+- It opens on the device in use (a connected controller, else touch on a coarse pointer, else the keyboard), and the player can look at the others.
+- It is a table, not a picture of the original game.
+- It says the game's limits plainly:
+  - Continue starts at the beginning of the level;
+  - touch reads three fingers at once;
+  - controllers need the standard layout;
+  - the room has no guard or ledge.
+
+**Sound text cues.** An optional switch in Sound and display (`display.soundCues`, off by default). Each sound effect's key passes from the mixer (`mixSounds(…, onEffect)`) through the runtime as a `sound` event; music never does. The view shows a short line for the sounds that carry information (`src/view/sound-cues.ts`: a guard's footsteps, a gate, a loose floor, spikes, a blade, a floor button…) for 2.5 seconds, in a polite live region under the picture. Only sound names from code are used: no sound file is read.
+
+**Accessibility pass.**
+- The lesson list says *done*, *to do* or *read only here* to screen readers.
+- The Help table has a caption and row and column headers.
+- The device switch is a group of toggle buttons (`aria-pressed`).
+- Every new control is at least 44 px.
+- Sliders and switches carry labels (#93).
+
+**Back.** `@ludexa/game-sdk` gains a Back bridge (`BACK_EVENT = 'ludexa:back'`, `requestBack`, `onBack`), and the web app sets `window.ludexaBack()`. The Android app's Back asks the page first (`evaluateJavascript`), and only an unhandled Back walks the history. In the game, Back:
+- leaves the touch-controls editor, else
+- leaves full screen, else
+- pauses play, else
+- closes the pause menu.
+
+A finished or failed game does not handle Back, so it leaves. In a browser, the history's back button is not cancellable and still leaves; the game is saved on the way out (#91).
+
+**Evidence.**
+- Vitest: `test/training.test.tsx` (18 tests):
+  - the mode's rules;
+  - mapping actions to lessons and reading the stored lessons;
+  - completion;
+  - the guide on the three devices and after a remap;
+  - Help in the pause menu and the settings sheet;
+  - the cues and the mixer's effect listener;
+  - the Back bridge.
+- `apps/web/e2e/retro-adventure-training.e2e.mjs`, headful:
+  - the lessons ticked by real key presses and kept across a reload;
+  - a floor button's sound shown as text;
+  - Help paused, on the keyboard and touch diagrams;
+  - `window.ludexaBack()` pausing, then closing the menu, and not handled outside a game;
+  - screenshots at three sizes.
+- **Unverified** until #99: Back on a real Android device. The emulator job covers the bridge only through the web app.

@@ -31,13 +31,23 @@
  * the wake lock is held only while playing. Sound starts on the first tap or
  * key press. A lost WebGL picture restarts the level from the campaign's
  * checkpoint on the canvas renderer, with nothing of the save lost.
+ *
+ * Training (#95): in the Training mode the room's lessons are listed under the
+ * picture, each ticked when the hero does its move (read from the action the
+ * engine reports), stored per profile; reaching the door starts the room again.
+ * Help in the pause menu shows the controls of the device in use from the
+ * player's bindings. Important sound effects can be shown as short text. The
+ * system Back (Android) pauses play, closes the pause menu or leaves full
+ * screen before it ever leaves the game.
  */
-import type { GameViewProps } from '@ludexa/game-sdk';
+import { onBack, type GameViewProps } from '@ludexa/game-sdk';
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 import { toCampaignAction } from '../campaign/actions';
 import type { CampaignAction, CampaignState } from '../campaign/engine';
 import { HIGHEST_LEVEL_SETTING, readHighestLevel } from '../campaign/mode-settings';
 import { campaignNewGameQuestion, formatCampaignTime } from '../campaign/resume-line';
+import { LESSONS, lessonFor, readLessons, TRAINING_DONE_SETTING, TRAINING_LESSONS_SETTING, trainingComplete } from '../campaign/training';
+import { controlNames, fillControls } from '../input/controls-guide';
 import { practicePackManifest, practicePackSource } from '../content/bundled';
 import { createInputCore, type InputCore } from '../input/core';
 import { heroContext, TouchController, type HeroContext } from '../input/touch-controller';
@@ -52,7 +62,9 @@ import { ENGINE_VERSION } from '../runtime/engine-version';
 import { mountLegacySession } from '../runtime/legacy-runtime';
 import { preparePack } from '../runtime/pack';
 import type { AdventureRuntime } from '../runtime/adapter';
+import { guessDevice } from './HelpPanel';
 import { PauseMenu } from './PauseMenu';
+import { CUE_MS, cueFor } from './sound-cues';
 import { STAGE_CSS, STAGE_RESERVED_PX, stageBoxStyle } from './stage';
 import { createWakeLock, enterFullscreen, exitFullscreen } from './screen';
 import { useStageFit } from './useStageFit';
@@ -109,6 +121,15 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
   const finished = state.status !== 'playing';
   const dispatchRef = useRef(dispatch);
   dispatchRef.current = dispatch;
+  const training = state.mode === 'training';
+  const trainingRef = useRef(training);
+  trainingRef.current = training;
+  const [lessons, setLessons] = useState<ReadonlySet<string>>(() => readLessons(services.settings));
+  const lessonsRef = useRef(lessons);
+  lessonsRef.current = lessons;
+  const [roomAgain, setRoomAgain] = useState(false);
+  const [cue, setCue] = useState<string | null>(null);
+  const cuesOn = useRef(false);
 
   useEffect(() => {
     if (finished) return;
@@ -173,6 +194,7 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
     });
     const detachLifecycle = clearInputOnLifecycle(window, document, input, () => pause());
     let lastLevel = Number.POSITIVE_INFINITY;
+    let cueTimer = 0;
     const off = runtime.subscribe((event) => {
       if (event.type === 'ready') {
         ready = true;
@@ -194,6 +216,22 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
           checkpoint: { level: s.level <= lastLevel ? s.level : 1, health: s.health, maxHealth: s.maxHealth, elapsedMs: Math.max(synced.elapsedMs, s.elapsedMs), clockStarted: synced.clockStarted || s.clockStarted },
           renderer: 'canvas',
         });
+      }
+      if (event.type === 'sound') {
+        const text = cuesOn.current ? cueFor(event.key) : null;
+        if (text) {
+          setCue(text);
+          window.clearTimeout(cueTimer);
+          cueTimer = window.setTimeout(() => setCue(null), CUE_MS);
+        }
+        return;
+      }
+      // Training (#95): the door starts the room again; nothing is scored, no level is unlocked.
+      if (trainingRef.current && event.type === 'levelCompleted') {
+        syncClock();
+        setRoomAgain(true);
+        void runtime.start({ timed: false, strength: entry.current.rules.guardStrength, checkpoint: { level: 1, health: null, maxHealth: entry.current.maxHealth, elapsedMs: synced.elapsedMs, clockStarted: false }, renderer: rendererFor.current });
+        return;
       }
       const action = toCampaignAction(event, lastLevel);
       if (!action) return;
@@ -232,6 +270,7 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
       });
     return () => {
       window.clearInterval(clockTimer);
+      window.clearTimeout(cueTimer);
       if (!runtime.destroyed) syncClock();
       playing.current = false;
       control.current = null;
@@ -247,6 +286,16 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
       runtime.destroy();
     };
   }, [finished]);
+
+  // A lesson done in the training room (#95), kept per profile on this device.
+  const learn = useCallback((id: string) => {
+    const next = new Set(lessonsRef.current).add(id);
+    lessonsRef.current = next;
+    setLessons(next);
+    const settings = servicesRef.current.settings;
+    void settings.set(TRAINING_LESSONS_SETTING, LESSONS.filter((l) => next.has(l.id)).map((l) => l.id));
+    if (trainingComplete(next)) void settings.set(TRAINING_DONE_SETTING, true);
+  }, []);
 
   // The touch buttons' labels follow the hero (Jump, Climb or Block; Action, Grab or Strike).
   const live = phase.kind === 'playing' && !paused && !finished;
@@ -264,6 +313,10 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
       el.setAttribute('data-renderer', snap?.renderer ?? '');
       el.setAttribute('data-audio', snap?.audioState ?? '');
       el.setAttribute('data-hero-action', probe?.action ?? '');
+      if (trainingRef.current) {
+        const lesson = lessonFor(probe?.action);
+        if (lesson && !lessonsRef.current.has(lesson.id)) learn(lesson.id);
+      }
       el.setAttribute('data-hero', probe ? JSON.stringify({ level: probe.level, room: probe.room, x: probe.blockX, alive: probe.alive }) : '');
       const line = hud.current;
       if (line) {
@@ -274,7 +327,7 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
       }
     }, 100);
     return () => window.clearInterval(timer);
-  }, [touch, live]);
+  }, [touch, live, learn]);
 
   // The wake lock is held only while the game is actively playing (#94).
   const wake = useRef<ReturnType<typeof createWakeLock> | null>(null);
@@ -304,6 +357,36 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
     const ok = await enterFullscreen(region.current);
     setFullscreenRefused(!ok);
   }, []);
+
+  cuesOn.current = pres.value.soundCues;
+  // The system Back (#95): leave full screen, else pause play, else close the pause menu.
+  // Only a Back none of these applies to (the game ended, or never started) leaves the game.
+  const backState = useRef({ fullscreen, live, paused, editing });
+  backState.current = { fullscreen, live, paused, editing };
+  useEffect(
+    () =>
+      onBack(window, () => {
+        const b = backState.current;
+        if (b.editing) {
+          setEditing(false);
+          return true;
+        }
+        if (b.fullscreen) {
+          void exitFullscreen();
+          return true;
+        }
+        if (b.live) {
+          control.current?.pause();
+          return true;
+        }
+        if (b.paused && control.current) {
+          control.current.resume();
+          return true;
+        }
+        return false;
+      }),
+    [],
+  );
 
   // Sound and flashing (#93), re-applied when a new runtime starts.
   const mix = audioMixOf(pres.value);
@@ -344,6 +427,9 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
     if (ok) onExit?.();
     return ok;
   }, [save, onExit]);
+  const device = guessDevice(typeof window === 'undefined' ? undefined : window, touch);
+  const names = controlNames(device, { keys: bindings, pad: pad.bindings, keyLabel: (code) => keyLabel(code, layout) });
+  const nextLesson = LESSONS.find((l) => l.required && !lessons.has(l.id)) ?? null;
   const hint = `${keyLabel(bindings.left[0] ?? 'ArrowLeft', layout)} and ${keyLabel(bindings.right[0] ?? 'ArrowRight', layout)} move, ${keyLabel(bindings.action[0] ?? 'ShiftLeft', layout)} for action, Esc pauses.`;
 
   const c = theme.colors;
@@ -386,10 +472,11 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
           onSaveAndExit={onExit && save ? saveAndExit : undefined}
           presentation={{ value: pres.value, onChange: pres.change, deviceReducedMotion: pres.deviceReducedMotion }}
           onRestartLevel={restartLevel}
-          restartNote={state.rules.credit ? 'The campaign clock keeps the time you have played.' : 'Practice restarts are free.'}
+          restartNote={state.rules.credit ? 'The campaign clock keeps the time you have played.' : training ? 'Training restarts are free.' : 'Practice restarts are free.'}
           onNewCampaign={onNewGame ? newCampaign : undefined}
           newCampaignQuestion={campaignNewGameQuestion(state) ?? undefined}
           fullscreen={{ active: fullscreen, refused: fullscreenRefused, toggle: () => void toggleFullscreen() }}
+          help={{ keys: bindings, pad: pad.bindings, layout, device }}
           touch={
             touch
               ? {
@@ -472,6 +559,28 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
       ) : (
         stage
       )}
+      {training && !finished && phase.kind === 'playing' && (
+        <section aria-label="Training" data-training style={{ width: '100%', maxWidth: 960, display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <p role="status" data-lesson-next={nextLesson?.id ?? 'done'} style={{ margin: 0, fontWeight: 600 }}>
+            {nextLesson
+              ? `${nextLesson.title}: ${fillControls(nextLesson.how, names)}`
+              : 'Training done: you learned every move this room can teach. Start a Classic or Relaxed campaign from the library when you are ready.'}
+          </p>
+          <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexWrap: 'wrap', gap: '4px 12px', color: c.muted }}>
+            {LESSONS.map((l) => (
+              <li key={l.id} data-lesson={l.id} data-done={lessons.has(l.id) ? 'true' : 'false'}>
+                <span aria-hidden>{lessons.has(l.id) ? '✓ ' : '○ '}</span>
+                {l.title}
+                <span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>{lessons.has(l.id) ? ', done' : l.required ? ', to do' : ', read only here'}</span>
+              </li>
+            ))}
+          </ul>
+          {roomAgain && <p style={{ margin: 0, color: c.muted }}>You reached the door. The room starts again: nothing here is scored.</p>}
+        </section>
+      )}
+      <p role="status" aria-live="polite" data-sound-cue style={{ margin: 0, minHeight: '1.4em', display: pres.value.soundCues && live ? 'block' : 'none' }}>
+        {cue ?? ''}
+      </p>
       <p ref={hud} data-hud style={{ margin: 0, fontVariantNumeric: 'tabular-nums', display: pres.value.hud && live ? 'block' : 'none' }} />
       <p id="adventure-keys-hint" style={{ margin: 0, color: c.muted, fontSize: 14, display: phase.kind === 'playing' && !finished && !touch ? 'block' : 'none' }}>
         {hint}
