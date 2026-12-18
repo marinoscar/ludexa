@@ -154,6 +154,15 @@ the precache. The Android offline acceptance test plays all three practice level
 mode and logs the Web Audio state it reached. A personal pack is never part of a build: it exists only in
 the player's IndexedDB.
 
+## Results and statistics (#98)
+
+The rules are in `src/campaign/statistics.ts`:
+- one result per campaign (won, lost or abandoned);
+- groups for campaigns on your files, Classic, Relaxed, Practice mode and the practice levels;
+- five results-based achievements.
+
+The owner's fidelity checklist for an imported pack is `docs/runbooks/retro-adventure-fidelity.md`.
+
 ## Where assets come from
 
 Every asset the engine asks for is a **key**: exactly a path the active pack's `pack.json` lists, case and all (`src/runtime/assets.ts`).

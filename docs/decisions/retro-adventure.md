@@ -403,3 +403,29 @@ The owner's lawfully held game files arrive as a local `.zip` in the pack format
   - the PWA e2e now plays Retro Adventure on an offline cold launch, checking that the practice pack loaded and the hero moved;
   - the Android driver logs the Web Audio state.
 - **Unverified:** audio on a physical device, and importing a personal pack on Android in airplane mode. #99 holds the device matrix.
+
+## 18. Results, statistics and achievements; fidelity (#98)
+
+- **One result per campaign.** The SDK controller records a won or lost campaign once (`resultIdFor(sessionId)`). A campaign the player ends after it began records `abandoned` through `abandonResult` (`campaignAbandonResult`). A campaign that never started, and Training, record nothing. A level, a death or a room is never a result.
+- **New result fields.** The result now carries `highestLevel` and `contentPackId`. Older results have neither field and are read as practice-pack runs, which they were: before #96 the practice pack was the only pack.
+- **Groups keep runs apart.**
+  - Campaigns: Classic and Relaxed on the player's own game files.
+  - Classic and Relaxed: one group each.
+  - Practice mode (not counted).
+  - Practice levels: the bundled pack, in any mode.
+- **Figures:**
+  - played and finished;
+  - best time (the campaign clock);
+  - highest level;
+  - levels completed;
+  - deaths;
+  - play time.
+- **Achievements:**
+  - `practice-levels`, `first-level`, `level-6`, `finish-campaign`, `finish-classic` (Time to spare). The ids are stable.
+  - Only a credited campaign on the player's own files earns a campaign achievement.
+  - "First ledge grab" and "First duel" are left out on purpose: the SDK has no durable mid-level milestone record, so a result could not prove them.
+  - There is no score and no leaderboard.
+- **Library line:** the best Classic time, then campaigns finished, then the highest level, then "Practice levels finished".
+- **Fidelity.** `docs/runbooks/retro-adventure-fidelity.md` is the FID-01/FID-02 checklist. It is run only on the owner's device, with text notes only.
+  - The fixture pack's part is automated: levels, deaths, transitions, the ending and the statistics check in the e2e.
+  - The comparison against the original game, and the cutscenes, stay **unverified** until the owner runs it.

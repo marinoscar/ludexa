@@ -482,6 +482,15 @@ try {
     const outcome = await game.evaluate(driver).catch((e) => `failed: ${String(e).slice(0, 300)}`);
     check(outcome.endsWith('won'), `the Android driver plays the three practice levels to the end (${outcome})`);
     await game.screenshot({ path: join(SHOTS, 'practice-finished.png') });
+    // #98: the finished run is one result, counted as the practice levels, never as the campaign.
+    await game.goto(`${server.base}/stats/retro-adventure`);
+    const practiceBadge = game.locator('[data-achievement="practice-levels"]');
+    await practiceBadge.waitFor({ timeout: 15000 }).catch(() => undefined);
+    check((await practiceBadge.getAttribute('data-earned')) === 'true', 'Statistics: the Practice levels achievement is earned');
+    check((await game.locator('[data-achievement="finish-campaign"]').getAttribute('data-earned')) === 'false', 'Statistics: the practice levels never earn The end');
+    const groups = await game.locator('[data-filter="mode"] option').allTextContents();
+    check(groups.some((g) => g.startsWith('Practice levels')) && groups.some((g) => g.startsWith('Campaigns')), `Statistics: campaigns and the practice levels are separate groups (${groups.join(', ')})`);
+    await game.screenshot({ path: join(SHOTS, 'statistics.png') });
     await player.close();
   }
 
