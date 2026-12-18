@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto';
 
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { PROFILE_ACCOUNTS_KEY } from '@ludexa/cloud-sync';
 
 import { setLocalStoreFactory } from '../services/appStore';
 import { freshStore, renderConsumer, seedTallySession } from './consumerHarness';
@@ -73,33 +74,38 @@ describe('profiles', () => {
     expect(await store.getSetting({ kind: 'global' }, 'ludexa.activeProfileId')).toBe(first.id);
   });
 
-  it('creates and renames a profile, refusing an empty name', async () => {
-    await freshStore();
+  it('a player changes their profile’s name, adds no other player’s profile, and can switch player (#138)', async () => {
+    const store = await freshStore();
+    await store.ensureDefaultProfile();
     const user = userEvent.setup();
     renderConsumer('/profiles');
-    await user.click(await screen.findByRole('button', { name: 'Add' }));
-    expect(await screen.findByText('Enter a name.')).toBeInTheDocument();
-    await user.type(screen.getByLabelText('Name'), 'Player C');
-    // Add makes the new profile active in one update: its row never shows a Switch button
-    // in between (#56: a test that tapped that transient button waited for it forever).
-    let sawSwitch = false;
-    const watch = new MutationObserver(() => {
-      if (document.querySelector('[aria-label="Switch to Player C"]')) sawSwitch = true;
-    });
-    watch.observe(document.body, { childList: true, subtree: true, attributes: true });
-    await user.click(screen.getByRole('button', { name: 'Add' }));
-    expect(await screen.findByRole('heading', { name: 'Player C' })).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByLabelText('Name')).toHaveValue(''));
-    watch.disconnect();
-    expect(sawSwitch).toBe(false);
-    expect(screen.getByRole('heading', { name: 'Player C' }).closest('li')).toHaveAttribute('aria-current', 'true');
-    expect(screen.getByRole('button', { name: 'Switch to Player 1' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Rename Player C' }));
-    const field = screen.getByLabelText('New name for Player C');
+    expect(await screen.findByText(/Playing as Player A\./)).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Your profiles' })).toBeInTheDocument();
+    // Another player is another account: there is no "Add" for them here.
+    expect(screen.queryByRole('button', { name: 'Add' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Switch player' })).toHaveAttribute('href', '/account?switch=1&next=%2F');
+
+    await user.click(screen.getByRole('button', { name: 'Change name Player 1' }));
+    const field = screen.getByLabelText('Name shown on this device for Player 1');
     await user.clear(field);
     await user.type(field, 'Player D');
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByRole('heading', { name: 'Player D' })).toBeInTheDocument();
+  });
+
+  it('only the device’s player profiles are listed, never another player’s (#138)', async () => {
+    const store = await freshStore();
+    const mine = await store.ensureDefaultProfile();
+    const theirs = await store.createProfile({ name: 'Player B' });
+    await seedTallySession(store, theirs.id);
+    await store.setSyncMeta(PROFILE_ACCOUNTS_KEY, { [mine.id]: 'account-player-a', [theirs.id]: 'account-player-b' });
+    renderConsumer('/profiles');
+    expect(await screen.findByRole('heading', { name: 'Player 1' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Player B' })).not.toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(screen.getAllByRole('link', { name: 'Library' })[0]!);
+    expect(await screen.findByRole('article', { name: 'Tally' })).toBeInTheDocument();
+    expect(screen.queryByText('Pick up where you left off')).not.toBeInTheDocument();
   });
 });
 

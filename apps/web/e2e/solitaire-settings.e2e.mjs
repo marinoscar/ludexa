@@ -26,7 +26,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { signInDevice } from './signed-in.mjs';
+import { PLAYER_A, signInDevice } from './signed-in.mjs';
 
 const WEB = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT ?? 5315);
@@ -133,7 +133,7 @@ async function waitTable(page) {
 
 async function run(browser, base) {
   const context = await browser.newContext({ viewport: PHONE, deviceScaleFactor: 1, hasTouch: true, isMobile: false });
-  await signInDevice(context, base);
+  await signInDevice(context, base, PLAYER_A, { profiles: ['Player B'] });
   const origin = new URL(base).origin;
   const offsite = [];
   await context.route('**/*', (route) => {
@@ -239,13 +239,10 @@ async function run(browser, base) {
   const started = await tableFacts(page);
   check(started.header.includes('Draw 1') && started.moves === 'Moves0' && started.stock === 24, `Play Draw 1 now deals a Draw 1 game (${started.header}, ${started.moves})`);
 
-  // 5. A second profile has its own settings.
+  // 5. A second profile of the player (#138) has its own settings.
   await page.goto(`${base}/profiles`);
   const firstName = (await page.locator('[aria-current="true"] h2').textContent())?.trim();
-  await page.getByLabel('Name', { exact: true }).fill('Player B');
-  // Add creates Player B and makes it the active profile (one update; #56). Wait for
-  // that state, never for a Switch button: the active row has none.
-  await page.getByRole('button', { name: 'Add' }).tap();
+  await page.getByRole('button', { name: 'Switch to Player B' }).tap();
   await page.waitForFunction(() => document.querySelector('[aria-current="true"] h2')?.textContent?.trim() === 'Player B');
   await page.getByRole('button', { name: `Switch to ${firstName}` }).waitFor();
   await page.goto(`${base}/play/solitaire`);

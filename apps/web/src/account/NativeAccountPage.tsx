@@ -14,10 +14,11 @@ import {
   type NativeSessionState,
 } from '../native/session';
 import { readDeviceAccount, useBackupView, writeDeviceAccount, type DeviceAccount } from '../services/backup';
+import { bindPlayer } from '../services/players';
 import { useProfiles } from '../services/profiles';
 import { endDeviceBackup, startSyncRuntime } from '../sync/runtime';
 import { safeNext } from './AccountPage';
-import { BackupStatus, Card, ProfileLinks } from './BackupCards';
+import { BackupStatus, Card, PlayerProfiles } from './BackupCards';
 
 /** How often the page asks the native side whether the browser approval arrived (no network: the native side polls the API). */
 export const PENDING_POLL_MS = 2000;
@@ -131,6 +132,27 @@ function SwitchAccount({ account, previous, onUse, onSignOut }: { account: Nativ
  * learns the state and the account's id and name. An expired or revoked session
  * shows "Sign in again" here and nowhere else.
  */
+function SwitchPlayer({ name, busy, onSignOut }: { name: string; busy: boolean; onSignOut: () => void }): ReactElement {
+  return (
+    <Card id="account-switch-player" title="Switch player">
+      <Stack spacing={2} sx={{ alignItems: 'flex-start' }}>
+        <Typography>{name} signs out on this phone, then the next player signs in with their own account.</Typography>
+        <Typography variant="body2" color="text.secondary">
+          {name}&apos;s games, stats and achievements stay on this phone and come back when {name} signs in again.
+        </Typography>
+        <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1 }}>
+          <Button variant="contained" disableElevation sx={{ minHeight: 48 }} disabled={busy} onClick={onSignOut}>
+            Sign out {name}
+          </Button>
+          <Button component={RouterLink} to="/profiles" sx={{ minHeight: 48 }}>
+            Cancel
+          </Button>
+        </Stack>
+      </Stack>
+    </Card>
+  );
+}
+
 export function NativeAccountPage({ bridge }: { bridge: NativeBridge }): ReactElement {
   const { store } = useProfiles();
   const { account: viewAccount, status } = useBackupView();
@@ -142,6 +164,8 @@ export function NativeAccountPage({ bridge }: { bridge: NativeBridge }): ReactEl
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const returnTo = safeNext(searchParams.get('next'));
+  /** Opened from "Switch player" (#138): the signed-in player signs out so the next one can sign in. */
+  const switching = searchParams.get('switch') === '1';
 
   const refresh = useCallback(async () => {
     try {
@@ -183,6 +207,8 @@ export function NativeAccountPage({ bridge }: { bridge: NativeBridge }): ReactEl
 
   const adopt = useCallback(
     async (next: DeviceAccount) => {
+      // The account's own profiles are ready before the device plays as it (#138).
+      await bindPlayer(store, next).catch(() => undefined);
       await writeDeviceAccount(store, next).catch(() => undefined);
       setDeviceAccount(next);
       const runtime = await startSyncRuntime({ store, account: next });
@@ -198,7 +224,7 @@ export function NativeAccountPage({ bridge }: { bridge: NativeBridge }): ReactEl
     if (session?.state !== 'signed-in' || deviceAccount === undefined) return;
     // Back to where the sign-in screen was (`next`, #137), once this device plays as the account.
     const done = () => {
-      if (returnTo !== null) navigate(returnTo, { replace: true });
+      if (returnTo !== null && !switching) navigate(returnTo, { replace: true });
     };
     if (deviceAccount === null) void adopt(deviceAccountOf(session.account)).then(done);
     else if (deviceAccount.accountId === session.account.accountId) {
@@ -249,6 +275,8 @@ export function NativeAccountPage({ bridge }: { bridge: NativeBridge }): ReactEl
         onStop={signOut}
       />
     );
+  else if (switching && (!deviceAccount || deviceAccount.accountId === session.account.accountId))
+    body = <SwitchPlayer name={session.account.displayName ?? 'this player'} busy={busy} onSignOut={signOut} />;
   else if (deviceAccount && deviceAccount.accountId !== session.account.accountId)
     body = <SwitchAccount account={session.account} previous={deviceAccount} onUse={() => void adopt(deviceAccountOf(session.account))} onSignOut={signOut} />;
   else
@@ -266,7 +294,7 @@ export function NativeAccountPage({ bridge }: { bridge: NativeBridge }): ReactEl
           </Stack>
         </Card>
         <BackupStatus status={status} />
-        <ProfileLinks account={deviceAccount ?? deviceAccountOf(session.account)} />
+        <PlayerProfiles />
       </>
     );
 
