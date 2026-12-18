@@ -37,6 +37,8 @@ export interface StartSyncOptions {
 
 /** The account whose runtime is running or starting, and that runtime. */
 let currentAccountId: string | null = null;
+/** The local store the running runtime syncs (one per app; tests make a fresh one each). */
+let currentStore: LocalStore | null = null;
 let starting: Promise<SyncRuntime> | null = null;
 let running: SyncRuntime | null = null;
 /** Bumped on every start and stop: a start that finishes after a newer one (or a stop) stands down. */
@@ -49,14 +51,15 @@ export function getSyncRuntime(): SyncRuntime | null {
 
 /**
  * Starts backup sync for `account` (idempotent: the running runtime of the
- * same account is returned; another account's is stopped first). It syncs
+ * same account and the same local store is returned; another account's is stopped first). It syncs
  * once at start, then on every trigger.
  */
 export function startSyncRuntime(options: StartSyncOptions): Promise<SyncRuntime> {
   const { store, account } = options;
-  if (starting !== null && currentAccountId === account.accountId) return starting;
+  if (starting !== null && currentAccountId === account.accountId && currentStore === store) return starting;
   stopSyncRuntime();
   currentAccountId = account.accountId;
+  currentStore = store;
   if (options.announce !== false) setBackupAccount(account);
   const mine = ++generation;
   const start = (async () => {
@@ -111,6 +114,7 @@ export function stopSyncRuntime(): void {
   starting = null;
   running = null;
   currentAccountId = null;
+  currentStore = null;
   void previous?.then((runtime) => runtime.stop());
   setBackupStatus(null);
 }

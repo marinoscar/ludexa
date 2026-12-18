@@ -24,3 +24,12 @@ export async function hasPersonalPack(store: PersonalPackStore = sharedPersonalS
     return false;
   }
 }
+
+/** The imported pack's title ("Prince of Persia" from `ludexa retro pack`), or null without a complete import. */
+export async function personalPackTitle(store: PersonalPackStore = sharedPersonalStore()): Promise<string | null> {
+  try {
+    return (await store.manifest())?.title ?? null;
+  } catch {
+    return null;
+  }
+}

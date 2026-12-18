@@ -193,7 +193,7 @@ try {
   // 4. A reload (still offline: the dev server is local), the card, and a campaign on the imported pack.
   await ctx.setOffline(false);
   await p.goto(server.base);
-  await card.getByText('Ready offline · your game files are on this device').waitFor({ timeout: 30000 }).then(
+  await card.getByText('Fixture personal pack · Ready offline on this device').waitFor({ timeout: 30000 }).then(
     () => check(true, 'after a reload the card says Ready offline'),
     () => check(false, 'after a reload the card says Ready offline'),
   );

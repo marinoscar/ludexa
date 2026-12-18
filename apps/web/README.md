@@ -189,3 +189,19 @@ Headful Chromium against `vite preview` (port 5312), with a fake API served by P
 npm run build --workspace=web
 NODE_PATH=/path/to/node_modules npm run e2e:backup --workspace=web
 ```
+
+## End-to-end: invited players, against the real API (`e2e/players.e2e.mjs`)
+
+The whole "invited players only" path (epic #134), with the real API on a migrated PostgreSQL and a headful Chromium against `vite preview` (port 5314, `/api` proxied to the API on 3000, which the script starts).
+- The owner invites Player A.
+- Device 1: the sign-in screen; Player A signs in through the API's test sign-in, which sets the refresh cookie as Google's callback does; the library opens. A game is played and backed up, another is played offline and backed up once online.
+- The owner deactivates Player A: the game in progress keeps playing, the next library visit asks to sign in again, and every result stays on the device.
+- The owner reactivates Player A; device 2 signs in and has Player A's games.
+
+Screenshots and `results.json` go to `e2e/results/players/`. CI runs it in the database tier.
+
+```bash
+npm run build --workspace=api && npm run build --workspace=web
+# with the API's environment (the CI env: block) and a migrated, seeded database:
+NODE_PATH=/path/to/node_modules npm run e2e:players --workspace=web
+```

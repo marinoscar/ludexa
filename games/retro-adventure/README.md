@@ -127,6 +127,17 @@ stooping, climbing out through an exit and dying are there; ledge grabs,
 climbing and sword fights are not. Fidelity is checked only against an
 owner's own import, locally (#98).
 
+## Playing the original campaign (#145)
+
+On your own computer, build the import file from your copy of the PrinceJS game files, then import it on each device:
+
+```bash
+git clone https://github.com/oklemenz/PrinceJS
+ludexa retro pack ./PrinceJS --out ~/prince-of-persia-pack.zip   # apps/cli/src/retro-pack.ts
+```
+
+Then open **Settings → Game files → Import** in the game, and choose the `.zip`. The original game's sounds are MP3; a required sound is satisfied by the same name in WAV, MP3 or Ogg (`provides` in `src/content/required-assets.ts`). The card shows the pack's title on that device. `test/retro-pack-cli.test.ts` proves that a pack the command builds imports. Its files are the cleared fixture pack's, never the original game's.
+
 ## Pack format: importing your own game files (#96)
 
 The campaign plays from game files you own, imported from a local `.zip`: open the game's settings (or **Import your game files** on its library card) and choose the file. There is no address field and no download, and the import works with no network. The files stay on this device, in the game's own IndexedDB database (`ludexa-retro-adventure-packs`). They are never uploaded, synced or put in a backup or export.

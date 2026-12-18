@@ -42,8 +42,8 @@ export const RULES = [
   { test: /^(apps\/cli\/README\.md|docs\/runbooks\/deploy\.md)$/, jobs: ['build'] },
   // The agent rules: check:agents (static).
   { test: /^(AGENTS\.md|CLAUDE\.md|\.claude\/|\.opencode\/)/, jobs: ['static'] },
-  // Any other Markdown and docs/: nothing to build or test.
-  { test: /(^docs\/|\.md$)/, jobs: [] },
+  // Any other Markdown (any case: VISION.MD) and docs/: nothing to build or test.
+  { test: /(^docs\/|\.md$)/i, jobs: [] },
 
   // The Android project is the Android workflow's (android.yml), not this one's.
   { test: /^apps\/android\//, jobs: [] },
@@ -69,8 +69,9 @@ export const RULES = [
   { test: /^games\/solitaire\//, jobs: [...CODE, 'e2e-solitaire', 'e2e-solitaire-play', 'e2e-shell'] },
   { test: /^games\//, jobs: [...CODE, ...E2E] },
 
-  // The web app and the shared game packages: every browser suite.
-  { test: /^(apps\/web|packages)\//, jobs: [...CODE, ...E2E] },
+  // The web app and the shared game packages: every browser suite, and the database tier, which
+  // runs the players end to end against the real API (#142).
+  { test: /^(apps\/web|packages)\//, jobs: [...CODE, 'db', ...E2E] },
 ];
 
 /**

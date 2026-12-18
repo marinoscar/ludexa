@@ -7,6 +7,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-18
+
+### Changed
+
+- **Sign in to play** (epic #134, [decision](docs/decisions/sign-in-required.md)). Ludexa is for invited players only. A device that has never signed in shows only the sign-in screen, on the web and in the Android app. After one sign-in it plays offline.
+- **Sessions last 365 days, renewed by use.** A player who opens Ludexa online at least once a year never signs in again. When a session ends, the next library visit asks to sign in again. A game in progress is never interrupted, and nothing on the device is deleted.
+- **Each player is their own account.** Their stats, saves and achievements belong to it and follow them to every device. Settings → Account → **Switch player** hands a shared device to someone else.
+
+### Added
+
+- **Restore on sign-in** (#139): signing in on a new device brings the player's profiles, stats, saves and achievements before the library opens. **Skip and play now** is always offered.
+- **Android sign-in gate** (#140): the app's sign-in screen names the server it signs in to.
+- **Invitations** (#141): adding an address on Administration → Users & Allowlist emails an invitation; its link signs the player in and opens the library. Admin guide: [docs/runbooks/players.md](docs/runbooks/players.md) (invite, remove, reactivate).
+- `npm run e2e:players --workspace=web` (#142): the whole path against the real API and database in a headful browser, on two devices. CI runs it in the database tier.
+
+### Upgrade notes
+
+- **Invite every player before you deploy**, including yourself if you play: Administration → Users & Allowlist → Allowlist. The address in `INITIAL_ADMIN_EMAIL` can always sign in.
+- **Set up email** (Administration → Email) so invitations are sent. Without it, players are allowed but get no email.
+- No new environment variables. The 365-day lifetime is a product rule in code; the `app.session-lifetime.compose.yml` overlay already sets `JWT_REFRESH_TTL_DAYS` and `DEVICE_PAT_EXPIRY_DAYS` to 365 on the API container ([deploy.md, "Session settings"](docs/runbooks/deploy.md#session-settings-365-days)).
+- Progress already on a device is kept. The first player to sign in there takes over the guest profile's games.
+
+## [0.3.0] - 2026-12-18
+
+### Added
+
+- **`ludexa retro pack`** (#145): builds the Retro Adventure import file from your own copy of the PrinceJS game files, on your computer. Import it in the game (Settings → Game files) to play the original campaign offline. The library card then shows the pack's title, for example "Prince of Persia". Nothing is uploaded.
+
+### Fixed
+
+- **Retro Adventure import accepts the original game's MP3 sounds** (#145). It required the practice pack's WAV names, so a real pack was refused although the engine plays MP3.
+
 ## [0.2.1] - 2026-12-18
 
 ### Fixed

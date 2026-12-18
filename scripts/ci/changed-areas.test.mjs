@@ -8,6 +8,11 @@ test('docs only runs nothing', () => {
   assert.deepEqual(on(classify(['README.md', 'docs/testing/offline-acceptance.md', 'games/solitaire/README.md'])), []);
 });
 
+test('Markdown in any case is docs (VISION.MD)', () => {
+  assert.deepEqual(on(classify(['VISION.MD', 'docs/decisions/sign-in-required.md'])), []);
+  assert.deepEqual(on(classify(['AGENTS.md', 'VISION.MD'])), ['static']);
+});
+
 test('the agent rules run the static job only', () => {
   assert.deepEqual(on(classify(['AGENTS.md'])), ['static']);
 });
@@ -29,8 +34,8 @@ test('a Retro Adventure change runs its shards and the shell, not Solitaire', ()
   assert.deepEqual(on(classify(['games/retro-adventure/src/view.ts'])), ['build', 'e2e-retro-library', 'e2e-retro-runtime', 'e2e-shell', 'static', 'unit']);
 });
 
-test('the web app runs every browser suite but not the database', () => {
-  assert.deepEqual(on(classify(['apps/web/src/routes.tsx'])), JOBS.filter((j) => j !== 'db').sort());
+test('the web app runs every browser suite and the database tier (the players e2e, #142)', () => {
+  assert.deepEqual(on(classify(['apps/web/src/routes.tsx'])), [...JOBS].sort());
 });
 
 test('an Android-only change runs nothing here', () => {
