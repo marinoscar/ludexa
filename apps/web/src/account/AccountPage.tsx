@@ -9,7 +9,8 @@ import { readDeviceAccount, useBackupView, writeDeviceAccount, type DeviceAccoun
 import { bindPlayer } from '../services/players';
 import { useProfiles } from '../services/profiles';
 import { endDeviceBackup, startSyncRuntime } from '../sync/runtime';
-import { BackupStatus, Card, PlayerProfiles } from './BackupCards';
+import { BackupStatus, Card, PlayerProfiles, Restoring } from './BackupCards';
+import { needsRestore, restorePlayer } from './restore';
 
 /**
  * Where to go once this device is signed in (`/account?next=/`, from the
@@ -183,8 +184,19 @@ export function AccountPage(): ReactElement {
     if (account !== undefined) setDeviceAccount(account);
   }, [account]);
 
+  const [restoring, setRestoring] = useState<{ readonly account: DeviceAccount; skip(): void } | null>(null);
+
   const adoptAccount = useCallback(
     async (next: DeviceAccount) => {
+      // First sign-in of this account here (#139): its backup comes down before the library opens.
+      if (await needsRestore(store, next).catch(() => false)) {
+        const restore = restorePlayer(store, next);
+        setRestoring({ account: next, skip: restore.skip });
+        await restore.done;
+        setRestoring(null);
+        setDeviceAccount(next);
+        return;
+      }
       // The account's profiles first (#138), so its first backup already holds them.
       await bindPlayer(store, next).catch(() => undefined);
       await writeDeviceAccount(store, next).catch(() => undefined);
@@ -216,9 +228,12 @@ export function AccountPage(): ReactElement {
   }, [isLoading, signedInId, deviceKey, store]);
 
   let body: ReactElement;
-  if (isLoading || deviceAccount === undefined) body = <CircularProgress aria-label="Checking your sign-in" />;
+  if (restoring) body = <Restoring name={restoring.account.displayName ?? 'your account'} onSkip={restoring.skip} />;
+  else if (isLoading || deviceAccount === undefined) body = <CircularProgress aria-label="Checking your sign-in" />;
   else if (!user) body = deviceAccount ? <SessionEnded account={deviceAccount} /> : <SignedOut />;
-  else if (deviceAccount && deviceAccount.accountId !== user.id)
+  // Signed in, and the device about to play as the account (or deciding whether to restore first).
+  else if (deviceAccount === null) body = <CircularProgress aria-label="Getting ready to play" />;
+  else if (deviceAccount.accountId !== user.id)
     body = <SwitchAccount user={user} previous={deviceAccount} onUse={() => void adoptAccount(deviceAccountOf(user))} />;
   else if (switching) body = <SwitchPlayer user={user} />;
   else body = <SignedIn user={user} />;

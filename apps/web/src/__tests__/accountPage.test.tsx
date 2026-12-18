@@ -271,3 +271,26 @@ describe('from the sign-in screen (#137)', () => {
     expect(router.state.location.pathname).toBe('/account');
   });
 });
+
+describe('a first sign-in on this device (#139)', () => {
+  it('shows the download of the player’s games with a Skip that plays now', async () => {
+    const store = await freshStore({ signedIn: false });
+    serveFor('account-a');
+    // The pull never answers: the download is still going when the player skips.
+    const served = globalThis.fetch as unknown as (url: string, init?: RequestInit) => Promise<Response>;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init?: RequestInit) => (new URL(String(url), 'http://localhost').pathname === '/api/sync/pull' ? new Promise<Response>(() => undefined) : served(url, init))),
+    );
+    const user = userEvent.setup();
+    const { router } = renderAccount(auth(userA), '/account?next=%2F');
+    expect(await screen.findByText('Bringing Player A’s games, stats and achievements to this device.'.replace('’', "'"))).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: "Getting Player A's games" })).toBeInTheDocument();
+    // Not playing as the account yet: the sign-in screen would still show.
+    expect(await store.getSyncMeta(DEVICE_ACCOUNT_KEY)).toBeUndefined();
+    await user.click(screen.getByRole('button', { name: 'Skip and play now' }));
+    expect(await screen.findByText('The library')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/');
+    expect(await store.getSyncMeta(DEVICE_ACCOUNT_KEY)).toEqual({ accountId: 'account-a', displayName: 'Player A' });
+  });
+});

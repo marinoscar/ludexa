@@ -1,7 +1,7 @@
 // The backup cards Settings → Account shows on the web and in the Android app
 // (docs/accounts.md): the backup status with "Sync now", and the player's
 // profiles, all backed up to their account (#138). They read no session.
-import { Button, Chip, Paper, Stack, Typography } from '@mui/material';
+import { Box, Button, Chip, LinearProgress, Paper, Stack, Typography } from '@mui/material';
 import type { SyncStatus } from '@ludexa/cloud-sync';
 import { useState, type ReactElement, type ReactNode } from 'react';
 
@@ -79,6 +79,29 @@ export function PlayerProfiles(): ReactElement {
             </Stack>
           </Paper>
         ))}
+      </Stack>
+    </Card>
+  );
+}
+
+/**
+ * The download of a player's games on a first sign-in (#139): progress and a
+ * Skip that plays now while the download goes on in the background.
+ */
+export function Restoring({ name, onSkip }: { name: string; onSkip(): void }): ReactElement {
+  return (
+    <Card id="account-restoring" title="Getting your games">
+      <Stack spacing={2} sx={{ alignItems: 'stretch' }}>
+        <Typography>Bringing {name}&apos;s games, stats and achievements to this device.</Typography>
+        <LinearProgress aria-label={`Getting ${name}'s games`} />
+        <Typography variant="body2" color="text.secondary">
+          You can play now: anything still coming shows up in Profiles when it arrives.
+        </Typography>
+        <Box>
+          <Button variant="outlined" sx={{ minHeight: 48 }} onClick={onSkip}>
+            Skip and play now
+          </Button>
+        </Box>
       </Stack>
     </Card>
   );

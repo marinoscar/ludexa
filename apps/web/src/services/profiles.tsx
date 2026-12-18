@@ -61,7 +61,7 @@ async function readProfiles(store: LocalStore, account: DeviceAccount | null | u
 export function ProfilesProvider({ children, fallback = null }: { children: ReactNode; fallback?: ReactNode }): ReactElement {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [dataVersion, setDataVersion] = useState(0);
-  const { account } = useBackupView();
+  const { account, status } = useBackupView();
   const accountId = account === undefined ? undefined : (account?.accountId ?? null);
   // A page that saves on unmount (the play page's final flush) can resolve after the whole
   // provider is gone (the app closing, a test's cleanup): its late `touch` or `reload` is
@@ -93,6 +93,14 @@ export function ProfilesProvider({ children, fallback = null }: { children: Reac
     const next = await readProfiles(loaded.store, account, activeId ?? loaded.activeId);
     if (mounted.current) setLoaded({ ...loaded, ...next });
   }, [loaded, account]);
+
+  // A backup run can bring the player's profiles down (a restore that went on after Skip, #139): re-read them.
+  const syncedAt = status?.lastSuccessAt;
+  const reloadRef = useRef(reload);
+  reloadRef.current = reload;
+  useEffect(() => {
+    if (syncedAt && accountId) void reloadRef.current().catch(() => undefined);
+  }, [syncedAt, accountId]);
 
   const value = useMemo<ProfilesValue | null>(() => {
     if (!loaded) return null;
