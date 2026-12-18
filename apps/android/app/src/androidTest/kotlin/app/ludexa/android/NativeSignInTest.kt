@@ -166,9 +166,10 @@ class NativeSignInTest {
             scenario.awaitTrue(scenario.text("Signs in to api.example.test."), timeoutMs = 10_000)
             assertTrue("nothing reached the server before the sign-in", api.requests.isEmpty())
             scenario.signIn()
-            scenario.awaitPlayableLibrary()
-            assertEquals("the token is stored natively", api.token, store.read()!!.token)
+            // Backup is reported on the account page, where the sign-in ends; then the library plays.
             scenario.awaitTrue(scenario.text("Backup is on."), timeoutMs = 15_000)
+            assertEquals("the token is stored natively", api.token, store.read()!!.token)
+            scenario.awaitPlayableLibrary()
 
             // Not in the WebView's storage, cookies or the page's data.
             val pageData = jsString(

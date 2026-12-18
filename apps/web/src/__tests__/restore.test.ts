@@ -2,7 +2,7 @@
 // device plays as it; Skip plays at once; a failure never blocks.
 import 'fake-indexeddb/auto';
 
-import { PROFILE_ACCOUNTS_KEY, type SyncStatus } from '@ludexa/cloud-sync';
+import { PROFILE_ACCOUNTS_KEY, syncMetaKeys, type SyncStatus } from '@ludexa/cloud-sync';
 import { createDexieStore, type DexieLocalStore } from '@ludexa/local-storage';
 
 import { needsRestore, restorePlayer } from '../account/restore';
@@ -42,10 +42,16 @@ function fakeStart(local: DexieLocalStore, outcome: SyncStatus['state'] = 'idle'
 afterEach(() => resetBackupView());
 
 describe('restore on a first sign-in', () => {
-  it('is needed only while the account has no profile on this device', async () => {
+  it('is needed until this device completes a backup sync for the account; a profile made here does not count', async () => {
     const local = store();
     expect(await needsRestore(local, playerA)).toBe(true);
+    // Something played as the account first (the profiles provider, a race at sign-in): still needed.
     await bindPlayer(local, playerA);
+    expect(await needsRestore(local, playerA)).toBe(true);
+    // Another account's completed sync is not this account's.
+    await local.setSyncMeta(syncMetaKeys('account-b').lastSuccessAt, '2026-12-18T10:00:00.000Z');
+    expect(await needsRestore(local, playerA)).toBe(true);
+    await local.setSyncMeta(syncMetaKeys(playerA.accountId).lastSuccessAt, '2026-12-18T10:00:00.000Z');
     expect(await needsRestore(local, playerA)).toBe(false);
   });
 

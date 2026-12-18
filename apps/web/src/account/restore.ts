@@ -1,14 +1,15 @@
 // Restore on a first sign-in (#139, docs/accounts.md, "Players"). When a player
-// signs in on a device where their account has no profile yet, the device
+// signs in on a device that has never completed a backup sync for their account, the device
 // first downloads what the account already holds (saves of finished games,
 // stats, achievements and settings), so the library opens with them. Skip plays
 // at once: the download goes on in the background and the player's restored
 // profiles appear when it ends. A failure never blocks: the device plays and
 // backup tries again later, quietly.
+import { syncMetaKeys } from '@ludexa/cloud-sync';
 import type { LocalStore } from '@ludexa/local-storage';
 
 import { writeDeviceAccount, type DeviceAccount } from '../services/backup';
-import { bindPlayer, profileOwners } from '../services/players';
+import { bindPlayer } from '../services/players';
 import { startSyncRuntime, type StartSyncOptions, type SyncRuntime } from '../sync/runtime';
 
 export type RestoreOutcome = 'restored' | 'skipped' | 'failed';
@@ -20,10 +21,16 @@ export interface Restore {
   skip(): void;
 }
 
-/** Whether signing in as `account` here needs a restore first: the account has no profile on this device. */
+/**
+ * Whether signing in as `account` here needs a restore first: this device has
+ * never completed a backup sync for the account. A profile of the account
+ * that exists here does not count: one is created locally as soon as anything
+ * plays as the account (the profiles provider, a race at sign-in), and it
+ * must not make the device skip the player's backup.
+ */
 export async function needsRestore(store: LocalStore, account: DeviceAccount): Promise<boolean> {
-  const owners = await profileOwners(store);
-  return !Object.values(owners).includes(account.accountId);
+  const lastSuccessAt = await store.getSyncMeta(syncMetaKeys(account.accountId).lastSuccessAt);
+  return typeof lastSuccessAt !== 'string';
 }
 
 /**

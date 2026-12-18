@@ -634,7 +634,9 @@ try {
     b.on('pageerror', (e) => errors.push(String(e)));
     await b.goto(`${server.base}/games/retro-adventure`);
     await b.getByRole('button', { name: 'Retro Adventure settings' }).click();
-    check((await b.locator('[data-pad-status]').getAttribute('data-pad-status')) === 'unsupported', 'without the Gamepad API the settings say controllers cannot be used here');
+    // The settings read the device's support after they open: wait for it rather than read the first render.
+    const unsupported = await b.locator('[data-pad-status="unsupported"]').waitFor({ timeout: 5000 }).then(() => true, () => false);
+    check(unsupported, `without the Gamepad API the settings say controllers cannot be used here (${await b.locator('[data-pad-status]').getAttribute('data-pad-status')})`);
     await b.goto(`${server.base}/play/retro-adventure`);
     check(await b.locator('[data-adventure-stage] canvas').waitFor({ timeout: 60000 }).then(() => true, () => false), 'and the game still starts');
     await bare.close();
