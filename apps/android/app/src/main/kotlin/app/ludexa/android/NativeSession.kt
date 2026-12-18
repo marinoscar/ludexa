@@ -80,10 +80,10 @@ class NativeSession(
     /** The poll interval the server asked for (RFC 8628), for [BridgeDispatcher]. */
     val pollIntervalMs: Long get() = pending?.intervalMs ?: DEFAULT_POLL_MS
 
-    @Synchronized
     /** The server this app signs in to (built in, `ludexa android build --api-url`), or `null` when the build has none. */
     val server: String? get() = origin?.toString()
 
+    @Synchronized
     fun state(): SessionState {
         if (origin == null) return SessionState.Unavailable
         val now = clock()
