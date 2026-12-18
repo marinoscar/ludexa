@@ -1,6 +1,9 @@
 name: CI
 
-# Parallel jobs (#125). Every check runs on every pull request; the wall-clock time is the slowest
+# Parallel jobs (#125), and only the ones a change needs (#132): the `changes` job maps the changed
+# files to jobs (scripts/ci/changed-areas.mjs; an unknown path, CI itself or the lockfile runs
+# everything). A job that is not needed is skipped, which reports as success, so every check name
+# still reports; an e2e shard that is not needed runs no step. The wall-clock time is the slowest
 # job, not the sum of all of them. A push runs CI only on main: a branch with a pull request is
 # already checked by its pull_request run (a push trigger on 'epic/**' also matched every child
 # issue branch, so each push ran twice).
@@ -35,8 +38,61 @@ env:
   NODE_PATH: ${{ github.workspace }}/../pw/node_modules
 
 jobs:
+  changes:
+    name: Which jobs this change needs
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      static: ${{ steps.areas.outputs.static }}
+      unit: ${{ steps.areas.outputs.unit }}
+      build: ${{ steps.areas.outputs.build }}
+      db: ${{ steps.areas.outputs.db }}
+      e2e-retro-library: ${{ steps.areas.outputs.e2e-retro-library }}
+      e2e-retro-runtime: ${{ steps.areas.outputs.e2e-retro-runtime }}
+      e2e-solitaire: ${{ steps.areas.outputs.e2e-solitaire }}
+      e2e-solitaire-play: ${{ steps.areas.outputs.e2e-solitaire-play }}
+      e2e-shell: ${{ steps.areas.outputs.e2e-shell }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: scripts/ci
+      - id: areas
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          files="$RUNNER_TEMP/changed.txt"
+          if [ "$EVENT" = pull_request ]; then
+            # Up to 3000 files; a bigger pull request falls back to everything.
+            for page in $(seq 1 30); do
+              n=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100&page=$page" --jq '.[].filename' | tee -a "$files" | wc -l)
+              [ "$n" -lt 100 ] && break
+            done
+            [ "$(wc -l < "$files")" -lt 3000 ] || rm -f "$files"
+          elif [ "$EVENT" = push ] && [ -n "$BEFORE" ] && [ "${BEFORE//0/}" != "" ]; then
+            # The compare API lists at most 300 files; at that size, run everything.
+            gh api "repos/$GITHUB_REPOSITORY/compare/$BEFORE...$AFTER" --jq '.files[].filename' > "$files" || rm -f "$files"
+            [ ! -f "$files" ] || [ "$(wc -l < "$files")" -lt 300 ] || rm -f "$files"
+          fi
+          if [ -f "$files" ]; then
+            echo "Changed files:"; cat "$files"
+            node scripts/ci/changed-areas.mjs < "$files" | tee -a "$GITHUB_OUTPUT"
+          else
+            node scripts/ci/changed-areas.mjs --all | tee -a "$GITHUB_OUTPUT"
+          fi
+          { echo "| Job | Runs |"; echo "|---|---|"; sed -E 's/^(.*)=(.*)$/| \1 | \2 |/' <(grep '=' "$GITHUB_OUTPUT"); } >> "$GITHUB_STEP_SUMMARY"
+
   static:
     name: Agents, rights, platform, typecheck, lint
+    needs: changes
+    if: needs.changes.outputs.static == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -58,6 +114,8 @@ jobs:
 
   unit:
     name: Unit tests
+    needs: changes
+    if: needs.changes.outputs.unit == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -69,6 +127,8 @@ jobs:
 
   build:
     name: Build and build-output checks
+    needs: changes
+    if: needs.changes.outputs.build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -91,6 +151,8 @@ jobs:
 
   db:
     name: Database tier
+    needs: changes
+    if: needs.changes.outputs.db == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -131,6 +193,7 @@ jobs:
   # production build (vite preview or dist/), the others against the dev server.
   e2e:
     name: e2e (${{ matrix.shard }})
+    needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -145,14 +208,17 @@ jobs:
               retro-library   npm run e2e:retro-adventure --workspace=web
           # Retro Adventure's legacy runtime under the Android CSP: disposal (#80, INT-02), the
           # practice pack end to end (#78), the keyboard source (IN-01, #86), touch (IN-02, #87).
-          # Solitaire's board, play (#23), settings (#26) and statistics (#27).
-          - shard: retro-runtime-solitaire
+          - shard: retro-runtime
             build: false
             suites: |
               retro-disposal      xvfb-run -a -s "-screen 0 1920x1080x24" node games/retro-adventure/e2e/disposal.e2e.mjs
               retro-practice      xvfb-run -a -s "-screen 0 1920x1080x24" node games/retro-adventure/e2e/play.e2e.mjs
               retro-keyboard      xvfb-run -a -s "-screen 0 1920x1080x24" node games/retro-adventure/e2e/keyboard.e2e.mjs
               retro-touch         xvfb-run -a -s "-screen 0 1920x1080x24" node games/retro-adventure/e2e/touch.e2e.mjs
+          # Solitaire's board, settings (#26) and statistics (#27).
+          - shard: solitaire
+            build: false
+            suites: |
               solitaire-board     npm run e2e:solitaire-board --workspace=web
               solitaire-settings  npm run e2e:solitaire-settings --workspace=web
               solitaire-stats     npm run e2e:solitaire-stats --workspace=web
@@ -163,7 +229,7 @@ jobs:
           # The game-first shell (every /api request refused and counted: must be zero), the PWA's
           # offline precache (#9, OFF-09, OFF-10, updates, installability), backup with a revoked
           # session (#13) and the native account, all against the production build.
-          - shard: shell-pwa-account
+          - shard: shell
             build: true
             suites: |
               shell           npm run e2e:shell --workspace=web
@@ -171,16 +237,29 @@ jobs:
               backup          npm run e2e:backup --workspace=web
               native-account  npm run e2e:native-account --workspace=web
     steps:
-      - uses: actions/checkout@v6
-      - uses: ./.github/actions/setup
+      - name: Needed by this change?
+        id: need
+        env:
+          OUTPUTS: ${{ toJSON(needs.changes.outputs) }}
+          SHARD: e2e-${{ matrix.shard }}
+        run: |
+          need=$(node -e 'console.log(JSON.parse(process.env.OUTPUTS)[process.env.SHARD] === "true")')
+          echo "run=$need" >> "$GITHUB_OUTPUT"
+          [ "$need" = true ] || echo "Not needed by this change: $SHARD skipped." >> "$GITHUB_STEP_SUMMARY"
+      - if: steps.need.outputs.run == 'true'
+        uses: actions/checkout@v6
+      - if: steps.need.outputs.run == 'true'
+        uses: ./.github/actions/setup
       - name: Install Playwright and Chromium (headful)
+        if: steps.need.outputs.run == 'true'
         run: |
           npm install --prefix "$GITHUB_WORKSPACE/../pw" --no-save --no-package-lock playwright@1.63.0
           "$GITHUB_WORKSPACE/../pw/node_modules/.bin/playwright" install --with-deps --no-shell chromium
       - name: Build the web app
-        if: matrix.build
+        if: steps.need.outputs.run == 'true' && matrix.build
         run: npm run build --workspace=web
       - name: Run the suites (headful, xvfb)
+        if: steps.need.outputs.run == 'true'
         env:
           SUITES: ${{ matrix.suites }}
         run: |
@@ -197,7 +276,7 @@ jobs:
           { echo "| Suite | Result | Time |"; echo "|---|---|---|"; cat "$RUNNER_TEMP/summary.md"; } >> "$GITHUB_STEP_SUMMARY"
           if [ ${#failed[@]} -gt 0 ]; then echo "::error::failed: ${failed[*]}"; exit 1; fi
       - name: Upload the evidence (screenshots)
-        if: always()
+        if: always() && steps.need.outputs.run == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: e2e-${{ matrix.shard }}

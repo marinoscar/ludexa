@@ -6,7 +6,7 @@ These tests prove the offline promise on every change that reaches the APK: a cl
 
 ## When it runs
 
-The `build` job runs on a pull request to `main` or `epic/**`, a push to `main` or a top-level `epic/*` branch, and by hand (`workflow_dispatch`), when any of these change: `apps/web/**`, `apps/android/**`, `games/**`, `packages/**`, `package.json`, `package-lock.json`, `scripts/ci/**`, the workflow itself. That covers web code, games, shared packages, assets (`apps/web/public`, bundled fonts through the lockfile), lockfiles and Android config.
+The `build` job runs on a pull request to `main` or `epic/**`, a push to `main` or a top-level `epic/*` branch, and by hand (`workflow_dispatch`), when any of these change: `apps/web/**`, `apps/android/**`, `games/**`, `packages/**`, `package.json`, `package-lock.json`, `scripts/ci/**`, the workflow itself, except files that never reach the APK (`**/*.md`, `**/*.test.ts(x)`, `**/*.spec.ts`, `apps/web/e2e/**`, `games/*/e2e/**`; #132). That covers web code, games, shared packages, assets (`apps/web/public`, bundled fonts through the lockfile), lockfiles and Android config.
 
 The emulator jobs (and the signed release pair only they use) run where a change reaches `main` or an epic integration branch: a pull request into `main`, a push to `main` or `epic/*`, and by hand (#125). A pull request into an epic branch runs `build` only: the APK still builds, its JVM tests and lint pass, and OFF-08 holds. Every device gate still blocks the merge to `main`.
 

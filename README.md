@@ -105,7 +105,7 @@ npm ci
 npm run prisma:generate --workspace=api   # the API's Prisma client
 ```
 
-The checks CI runs (`.github/workflows/ci.yml` runs them as parallel jobs, with the headful e2e suites sharded):
+The checks CI runs (`.github/workflows/ci.yml` runs them as parallel jobs, with the headful e2e suites sharded, and only the jobs a change needs: `scripts/ci/changed-areas.mjs` maps changed paths to jobs, and anything it does not recognise runs everything):
 
 ```bash
 npm run platform:check    # installed migrations, composed schema and infra fragments equal the packages'

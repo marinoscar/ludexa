@@ -1,7 +1,7 @@
 name: Node and dependencies
 description: >-
   Node 24 and the workspace's node_modules. node_modules is cached by the lockfile hash, so a
-  hit skips npm ci entirely (about 40 s saved per job); a miss runs npm ci as before.
+  hit skips npm ci entirely (about 40 s saved per job); a miss runs npm ci and saves the result.
 runs:
   using: composite
   steps:
@@ -9,8 +9,10 @@ runs:
       with:
         node-version: '24'
 
+    # Restored here and saved right after npm ci (not at job end), so the cache holds exactly what
+    # npm ci installed: never a job's generated files (the Prisma client, Vite's .vite) (#132).
     - id: modules
-      uses: actions/cache@v4
+      uses: actions/cache/restore@v4
       with:
         path: |
           node_modules
@@ -22,3 +24,14 @@ runs:
     - if: steps.modules.outputs.cache-hit != 'true'
       shell: bash
       run: npm ci --no-audit --no-fund
+
+    - if: steps.modules.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      continue-on-error: true
+      with:
+        path: |
+          node_modules
+          apps/*/node_modules
+          packages/*/node_modules
+          games/*/node_modules
+        key: ${{ steps.modules.outputs.cache-primary-key }}
