@@ -24,7 +24,6 @@
     "e2e:retro-adventure-menus": "xvfb-run -a -s \"-screen 0 1920x1080x24\" node e2e/retro-adventure-menus.e2e.mjs",
     "e2e:retro-adventure-screen": "xvfb-run -a -s \"-screen 0 1920x1080x24\" node e2e/retro-adventure-screen.e2e.mjs",
     "e2e:retro-adventure-training": "xvfb-run -a -s \"-screen 0 1920x1080x24\" node e2e/retro-adventure-training.e2e.mjs",
-    "e2e:retro-adventure-import": "xvfb-run -a -s \"-screen 0 1920x1080x24\" node e2e/retro-adventure-import.e2e.mjs",
     "e2e:retro-adventure-perf": "xvfb-run -a -s \"-screen 0 1920x1080x24\" node e2e/retro-adventure-perf.e2e.mjs",
     "e2e:game-packs": "xvfb-run -a -s \"-screen 0 1920x1080x24\" node e2e/game-packs.e2e.mjs",
     "e2e:pack-sync": "xvfb-run -a -s \"-screen 0 1920x1080x24\" node e2e/pack-sync.e2e.mjs"

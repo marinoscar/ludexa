@@ -13,13 +13,13 @@ describe('Retro Adventure in the library', () => {
     await freshStore();
     renderConsumer('/');
     const card = await screen.findByRole('article', { name: 'Retro Adventure' });
-    const line = await within(card).findByText('Practice levels included · Game files not imported');
+    const line = await within(card).findByText('Practice levels included · Game files not on this device yet');
     expect(line).toHaveAttribute('data-availability', 'needs-files');
     expect(within(card).queryByText(/offline ready/i)).toBeNull();
     expect(within(card).getByRole('link', { name: 'Play Retro Adventure' })).toHaveAttribute('href', expect.stringContaining('retro-adventure'));
     expect(within(card).getByRole('link', { name: 'About Retro Adventure' })).toHaveAttribute('href', '/games/retro-adventure');
-    // #96: the card offers the import, which opens the game's settings sheet on its page.
-    expect(within(card).getByRole('link', { name: 'Import your game files' })).toHaveAttribute('href', '/games/retro-adventure?settings=open');
+    // #166: there is no import on the device; the server's game files download by themselves.
+    expect(within(card).queryByRole('link', { name: /import/i })).toBeNull();
   });
 
   it('gives the other games no availability line', async () => {
@@ -36,7 +36,7 @@ describe('Retro Adventure while the server pack downloads (#164)', () => {
     await freshStore();
     renderConsumer('/');
     const card = await screen.findByRole('article', { name: 'Retro Adventure' });
-    await within(card).findByText('Practice levels included · Game files not imported');
+    await within(card).findByText('Practice levels included · Game files not on this device yet');
     act(() => setPackPending('retro-adventure', true));
     const line = await within(card).findByText('Getting ready · downloading the game files');
     expect(line).toHaveAttribute('data-availability', 'getting-ready');
@@ -45,7 +45,7 @@ describe('Retro Adventure while the server pack downloads (#164)', () => {
       setPackPending('retro-adventure', false);
       notePackChanged();
     });
-    await within(card).findByText('Practice levels included · Game files not imported');
+    await within(card).findByText('Practice levels included · Game files not on this device yet');
     resetPackState();
   });
 });

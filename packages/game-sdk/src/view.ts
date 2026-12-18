@@ -214,7 +214,7 @@ export interface GamePackInstaller {
  * the card never claims more than `label` says. Data only: the shell shows it.
  */
 export interface GameAvailability {
-  /** One short line for the card, for example "Import your game files". */
+  /** One short line for an action the card offers, for example "Choose a deck". */
   readonly label: string;
   /** True when every mode plays with what is on this device. */
   readonly ready: boolean;

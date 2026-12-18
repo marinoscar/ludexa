@@ -39,7 +39,7 @@ const RUN = `${Date.now()}`;
 const OWNER = `owner-${RUN}@example.test`;
 const PLAYER = `player-a-${RUN}@example.test`;
 const BUCKET = 'ludexa-e2e';
-const NOT_IMPORTED = 'Practice levels included · Game files not imported';
+const NOT_IMPORTED = 'Practice levels included · Game files not on this device yet';
 
 const failures = [];
 const results = {};

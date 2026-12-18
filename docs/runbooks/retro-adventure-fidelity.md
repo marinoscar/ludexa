@@ -1,6 +1,6 @@
 # Retro Adventure: fidelity check on your own game files (FID-01, FID-02)
 
-Epic #75, issue #98. This checklist compares Retro Adventure, played from **your own imported game files**, with the original game you are licensed to play. Run it only on your own device or another private machine.
+Epic #75, issue #98. This checklist compares Retro Adventure, played from **your own game files** (uploaded on your server's Administration → Game packs), with the original game you are licensed to play. Run it only on your own device or another private machine.
 
 **Never put any of the following in an issue, a PR, CI or anywhere public:**
 - screenshots, recordings or bytes of the original game;
@@ -10,8 +10,8 @@ Record results as **text notes only**, in your words, with ✅ or ❌ and a shor
 
 ## Before you start
 
-1. Build or install Ludexa (APK or PWA). Turn on airplane mode.
-2. Settings → Game files → **Import your game files**: pick your pack `.zip`. The card should then say "Ready offline · your game files are on this device".
+1. Build or install Ludexa (APK or PWA).
+2. Upload your pack `.zip` on **Administration → Game packs** and open the library signed in, online, once. The card should then say "Prince of Persia · Ready offline on this device" (or your pack's title). Then turn on airplane mode.
 3. Start a **Classic** campaign. Keep a second, untouched copy of the original game next to it as the reference.
 
 ## FID-01: reference behaviours

@@ -116,7 +116,8 @@ A signed-in player's browser gets the server's packs by itself (#164). Nobody im
   - the server lists a pack the device does not have, or a changed one: download it, check its sha256 against the list, and hand it to the game, which validates it again and stores it;
   - the server lists none and the device holds a server pack: remove it.
 - **The card.** While a download runs, the card says "Getting ready · downloading the game files"; Play stays, because the bundled practice levels still play. Once the pack is stored, the card says, for example, "Prince of Persia · Ready offline on this device".
-- **Where it is stored.** In the game's own IndexedDB database (Retro Adventure: `ludexa-retro-adventure-packs`), marked as a server pack with its sha256. It is never in a save, a backup, an export or cloud sync. A server pack replaces a pack the player imported on that device; removal from the server never deletes an own import.
+- **Where it is stored.** In the game's own IndexedDB database (Retro Adventure: `ludexa-retro-adventure-packs`), marked as a server pack with its sha256. It is never in a save, a backup, an export or cloud sync. A server pack replaces a pack the player imported on that device before E04; removal from the server never deletes such an import.
+- **No import on the device** (#166). The game's settings sheet only says where its files are ("Not on this device yet", or "Ready offline" with the source); there is no file picker and the library card offers no import. The admin page is the one way in; `ludexa retro pack` builds the `.zip` to upload there.
 - **Offline.** A stored pack plays with no network, like everything else on the device.
 - **Android** (#165). The same pack sync runs in the app, but the server calls are native, because the WebView never reaches the network and never sees the device token (docs/accounts.md, "Android"):
   - `packs.list` lists the packs with the device token;

@@ -30,6 +30,6 @@ export const adventureManifest: GameManifest = {
   modes: ADVENTURE_MODES,
   offline: true,
   theme: adventureTheme,
-  description: 'A cinematic platformer of traps, gates and sword fights. Practice levels included; import your own game files for the campaign.',
+  description: 'A cinematic platformer of traps, gates and sword fights. Practice levels included; the campaign plays once your server has its game files.',
   minPlayers: 1,
 };
