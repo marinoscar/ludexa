@@ -14,11 +14,12 @@
 // exports, onboarding, android-app) enforces the `settings` slice's.
 import type { PlatformPermissionOptions } from '@marinoscar/platform-api/manifest';
 
+import { GAME_PACKS_PERMISSIONS } from '../game-packs/game-packs.permissions';
 import { NOTES_PERMISSIONS } from '../notes/notes.permissions';
 import { SYNC_PERMISSIONS } from '../sync/sync.permissions';
 import { enabledPermissionSlices } from './slices/manifest';
 
 export const PERMISSION_OPTIONS = {
   slices: ['identity', 'settings', 'jobs', 'nodes', 'user-data', ...enabledPermissionSlices()],
-  app: { permissions: [NOTES_PERMISSIONS, SYNC_PERMISSIONS] },
+  app: { permissions: [NOTES_PERMISSIONS, SYNC_PERMISSIONS, GAME_PACKS_PERMISSIONS] },
 } satisfies PlatformPermissionOptions;

@@ -1,0 +1,86 @@
+# Game packs on the server
+
+A **game pack** is a game's files (levels, graphics, sounds) in the pack format the game reads. Some games, Retro Adventure first, ship without their full game files. The server holds one pack per such game: an administrator adds it once, and every invited player's devices download it (#162–#165) and play it offline.
+
+Decision record: [docs/decisions/game-packs-on-server.md](decisions/game-packs-on-server.md) (epic #158). The pack format, the builder and the checks live in [`packages/game-packs`](../packages/game-packs/README.md), the same code `ludexa retro pack` runs.
+
+## Where it lives
+
+| What | Where |
+|---|---|
+| Admin routes `/api/admin/game-packs` | `apps/api/src/game-packs/game-packs.controller.ts` |
+| Adding, replacing, removing (the row and the stored files) | `apps/api/src/game-packs/game-packs.service.ts` |
+| The build job `game-packs.build` | `apps/api/src/game-packs/game-packs-build.job.ts` |
+| Fetching a Git or `.zip` address (egress guard) | `apps/api/src/game-packs/git-source.ts` |
+| Table `game_packs` | `apps/api/prisma/fragments/game-packs.prisma` |
+| Permissions `game_packs:read`, `game_packs:write` (administrators) | `apps/api/src/game-packs/game-packs.permissions.ts` |
+
+The module is mounted only with the storage slice: packs are kept in the deployment's object storage, under `game-packs/`.
+
+## How a pack gets onto the server
+
+1. The administrator gives a source: a **Git address** (and optionally a branch or tag), or an **uploaded `.zip`**.
+2. The server answers at once with the pack in `processing`, and queues `game-packs.build`.
+3. The job reads the source:
+   - a Git address is fetched as the host's own archive download (`<repo>/archive/<ref>.zip`); there is no `git` on the server;
+   - an upload was streamed to storage (`game-packs/sources/<id>.zip`) and is read back from there.
+4. It builds the pack with `@ludexa/game-packs` (same files, same bytes as `ludexa retro pack`), then checks the result with the device's own importer.
+5. A good pack is stored as `game-packs/packs/<id>/<sha256>.zip`. The row becomes `ready`, `contentVersion` goes up by one, and the previous pack file and the uploaded source are deleted.
+6. A refused source ends `failed` with a code. The last good pack, if any, stays served.
+
+Only one change runs at a time per game: while a pack is `processing`, adding or replacing it answers 409 `GAME_PACK_BUSY`.
+
+## Sources the server accepts
+
+| Source | Accepted |
+|---|---|
+| `https://github.com/<owner>/<repo>` | yes; ref optional (default branch) |
+| `https://gitlab.com/<group>/<repo>` | yes |
+| `https://codeberg.org/<owner>/<repo>` | yes |
+| Any `https://…/<file>.zip` | yes, fetched as is |
+| `http://…`, an address with a user name or token, another Git host | refused before anything is queued |
+| Uploaded `.zip` | yes, up to 256 MB |
+
+Every request, and every redirect, goes through the platform's egress guard: https only, the name resolved and every address checked (no private, loopback or link-local address), pinned to the checked address, with a 256 MB cap and a 2-minute deadline. A private repository is not supported: give the server a `.zip` instead.
+
+## Refusal codes
+
+The route answers `details.reason`; a build that fails stores `errorCode` on the pack, shown on the admin page.
+
+| Reason (HTTP) | When |
+|---|---|
+| `GAME_PACK_UNKNOWN_TYPE` (400) | No game takes a pack with that `typeId`. |
+| `GAME_PACK_BAD_SOURCE` (400), `details.code` | The address: `bad_url`, `not_https`, `credentials`, `unsupported_host`, `bad_ref`. |
+| `GAME_PACK_INVALID_UPLOAD` (400) | Not multipart, fields after the file, the file in another field, or no file. |
+| `GAME_PACK_TOO_LARGE` (413) | The upload is over 256 MB. |
+| `GAME_PACK_BUSY` (409) | A build of this game's pack is running. |
+| `GAME_PACK_SOURCE_GONE` (409) | Rebuild asked, but the pack came from an upload: upload it again. |
+| `GAME_PACK_NOT_FOUND` (404) | No such pack. |
+| `STORAGE_NOT_CONFIGURED` (503) | Set up object storage first (Administration → Storage). |
+
+| Build `errorCode` | Meaning |
+|---|---|
+| `private_address`, `unresolvable`, `not_https`, `too_many_redirects` | The guard refused the address or a redirect. |
+| `http_status`, `timeout`, `network`, `too_large` | The download failed. |
+| `bad_zip`, `zip_bomb`, `too_many_files` | The archive is unreadable or over the limits. |
+| `not_game_files`, `missing_required`, `bad_path`, `bad_type` | The archive is not this game's files, or holds a file the pack refuses. |
+| `import_<code>` | The built pack failed the device's importer (a bug: report it). |
+| `internal` | Anything else; the job is retried once. |
+
+## Routes
+
+All under `/api/admin/game-packs`, administrators only. Adding or replacing answers 202 with the pack.
+
+| Route | What it does |
+|---|---|
+| `GET /` | `{ packs, types }`: every pack, and the games that take one. |
+| `POST /` `{ typeId, title?, url, ref? }` | Add or replace from a Git or `.zip` address. |
+| `POST /upload` (multipart: `typeId`, `title?`, then the `.zip` in `file`) | Add or replace from an upload. Streamed to storage, never held in memory. |
+| `PUT /:id` `{ title?, url?, ref? }` | A title alone renames; anything else rebuilds from the (new or saved) address. |
+| `DELETE /:id` | Remove the pack and its files. |
+
+A pack's view never carries a storage key. Players get packs through their own route (#162), never through these.
+
+## Rights
+
+A pack holds whatever files the administrator gives the server. The server serves them only to signed-in, invited players. It never puts them in a backup sync, an export, a log or a public address. What may be shared, and with whom, is the deployment owner's responsibility: see the decision record. Tests use only the cleared fixture pack.

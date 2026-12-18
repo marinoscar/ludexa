@@ -8,8 +8,10 @@ import { RegistryFreezeService } from '@marinoscar/platform-api/core';
 
 import configuration from './config/configuration';
 import { DeviceSessionModule } from './device-session/device-session.module';
+import { GamePacksModule } from './game-packs/game-packs.module';
 import { NotesModule } from './notes/notes.module';
 import { PLATFORM_MODULES } from './platform/platform';
+import { isSliceEnabled } from './platform/slices/manifest';
 import { PrismaModule } from './prisma/prisma.service';
 import { SyncModule } from './sync/sync.module';
 
@@ -29,6 +31,8 @@ import { SyncModule } from './sync/sync.module';
     NotesModule,
     SyncModule,
     DeviceSessionModule,
+    // Game packs live in object storage (#161).
+    ...(isSliceEnabled('storage') ? [GamePacksModule] : []),
   ],
   providers: [
     { provide: APP_PIPE, useClass: ZodValidationPipe },

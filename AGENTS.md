@@ -66,6 +66,7 @@ Generated files are never hand-edited either: `apps/api/prisma/schema/` (`npm ru
 |---|---|
 | The platform's composition (every `forRoot()`, the host-port adapters, the seeded permissions) | `apps/api/src/platform/` |
 | Which optional platform slices are mounted (storage, email, notifications, sharing, AI, backup, exports, onboarding, Android, telemetry, software update) | `packages/shared/slices.json` `enabled` (read by the API and the web app); a slice is `apps/api/src/platform/<id>/` plus `apps/web/src/slices/<id>.tsx`; README, "Optional slices" |
+| Game packs on the server (admin routes, the `game-packs.build` job, the guarded Git/zip fetch, `game_packs`) | `apps/api/src/game-packs/`, `apps/api/prisma/fragments/game-packs.prisma`; [docs/game-packs.md](docs/game-packs.md) |
 | The sample feature (model, permission, settings namespace, job, Doctor check) | `apps/api/src/notes/`, `apps/api/prisma/fragments/notes.prisma` (the sharing slice's sample record: `apps/api/src/platform/sharing/documents/`, `prisma/fragments/documents.prisma`) |
 | The routes and the two settings registries | `apps/web/src/routes.tsx` (the consumer app, the entry) and `apps/web/src/account/AccountApp.tsx` (sign-in, account settings and administration, loaded lazily), `apps/web/src/config/` (the core's cards; an optional slice's cards and routes are in `apps/web/src/slices/<id>.tsx`); `apps/web/README.md` |
 | The CLI composition | `apps/cli/src/app.ts` |
