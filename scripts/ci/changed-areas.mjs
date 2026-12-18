@@ -42,8 +42,8 @@ export const RULES = [
   { test: /^(apps\/cli\/README\.md|docs\/runbooks\/deploy\.md)$/, jobs: ['build'] },
   // The agent rules: check:agents (static).
   { test: /^(AGENTS\.md|CLAUDE\.md|\.claude\/|\.opencode\/)/, jobs: ['static'] },
-  // Any other Markdown and docs/: nothing to build or test.
-  { test: /(^docs\/|\.md$)/, jobs: [] },
+  // Any other Markdown (any case: VISION.MD) and docs/: nothing to build or test.
+  { test: /(^docs\/|\.md$)/i, jobs: [] },
 
   // The Android project is the Android workflow's (android.yml), not this one's.
   { test: /^apps\/android\//, jobs: [] },

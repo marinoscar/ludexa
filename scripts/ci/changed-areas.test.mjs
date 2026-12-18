@@ -8,6 +8,11 @@ test('docs only runs nothing', () => {
   assert.deepEqual(on(classify(['README.md', 'docs/testing/offline-acceptance.md', 'games/solitaire/README.md'])), []);
 });
 
+test('Markdown in any case is docs (VISION.MD)', () => {
+  assert.deepEqual(on(classify(['VISION.MD', 'docs/decisions/sign-in-required.md'])), []);
+  assert.deepEqual(on(classify(['AGENTS.md', 'VISION.MD'])), ['static']);
+});
+
 test('the agent rules run the static job only', () => {
   assert.deepEqual(on(classify(['AGENTS.md'])), ['static']);
 });
