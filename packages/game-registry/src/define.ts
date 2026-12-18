@@ -38,6 +38,16 @@ export const gameManifestSchema = z.object({
     }),
   }),
   description: z.string().trim().min(1),
+  // #189: every game has a tile on the home page: inline SVG, bundled, nothing remote.
+  tile: z.object({
+    svg: z
+      .string()
+      .trim()
+      .startsWith('<svg', 'must be inline SVG markup')
+      .max(32_000)
+      .refine((svg) => !/(?:href|src)\s*=\s*["']\s*(?:https?:|\/\/)/i.test(svg), 'must not link to anything remote'),
+    alt: z.string().trim().min(1),
+  }),
   minPlayers: z.number().int().min(1).optional(),
 });
 

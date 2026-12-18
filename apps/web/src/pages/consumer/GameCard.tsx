@@ -9,6 +9,7 @@ import { usePackPending } from '../../packs/state';
 import { useProfiles } from '../../services/profiles';
 import { playPath } from '../../services/sessions';
 import { loadResultsSummary } from '../../services/statistics';
+import { GameTile } from './GameTile';
 import { useGameAvailability } from './useGameAvailability';
 
 /** The game's line for the active profile (#27: best score and current streak), read from local storage only; null until there is one. */
@@ -49,10 +50,8 @@ export function GameCard({ game }: { game: AnyGameModule }): ReactElement {
       variant="outlined"
       sx={{ bgcolor: c.surface, color: c.text, borderColor: c.divider, height: '100%', display: 'flex', flexDirection: 'column' }}
     >
-      <Box aria-hidden sx={{ height: 72, bgcolor: c.ground, borderBottom: `1px solid ${c.divider}`, display: 'flex', alignItems: 'center', px: 2 }}>
-        <Box sx={{ width: 40, height: 40, borderRadius: '12px', bgcolor: c.primary, color: c.onPrimary, display: 'grid', placeItems: 'center', fontWeight: 700, fontSize: 20 }}>
-          {name.charAt(0)}
-        </Box>
+      <Box sx={{ borderBottom: `1px solid ${c.divider}` }}>
+        <GameTile manifest={manifest} />
       </Box>
       <CardContent sx={{ flex: 1 }}>
         <Typography id={headingId} variant="h6" component="h3" sx={{ color: c.text }}>
