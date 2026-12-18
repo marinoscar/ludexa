@@ -62,10 +62,18 @@ class ServerPackTest {
             // The server comes back: the next try (the page's `online` event) downloads the pack.
             api.network = FakeApi.Network.UP
             scenario.js("window.dispatchEvent(new Event('online'))")
-            scenario.awaitTrue(
-                "(document.querySelector('article[data-game-id=\"retro-adventure\"] [data-availability]') || {}).dataset?.availability === 'ready'",
-                timeoutMs = 60_000,
-            )
+            try {
+                scenario.awaitTrue(
+                    "(document.querySelector('article[data-game-id=\"retro-adventure\"] [data-availability]') || {}).dataset?.availability === 'ready'",
+                    timeoutMs = 60_000,
+                )
+            } catch (failure: AssertionError) {
+                // Say why: what the fake server saw (paths only, never a header) and what the card says.
+                val seen = api.requests.joinToString { "${it.method} ${it.url.removePrefix(api.origin)}" }
+                val line = scenario.js("(document.querySelector('article[data-game-id=\"retro-adventure\"] [data-availability]') || {}).textContent || ''")
+                Acceptance.screenshot("server-pack-not-ready")
+                throw AssertionError("${failure.message}; requests: [$seen]; card: $line", failure)
+            }
             assertTrue("the pack was downloaded with the device token", api.requests.any { it.url.endsWith("/api/game-packs/$PACK_ID/download") && it.headers["Authorization"] == "Bearer ${api.token}" })
             Acceptance.screenshot("server-pack-ready")
 
