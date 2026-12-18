@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-18
+
+### Added
+
+- **Game packs on the server** (epic #158, [decision](docs/decisions/game-packs-on-server.md)). The owner adds a game's files once on **Administration → Game packs**, from a public Git address (GitHub, GitLab, Codeberg, or a direct `.zip` address) or an uploaded `.zip`. The server builds and checks the pack in the background, stores it in object storage, and serves it only to signed-in, invited players. Replace and Remove are on the same page. Admin guide: [docs/runbooks/game-packs.md](docs/runbooks/game-packs.md).
+- **Automatic download on every device** (#164, #165). A signed-in device downloads the server's packs by itself after the library shows, never during a game, and then plays them offline: in the browser and the PWA, and natively in the Android app (the WebView never sees the device token). A replaced pack updates on the next online visit; a removed one disappears. A failed download leaves the library usable and is tried again.
+- `npm run e2e:pack-sync --workspace=web` now also covers adding a pack from a Git address, and the Android emulator suite covers a server pack download (`ServerPackTest`).
+
+### Removed
+
+- **The per-device import** (#166). Retro Adventure's Settings → Game files only shows where the files are; the library card no longer offers an import. A pack a device imported before keeps playing until the server has a pack of that game, which replaces it. `ludexa retro pack` stays: it builds the `.zip` to upload.
+
+### Upgrade notes
+
+- **Set up object storage** (Administration → Storage) before adding a pack.
+- Then add each game's files once (Administration → Game packs). Players need do nothing: their devices download the pack the next time they open the library online.
+- No new environment variables. The update runs the `game_packs` migration (`ludexa deploy update` does it).
+
 ## [0.4.0] - 2026-12-18
 
 ### Changed
