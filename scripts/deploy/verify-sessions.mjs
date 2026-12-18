@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Verifies a deployment's session settings THROUGH ITS API (#16): the web
-// sign-in and the Android device sign-in both last 180 days.
+// sign-in and the Android device sign-in both last 365 days.
 //
 //   BASE_URL=https://<address> REFRESH_TOKEN=<refresh_token cookie value> \
 //     node scripts/deploy/verify-sessions.mjs
@@ -15,13 +15,13 @@
 //
 // Checks, each printed as ok/FAIL:
 //   1. POST /api/auth/refresh rotates the token and sets a refresh cookie with
-//      Max-Age 15552000 (180 days), Path=/api/auth, HttpOnly, SameSite=Lax.
+//      Max-Age 31536000 (365 days), Path=/api/auth, HttpOnly, SameSite=Lax.
 //   2. GET /api/auth/me answers with the new access token.
-//   3. GET /api/system-settings reports security.refreshTtlDays = 180.
+//   3. GET /api/system-settings reports security.refreshTtlDays = 365.
 //   4. The Android device flow (POST /api/auth/device/code with tokenType
 //      "pat", approved by this account, collected at /api/auth/device/token)
-//      issues a personal access token expiring 180 days from now, and
-//      POST /api/device-session/renew renews it to 180 days.
+//      issues a personal access token expiring 365 days from now, and
+//      POST /api/device-session/renew renews it to 365 days.
 //   5. The test sign-in route does not exist on the deployment (404).
 //   6. Failure path: a request without a token is refused (401), a made-up
 //      refresh token is refused (401).
@@ -35,7 +35,7 @@ if (!/^https?:\/\//.test(BASE) || REFRESH === '') {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const SESSION_DAYS = 180;
+const SESSION_DAYS = 365;
 const failures = [];
 const evidence = {};
 const check = (ok, message) => {
@@ -61,7 +61,7 @@ async function call(method, path, { token, cookie, body } = {}) {
   return { status: res.status, json, setCookie: res.headers.getSetCookie?.() ?? [] };
 }
 
-// 1. Refresh: rotation and the cookie's 180-day lifetime.
+// 1. Refresh: rotation and the cookie's 365-day lifetime.
 const refreshed = await call('POST', '/api/auth/refresh', { cookie: `refresh_token=${REFRESH}` });
 const access = refreshed.json?.data?.accessToken ?? refreshed.json?.accessToken;
 check(refreshed.status === 200 && typeof access === 'string', `refresh: POST /api/auth/refresh answers 200 with an access token (got ${refreshed.status})`);
@@ -83,7 +83,7 @@ if (typeof access === 'string') {
   evidence.security = security ?? null;
   check(settings.status === 200 && security?.refreshTtlDays === SESSION_DAYS, `settings: GET /api/system-settings reports security.refreshTtlDays = ${security?.refreshTtlDays} (status ${settings.status})`);
 
-  // 4. The Android device flow: a 180-day personal access token, renewed to 180 days.
+  // 4. The Android device flow: a 365-day personal access token, renewed to 365 days.
   const code = await call('POST', '/api/auth/device/code', { body: { clientInfo: { tokenType: 'pat', deviceName: 'Deploy check', platform: 'android' } } });
   const { deviceCode, userCode } = code.json?.data ?? {};
   check(code.status === 200 && Boolean(deviceCode), `device: POST /api/auth/device/code answers 200 (got ${code.status})`);

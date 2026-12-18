@@ -100,7 +100,7 @@ Then, once, in the browser ([deploy.md §3](../../docs/runbooks/deploy.md#3-afte
 3. Switch on the Database backup schedule, and click **Back up now** once.
 4. Administration → Doctor: no `fail`.
 
-Then run the checks in [deploy.md §4 Verify](../../docs/runbooks/deploy.md#4-verify): OFF-09 from a clean browser profile, and the 180-day session check.
+Then run the checks in [deploy.md §4 Verify](../../docs/runbooks/deploy.md#4-verify): OFF-09 from a clean browser profile, and the 365-day session check.
 
 **Later updates:**
 

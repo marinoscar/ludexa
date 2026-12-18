@@ -38,7 +38,7 @@ class NativeSessionTest {
         assertFalse(session.pollSignIn())
         val state = session.state() as SessionState.SignedIn
         assertEquals(SessionAccount("acct-a", "Player A"), state.account)
-        assertEquals(now + 180 * day, state.expiresAtMs)
+        assertEquals(now + 365 * day, state.expiresAtMs)
         assertEquals(api.token, store.read()!!.token)
     }
 
@@ -113,7 +113,7 @@ class NativeSessionTest {
         for (gap in listOf(30L, 179, 1, 120, 179, 60, 161)) {
             now += gap * day
             assertTrue(session.push(pushBody) is SyncCallResult.Ok)
-            assertEquals(now + 180 * day, (session.state() as SessionState.SignedIn).expiresAtMs)
+            assertEquals(now + 365 * day, (session.state() as SessionState.SignedIn).expiresAtMs)
         }
     }
 
@@ -129,9 +129,9 @@ class NativeSessionTest {
     }
 
     @Test
-    fun after180DaysUnusedTheSessionExpiresWithoutARequestAndKeepsTheAccount() {
+    fun after365DaysUnusedTheSessionExpiresWithoutARequestAndKeepsTheAccount() {
         signIn()
-        now += 180 * day + 1
+        now += 365 * day + 1
         api.requests.clear()
         assertEquals(SessionState.Expired(SessionAccount("acct-a", "Player A")), session.state())
         assertEquals(SyncCallResult.Failed("unauthorized"), session.push(pushBody))

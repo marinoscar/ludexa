@@ -7,14 +7,14 @@ import { DeviceSessionService, NOT_A_DEVICE_SESSION, type DeviceSessionInfo } fr
 /**
  * `/api/device-session`: the Android app's sign-in (docs/accounts.md,
  * "Android"). The app holds a device-flow personal access token natively and
- * calls this when online to keep its 180-day session alive.
+ * calls this when online to keep its 365-day session alive.
  */
 @ApiTags('Device session')
 @Controller('device-session')
 export class DeviceSessionController {
   constructor(private readonly sessions: DeviceSessionService) {}
 
-  /** Renews the calling device-flow PAT to 180 days from now; answers whose it is. */
+  /** Renews the calling device-flow PAT to 365 days from now; answers whose it is. */
   @Post('renew')
   @HttpCode(200)
   @Auth()
