@@ -190,8 +190,11 @@ try {
   // A new campaign inside the game: still exactly one canvas, and none left after leaving.
   await openGame();
   await page.getByRole('button', { name: /new game/i }).first().click();
-  const confirm = page.getByRole('dialog').getByRole('button', { name: /new game|start|yes|confirm/i });
-  if (await confirm.count()) await confirm.first().click();
+  // A campaign in progress is never ended without a yes (#93): the dialog asks first.
+  const confirm = page.getByRole('dialog').getByRole('button', { name: 'New game', exact: true });
+  check(await confirm.waitFor({ timeout: 5000 }).then(() => true, () => false), 'New game asks before it ends the campaign');
+  await confirm.click();
+  await page.getByRole('dialog').waitFor({ state: 'detached', timeout: 5000 });
   await page.locator('[data-adventure-stage] canvas').waitFor({ timeout: 60000 });
   await page.waitForTimeout(800);
   check((await page.locator('canvas').count()) === 1, 'New game leaves exactly one canvas');
@@ -248,7 +251,7 @@ try {
   check(details && /\/games\/retro-adventure/.test(page.url()), `Enter opens the game’s page (${page.url()}, h1: ${(await page.locator('h1').allTextContents()).join(' / ')})`);
   check(await tabTo(/^Retro Adventure settings$/), 'Tab reaches the game’s settings button');
   await page.keyboard.press('Enter');
-  const sheet = page.getByRole('dialog', { name: 'Retro Adventure controls' });
+  const sheet = page.getByRole('dialog', { name: 'Retro Adventure settings' });
   check(await sheet.waitFor({ timeout: 30000 }).then(() => true, () => false), 'Enter opens the controls sheet');
   check(await tabTo(/^Move right, key 1: Right arrow/, 30), 'Tab reaches the Move right key');
   await page.keyboard.press('Enter');
@@ -580,7 +583,7 @@ try {
     // The game's page: remap Jump, and the controls test (no campaign).
     await g.goto(`${server.base}/games/retro-adventure`);
     await g.getByRole('button', { name: 'Retro Adventure settings' }).click();
-    const sheet = g.getByRole('dialog', { name: 'Retro Adventure controls' });
+    const sheet = g.getByRole('dialog', { name: 'Retro Adventure settings' });
     await sheet.waitFor({ timeout: 30000 });
     await pad([]);
     await sheet.locator('[data-pad-status="connected"]').waitFor({ timeout: 5000 });

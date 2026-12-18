@@ -4,7 +4,7 @@
  * controls (#88, `touch.layout`, `touch.physicalInput`), the controller (#89,
  * `gamepad.bindings`, `gamepad.deadZone`) and the controls test, which needs no
  * campaign; the modes (#90: Relaxed's guard strength, Practice's level).
- * #93 adds sound and display.
+ * #93 adds sound and display (`sound.*`, `display.*`).
  */
 import type { GameSettingsViewProps } from '@ludexa/game-sdk';
 import { useState, type ReactElement } from 'react';
@@ -14,6 +14,8 @@ import { ControlsEditor } from './ControlsEditor';
 import { ControlsTest } from './ControlsTest';
 import { GamepadSettings } from './GamepadSettings';
 import { ModeSettings } from './ModeSettings';
+import { SoundDisplaySettings } from './SoundDisplaySettings';
+import { usePresentation } from './usePresentation';
 import { usePadSettings } from './usePadSettings';
 import { parsePhysicalChoice, PHYSICAL_INPUT_SETTING, TouchSettings, type PhysicalInputChoice } from './TouchSettings';
 
@@ -34,6 +36,7 @@ export function AdventureSettingsView({ settings, theme, manifest, onClose }: Ga
     void settings.set(PHYSICAL_INPUT_SETTING, next);
   };
   const pad = usePadSettings(settings);
+  const pres = usePresentation(settings);
   const [testing, setTesting] = useState(false);
   const c = theme.colors;
   const change = (next: KeyBindings) => {
@@ -49,7 +52,7 @@ export function AdventureSettingsView({ settings, theme, manifest, onClose }: Ga
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
         <h2 id="adventure-settings-heading" style={{ margin: 0, fontSize: 20 }}>
-          {manifest.name} controls
+          {manifest.name} settings
         </h2>
         <button type="button" onClick={onClose} style={{ minHeight: 44, padding: '0 16px', borderRadius: 8, border: 0, background: c.primary, color: c.onPrimary, font: 'inherit' }}>
           Close
@@ -75,6 +78,8 @@ export function AdventureSettingsView({ settings, theme, manifest, onClose }: Ga
       </div>
       <hr style={{ border: 0, borderTop: `1px solid ${c.divider}`, margin: '16px 0' }} />
       <ModeSettings settings={settings} theme={theme} />
+      <hr style={{ border: 0, borderTop: `1px solid ${c.divider}`, margin: '16px 0' }} />
+      <SoundDisplaySettings value={pres.value} onChange={pres.change} deviceReducedMotion={pres.deviceReducedMotion} theme={theme} />
     </section>
   );
 }

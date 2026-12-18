@@ -59,7 +59,8 @@ function GameRunner({ game }: { game: AnyGameModule }): ReactElement {
   const [next, setNext] = useState<NextRound>({});
   /** A brief, neutral line about the attempt the player just ended without a win (#24). */
   const [ended, setEnded] = useState<string | null>(null);
-  const [confirming, setConfirming] = useState(false);
+  /** The question the New game dialog asks, or null when it is closed. */
+  const [confirming, setConfirming] = useState<string | null>(null);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [snapshot, setSnapshot] = useState<SessionSnapshot<unknown, unknown> | null>(null);
   const [storageFailed, setStorageFailed] = useState(false);
@@ -178,13 +179,29 @@ function GameRunner({ game }: { game: AnyGameModule }): ReactElement {
     setRound((r) => r + 1);
   };
 
-  /** The header's New game: asks first when ending this game would count as not won. */
+  /**
+   * The header's New game: asks first when the game in progress would be lost, in the
+   * game's own words (`newGameQuestion`, #93), or when ending it would count as not won.
+   */
   const askNewGame = () => {
     const snap = loaded?.session.controller.getSnapshot();
-    const counts = snap && snap.state !== null && snap.status !== 'finished' && (game.abandonResult?.(snap.state) ?? null) !== null;
-    if (counts) setConfirming(true);
+    const inProgress = snap && snap.state !== null && snap.status !== 'finished' && snap.status !== 'abandoned';
+    const question = inProgress ? (game.newGameQuestion?.(snap.state) ?? null) : null;
+    const counts = inProgress && (game.abandonResult?.(snap.state) ?? null) !== null;
+    if (question) setConfirming(question);
+    else if (counts) setConfirming('Start a new game? This game will count as a loss.');
     else void newGame();
   };
+
+  // The game's page asked for a new game and the player already confirmed it there (#93):
+  // end the saved one once it is open, and drop the request from the address.
+  const freshAsked = params.get('new') === '1';
+  useEffect(() => {
+    if (!freshAsked || !loaded || !requested) return;
+    navigate(playPath(manifest.id, requested), { replace: true });
+    void newGame();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [freshAsked, loaded]);
 
   const pastResults = async () => {
     const current = loaded?.session.controller.getSnapshot().sessionId;
@@ -229,17 +246,17 @@ function GameRunner({ game }: { game: AnyGameModule }): ReactElement {
           {STORAGE_FAILURE_NOTICE} You can keep playing.
         </Alert>
       )}
-      <Dialog open={confirming} onClose={() => setConfirming(false)} aria-labelledby="new-game-title">
-        <DialogTitle id="new-game-title">Start a new game? This game will count as a loss.</DialogTitle>
+      <Dialog open={confirming !== null} onClose={() => setConfirming(null)} aria-labelledby="new-game-title">
+        <DialogTitle id="new-game-title">{confirming}</DialogTitle>
         <DialogActions>
-          <Button onClick={() => setConfirming(false)} sx={{ minHeight: 48 }}>
+          <Button onClick={() => setConfirming(null)} sx={{ minHeight: 48 }}>
             Keep playing
           </Button>
           <Button
             variant="contained"
             disableElevation
             onClick={() => {
-              setConfirming(false);
+              setConfirming(null);
               void newGame();
             }}
             sx={{ minHeight: 48 }}

@@ -31,7 +31,8 @@ function fakeMount() {
       },
       pause: () => (paused = true),
       resume: () => (paused = false),
-      restartLevel() {},
+      restartLevel: vi.fn(),
+      setAudio: vi.fn(),
       destroy() {
         s.destroyCalls += 1;
         destroyed = true;
@@ -173,8 +174,29 @@ describe('adventure runtime adapter', () => {
     const { runtime } = setup();
     await runtime.start(START);
     runtime.setViewport({ width: 800, height: 500 });
-    runtime.setAudio({ muted: true, volume: 3 });
-    expect(runtime.snapshot()).toMatchObject({ viewport: { width: 800, height: 500 }, audio: { muted: true, volume: 1 } });
+    runtime.setAudio({ muted: true, music: 3, effects: -1 });
+    expect(runtime.snapshot()).toMatchObject({ viewport: { width: 800, height: 500 }, audio: { muted: true, music: 1, effects: 0 } });
+  });
+});
+
+describe('sound, flashing and restart (#93)', () => {
+  it('passes the mix and the live flashing switch to each new session, and forwards a change and a restart', async () => {
+    const { runtime, sessions } = setup();
+    runtime.setAudio({ muted: false, music: 0.25, effects: 0.5 });
+    runtime.setReducedFlashing(true);
+    await runtime.start(START);
+    const s = sessions[0]!;
+    expect(s.options.audio).toEqual({ muted: false, music: 0.25, effects: 0.5 });
+    expect(s.options.reducedFlashing?.()).toBe(true);
+    runtime.setReducedFlashing(false);
+    expect(s.options.reducedFlashing?.()).toBe(false);
+    runtime.setAudio({ muted: true, music: 1, effects: 1 });
+    expect(s.setAudio).toHaveBeenLastCalledWith({ muted: true, music: 1, effects: 1 });
+    runtime.restartLevel();
+    expect(s.restartLevel).toHaveBeenCalledTimes(1);
+    runtime.destroy();
+    runtime.restartLevel();
+    expect(s.restartLevel).toHaveBeenCalledTimes(1);
   });
 });
 

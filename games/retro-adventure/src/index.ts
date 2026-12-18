@@ -8,7 +8,7 @@
 import type { GameModule } from '@ludexa/game-sdk';
 import { campaignEngine, type CampaignAction, type CampaignOptions, type CampaignResult, type CampaignState } from './campaign/engine';
 import { campaignOptions } from './campaign/mode-settings';
-import { campaignResumeLine } from './campaign/resume-line';
+import { campaignNewGameQuestion, campaignResumeLine } from './campaign/resume-line';
 import { adventureAvailability, noPersonalPack } from './content/availability';
 import { adventureManifest } from './manifest';
 
@@ -23,6 +23,8 @@ export const adventureModule: GameModule<CampaignState, CampaignAction, Campaign
   defaultOptions: (mode, settings) => campaignOptions(mode, settings),
   // Where Continue really starts: the start of the saved level (#91).
   resumeLine: campaignResumeLine,
+  // A campaign in progress is never ended without the player's yes (#93).
+  newGameQuestion: campaignNewGameQuestion,
   availability: () => adventureAvailability(noPersonalPack),
   loadView: () => import('./view/GameView'),
   loadSettingsView: () => import('./view/SettingsView'),

@@ -138,6 +138,13 @@ export interface GameModule<State = unknown, Action = unknown, Options = unknown
    */
   readonly abandonResult?: (state: State) => Result | null;
   /**
+   * The question the host's New game asks before it ends this game in progress (#93), for
+   * example "Start a new campaign? Your Classic campaign on level 4 ends.", or null when
+   * nothing would be lost. Optional: without it the host asks only when `abandonResult`
+   * would record a loss. Pure.
+   */
+  readonly newGameQuestion?: (state: State) => string | null;
+  /**
    * The view shows its own results screen when the game is finished (#24), so the host
    * shows no "Game over" bar of its own.
    */

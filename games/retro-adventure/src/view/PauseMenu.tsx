@@ -6,12 +6,16 @@
  * itself, and Esc resumes (unless the controls editor is waiting for a key,
  * which keeps Esc to cancel). Nothing here reaches the game while it is open:
  * the keyboard source only acts while the game is playing.
+ *
+ * Restart level and New campaign ask first, inside the menu (focus on the safe
+ * answer; Esc says no). No sign-in, sync or update prompt ever appears here.
  */
 import type { GameTheme, PersistStatus } from '@ludexa/game-sdk';
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactElement } from 'react';
 import type { KeyBindings } from '../input/bindings';
 import { ControlsEditor } from './ControlsEditor';
 import { GamepadSettings, type GamepadSettingsProps } from './GamepadSettings';
+import { SoundDisplaySettings, type SoundDisplaySettingsProps } from './SoundDisplaySettings';
 import { TouchSettings, type TouchSettingsProps } from './TouchSettings';
 
 export interface PauseMenuProps {
@@ -28,7 +32,17 @@ export interface PauseMenuProps {
   readonly saveStatus?: PersistStatus;
   /** Save, then leave only once the save is confirmed (#91); resolves false when it could not be saved. */
   readonly onSaveAndExit?: () => Promise<boolean>;
+  /** Sound and display (#93). */
+  readonly presentation?: Omit<SoundDisplaySettingsProps, 'theme'>;
+  /** Restart the level after the player confirms (#93); `restartNote` says what it costs. */
+  readonly onRestartLevel?: () => void;
+  readonly restartNote?: string;
+  /** End this campaign and start a new one after the player confirms `newCampaignQuestion` (#93). */
+  readonly onNewCampaign?: () => void;
+  readonly newCampaignQuestion?: string;
 }
+
+type Asking = 'restart' | 'new' | null;
 
 const SAVE_TEXT: Record<PersistStatus, string> = {
   saved: 'Progress saved. Continue starts again at the beginning of this level.',
@@ -38,10 +52,42 @@ const SAVE_TEXT: Record<PersistStatus, string> = {
 
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-export function PauseMenu({ theme, bindings, onBindingsChange, onResume, onExit, touch, gamepad, saveStatus, onSaveAndExit }: PauseMenuProps): ReactElement {
+export function PauseMenu({
+  theme,
+  bindings,
+  onBindingsChange,
+  onResume,
+  onExit,
+  touch,
+  gamepad,
+  saveStatus,
+  onSaveAndExit,
+  presentation,
+  onRestartLevel,
+  restartNote,
+  onNewCampaign,
+  newCampaignQuestion,
+}: PauseMenuProps): ReactElement {
   const resume = useRef<HTMLButtonElement>(null);
   const root = useRef<HTMLDivElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
   const [controls, setControls] = useState(false);
+  const [sound, setSound] = useState(false);
+  const [asking, setAsking] = useState<Asking>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  const ask = (what: Asking) => {
+    opener.current = document.activeElement as HTMLElement | null;
+    setAsking(what);
+  };
+  const stopAsking = () => {
+    setAsking(null);
+    // Back to the button that asked.
+    queueMicrotask(() => opener.current?.focus({ preventScroll: true }));
+  };
+  // The safe answer has focus when a question opens.
+  useEffect(() => {
+    if (asking) cancel.current?.focus({ preventScroll: true });
+  }, [asking]);
   const [leaving, setLeaving] = useState<'idle' | 'saving' | 'failed'>('idle');
   const c = theme.colors;
 
@@ -53,7 +99,9 @@ export function PauseMenu({ theme, bindings, onBindingsChange, onResume, onExit,
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
-      onResume();
+      // Esc answers an open question with No before it resumes.
+      if (asking) stopAsking();
+      else onResume();
       return;
     }
     if (event.key !== 'Tab' || !root.current) return;
@@ -92,6 +140,21 @@ export function PauseMenu({ theme, bindings, onBindingsChange, onResume, onExit,
           <button type="button" aria-expanded={controls} aria-controls="adventure-pause-controls" onClick={() => setControls((open) => !open)} style={button}>
             Controls
           </button>
+          {presentation && (
+            <button type="button" aria-expanded={sound} aria-controls="adventure-pause-sound" onClick={() => setSound((open) => !open)} style={button}>
+              Sound and display
+            </button>
+          )}
+          {onRestartLevel && (
+            <button type="button" aria-haspopup="dialog" onClick={() => ask('restart')} style={button}>
+              Restart level
+            </button>
+          )}
+          {onNewCampaign && (
+            <button type="button" aria-haspopup="dialog" onClick={() => ask('new')} style={button}>
+              New campaign
+            </button>
+          )}
           {touch?.onMoveControls && (
             <button type="button" onClick={touch.onMoveControls} style={button}>
               Move touch controls
@@ -117,6 +180,29 @@ export function PauseMenu({ theme, bindings, onBindingsChange, onResume, onExit,
             )
           )}
         </div>
+        {asking && (
+          <div role="alertdialog" aria-modal="false" aria-labelledby="adventure-pause-question" data-pause-question={asking} style={{ border: `1px solid ${c.muted}`, borderRadius: 8, padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <p id="adventure-pause-question" style={{ margin: 0 }}>
+              {asking === 'restart' ? `Restart this level from where you entered it?${restartNote ? ` ${restartNote}` : ''}` : (newCampaignQuestion ?? 'Start a new campaign? This campaign ends and is not kept.')}
+            </p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              <button ref={cancel} type="button" onClick={stopAsking} style={button}>
+                {asking === 'restart' ? 'Keep playing' : 'Keep this campaign'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAsking(null);
+                  if (asking === 'restart') onRestartLevel?.();
+                  else onNewCampaign?.();
+                }}
+                style={{ ...button, background: c.primary, color: c.onPrimary, border: 0 }}
+              >
+                {asking === 'restart' ? 'Restart level' : 'Start a new campaign'}
+              </button>
+            </div>
+          </div>
+        )}
         {saveStatus && (
           <p role="status" data-save-status={saveStatus} style={{ margin: 0, color: saveStatus === 'failed' ? c.text : c.muted }}>
             {SAVE_TEXT[saveStatus]}
@@ -130,6 +216,11 @@ export function PauseMenu({ theme, bindings, onBindingsChange, onResume, onExit,
                 Leave without saving
               </button>
             )}
+          </div>
+        )}
+        {presentation && (
+          <div id="adventure-pause-sound" hidden={!sound}>
+            {sound && <SoundDisplaySettings {...presentation} theme={theme} />}
           </div>
         )}
         <div id="adventure-pause-controls" hidden={!controls}>

@@ -8,6 +8,7 @@ import { createHost, createActiveClock, type ActiveClock, type InputReader, type
 import { INERT_CACHE, loadLegacyLibraries, releaseGameReferences, type LegacyLibraries } from './legacy';
 import type { PreparedPack } from './pack';
 import { createScheduler, type PausableScheduler } from './scheduler';
+import { DEFAULT_MIX, isMusicPath, mixSounds, type AudioMix, type SoundManagerLike, type SoundMixer } from './sound-mix';
 
 /** The upstream's legacy states, in the order it registers them. */
 export const LEGACY_STATES = ['Boot', 'Preloader', 'Game', 'Title', 'EndTitle', 'Credits', 'Cutscene'] as const;
@@ -25,6 +26,10 @@ export interface MountOptions {
   readonly elapsedMs?: number;
   readonly renderer?: Renderer;
   readonly classicGestures?: () => boolean;
+  /** The player's music and effects volumes at mount (#93); `setAudio` changes them later. */
+  readonly audio?: AudioMix;
+  /** Read live (#93): while true, the engine's full-screen flashes are not drawn. */
+  readonly reducedFlashing?: () => boolean;
   /** For tests: an already-loaded Phaser and factory. */
   readonly libraries?: LegacyLibraries;
 }
@@ -37,6 +42,8 @@ export interface LegacySession {
   resume(): void;
   /** Restart the current level at its entry state (the pause menu's Restart level). */
   restartLevel(): void;
+  /** Music and effects volumes and mute (#93), applied to sounds playing now and later. */
+  setAudio(mix: AudioMix): void;
   /** Idempotent; nothing of the session runs or is reachable afterwards. */
   destroy(): void;
   /** Diagnostics for the disposal test. */
@@ -126,6 +133,17 @@ export async function mountLegacySession(options: MountOptions): Promise<LegacyS
   }
 
   const prince = factory.create(Phaser, control.host);
+  // Reduced flashing (#93): the upstream draws every full-screen flash (damage, potions,
+  // the shadow merge) through Utils.flashPattern; with the option on it draws none.
+  const utils = prince.Utils as Record<string, unknown>;
+  const upstreamFlash = utils.flashPattern;
+  if (typeof upstreamFlash === 'function') {
+    utils.flashPattern = function flashPattern(this: unknown, ...args: unknown[]) {
+      return options.reducedFlashing?.() ? Promise.resolve() : (upstreamFlash as (...a: unknown[]) => unknown).apply(this, args);
+    };
+  }
+  let mix: AudioMix = options.audio ?? DEFAULT_MIX;
+  let mixer: SoundMixer | null = null;
   const boot = prince.Boot.prototype as { preload: (this: { game: PhaserGame }) => void; create: (this: { game: PhaserGame }) => void };
   const upstreamPreload = boot.preload;
   const upstreamCreate = boot.create;
@@ -133,6 +151,15 @@ export async function mountLegacySession(options: MountOptions): Promise<LegacyS
     const g = this.game;
     if (g.stage) g.stage.disableVisibilityChange = true;
     bridgeLoader(g, options.pack, (path) => control.host.emit('assetMissing', { path }));
+    // Which sound keys are music, from the path the upstream loads them by.
+    const musicKeys = new Set<string>();
+    const bridgedAudio = g.load.audio as (key: string, urls: unknown) => unknown;
+    g.load.audio = (key: string, urls: unknown) => {
+      if (isMusicPath(String(Array.isArray(urls) ? urls[0] : urls))) musicKeys.add(key);
+      return bridgedAudio(key, urls);
+    };
+    const manager = (g as unknown as { sound: SoundManagerLike | null }).sound;
+    if (manager && typeof manager.add === 'function') mixer = mixSounds(manager, (key) => musicKeys.has(key), mix);
     upstreamPreload.call(this);
   };
   boot.create = function create() {
@@ -168,6 +195,11 @@ export async function mountLegacySession(options: MountOptions): Promise<LegacyS
     },
     restartLevel() {
       if (!destroyed) control.command('restartLevel');
+    },
+    setAudio(next) {
+      if (destroyed) return;
+      mix = next;
+      mixer?.apply(next);
     },
     destroy() {
       if (destroyed) return;

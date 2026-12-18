@@ -237,3 +237,26 @@ A game that ignores them is unchanged.
 - Run the comparison for every room boundary of an imported campaign.
 
 Only after all of that passes can the room-safe kind be added to `CHECKPOINT_KINDS`, with a migration and its own Continue copy, and only with the owner's approval.
+
+## 13. Menus, sound and display (#93)
+
+**The game's page** keeps the library's generic layout (modes with Play or Resume, the settings sheet, statistics). A mode with a saved campaign also offers **New game**, which asks first: *Start a new game of Classic? Your saved game (Classic · Level 2 · 3:05 · Resume from start of level) ends and is not kept.* Only after the player says yes does it open the play page with `new=1`; the play page ends the saved campaign and then drops `new=1` from the address. Practice offers only the levels the player has reached (#90). The personal record and achievements are on the statistics page (#98). How to play is #95's.
+
+**The pause menu** has Resume, Controls, Sound and display, Restart level, New campaign and Save and exit.
+- Restart level and New campaign ask inside the menu. Focus goes to the safe answer (*Keep playing*, *Keep this campaign*). Esc answers no and gives focus back to the button that asked; a second Esc resumes.
+- Restart level sends the engine's own restart command. The campaign clock goes on, so a restart never refills a Classic countdown. Practice says that restarts are free.
+- New campaign ends the campaign through the host's New game, with no second question.
+- The menu never shows a sign-in, sync or update prompt.
+
+**The host's New game** (the play page's header) asks the question in the game's words when there is one. The new optional SDK field `GameModule.newGameQuestion(state)` gives it, for example *Start a new campaign? Your Classic campaign on level 1 (0:03 played) ends and is not kept.* Without it, the host asks only when `abandonResult` would record a loss, as before. So no campaign is ever ended without a yes.
+
+**Sound and display** live in the settings sheet and the pause menu. They are stored per profile under the game's own keys (`sound.music`, `sound.effects`, `sound.muted`, `display.reducedFlashing`, `display.hud`, `display.retroScreen`), on the device only.
+- **Volumes.** Music and effects volumes are independent. The runtime wraps Phaser's `SoundManager.add` once per session (`src/runtime/sound-mix.ts`). A sound loaded from a `music/` folder is music; everything else is an effect. A change also moves the sounds already playing.
+- **Mute.** The game's mute adds to Ludexa's Sound switch (`ludexa.sound`), which always mutes the game too. The sheet says so.
+- **Reduced flashing.** By default it follows the device's reduced-motion preference, and the player can turn it on or off. While on, the engine's `Utils.flashPattern` draws nothing: no damage, potion or shadow flashes.
+- **Level and time line.** On by default. It sits under the picture: *Level 1 · 59:59 left* in Classic, *… played* otherwise.
+- **Retro screen lines.** An optional CSS overlay over the picture, off by default. It is drawing only, and no input passes through it. The spec's 4:3 preset is not offered: the engine's picture is 8:5, and stretching it would distort the pixels.
+
+**Evidence.**
+- Vitest: `test/menus.test.tsx`, `test/sound-mix.test.ts`, `test/adapter.test.ts` (sound, flashing, restart), and the web app's `playPath.test.ts`.
+- `apps/web/e2e/retro-adventure-menus.e2e.mjs` (headful), with screenshots at 360 × 740, 844 × 390 and 1280 × 800.
