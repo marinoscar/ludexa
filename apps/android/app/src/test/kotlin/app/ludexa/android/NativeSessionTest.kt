@@ -166,7 +166,7 @@ class NativeSessionTest {
     @Test
     fun signingInAgainAfterExpiryRecovers() {
         signIn()
-        now += 200 * day
+        now += 366 * day
         assertTrue(session.state() is SessionState.Expired)
         signIn()
         assertTrue(session.state() is SessionState.SignedIn)

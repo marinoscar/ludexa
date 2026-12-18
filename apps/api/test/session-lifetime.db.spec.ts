@@ -129,7 +129,7 @@ describe('a signed-in session lasts 365 days, renewed on every use', () => {
     advance(100 * DAY_MS);
     const used = await refresh(session.refresh);
     expect(used.status).toBe(200);
-    advance(181 * DAY_MS);
+    advance(366 * DAY_MS);
     expect((await refresh(used.cookie!.value)).status).toBe(401);
   });
 });
