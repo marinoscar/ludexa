@@ -22,6 +22,8 @@ export const ADVENTURE_MODES = [
   { id: 'classic', label: 'Classic' },
   { id: 'relaxed', label: 'Relaxed' },
   { id: 'practice', label: 'Practice' },
+  // The training room (#95): the controls, one move at a time; never scored or timed.
+  { id: 'training', label: 'Training' },
 ] as const;
 export type AdventureMode = (typeof ADVENTURE_MODES)[number]['id'];
 export const isAdventureMode = (v: unknown): v is AdventureMode => ADVENTURE_MODES.some((m) => m.id === v);
@@ -33,6 +35,8 @@ export const CLASSIC_TIME_LIMIT_MS = 60 * 60 * 1000;
 /** Guard strengths Relaxed offers, in percent of the original (100). */
 export const GUARD_STRENGTHS = [25, 50, 75, 100] as const;
 export const DEFAULT_RELAXED_STRENGTH = 75;
+/** Training's guards, if a room has one, are as gentle as they get (#95). */
+export const TRAINING_GUARD_STRENGTH = 25;
 /** The clock never claims more than this (about 115 days of play). */
 export const MAX_ELAPSED_MS = 10_000_000_000;
 
@@ -57,6 +61,8 @@ export function rulesFor(mode: AdventureMode, guardStrength?: number): CampaignR
       return { timeLimitMs: null, guardStrength: isGuardStrength(guardStrength) ? guardStrength : DEFAULT_RELAXED_STRENGTH, credit: true };
     case 'practice':
       return { timeLimitMs: null, guardStrength: 100, credit: false };
+    case 'training':
+      return { timeLimitMs: null, guardStrength: TRAINING_GUARD_STRENGTH, credit: false };
   }
 }
 
@@ -167,6 +173,7 @@ export function isCampaignState(value: unknown): value is CampaignState {
     // The mode's rules never change inside a campaign: Classic is always the original.
     (s.mode !== 'classic' || (s.rules.timeLimitMs === CLASSIC_TIME_LIMIT_MS && s.rules.guardStrength === 100 && s.rules.credit)) &&
     (s.mode !== 'practice' || (s.rules.timeLimitMs === null && !s.rules.credit)) &&
-    (s.mode !== 'relaxed' || (s.rules.timeLimitMs === null && s.rules.credit))
+    (s.mode !== 'relaxed' || (s.rules.timeLimitMs === null && s.rules.credit)) &&
+    (s.mode !== 'training' || (s.rules.timeLimitMs === null && !s.rules.credit))
   );
 }

@@ -14,6 +14,8 @@ export const GAME_MUTE_SETTING = 'sound.muted';
 export const REDUCED_FLASHING_SETTING = 'display.reducedFlashing';
 export const HUD_SETTING = 'display.hud';
 export const RETRO_SCREEN_SETTING = 'display.retroScreen';
+/** Sound text cues (#95): a short line for each important sound effect. */
+export const SOUND_CUES_SETTING = 'display.soundCues';
 
 export const DEFAULT_MUSIC = 70;
 export const DEFAULT_EFFECTS = 100;
@@ -33,6 +35,8 @@ export interface Presentation {
   readonly hud: boolean;
   /** Optional screen lines over the picture. */
   readonly retroScreen: boolean;
+  /** Show important sound effects as short text (#95). */
+  readonly soundCues: boolean;
 }
 
 type Reader = Pick<GameSettings, 'get'>;
@@ -50,6 +54,7 @@ export function readPresentation(settings: Reader): Presentation {
     reducedFlashing: typeof reduced === 'boolean' ? reduced : null,
     hud: flag(settings.get<unknown>(HUD_SETTING, null), true),
     retroScreen: flag(settings.get<unknown>(RETRO_SCREEN_SETTING, null), false),
+    soundCues: flag(settings.get<unknown>(SOUND_CUES_SETTING, null), false),
   };
 }
 
@@ -78,6 +83,7 @@ const KEYS: Record<Exclude<keyof Presentation, 'ludexaMuted'>, string> = {
   reducedFlashing: REDUCED_FLASHING_SETTING,
   hud: HUD_SETTING,
   retroScreen: RETRO_SCREEN_SETTING,
+  soundCues: SOUND_CUES_SETTING,
 };
 
 /** Store one changed value; returns the new presentation. */

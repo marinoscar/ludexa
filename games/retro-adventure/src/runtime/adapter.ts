@@ -185,6 +185,7 @@ export function createAdventureRuntime(options: AdventureRuntimeOptions): Advent
           reducedFlashing: () => reducedFlashing,
           renderer: start.renderer ?? 'auto',
           onGraphicsLost: () => emit(gen, { type: 'graphicsLost' }),
+          onSound: (key) => emit(gen, { type: 'sound', key }),
           onEvent: (event) => forward(gen, start)(event),
         });
       } catch (error) {

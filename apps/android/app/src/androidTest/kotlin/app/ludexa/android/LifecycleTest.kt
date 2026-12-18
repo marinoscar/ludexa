@@ -11,7 +11,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.concurrent.atomic.AtomicReference
 
-/** Rotation, recreation (the process-death path) and Back keep the player where they were (#10, CI #11). */
+/** Rotation, recreation (the process-death path) and Back keep the player where they were (#10, CI #11; #95: the page handles Back first). */
 @RunWith(AndroidJUnit4::class)
 class LifecycleTest {
 
@@ -75,6 +75,12 @@ class LifecycleTest {
             scenario.tap("a[href=\"/achievements\"]")
             scenario.awaitTrue("location.pathname === '/achievements'", timeoutMs = 5_000)
             SystemClock.sleep(500)
+            // The page is asked first (#95): a Back it handles (a game closing its menu) stays.
+            scenario.js("window.__backs = 0; addEventListener('ludexa:back', (e) => { window.__backs += 1; e.preventDefault(); }, { once: true })")
+            scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+            scenario.awaitTrue("window.__backs === 1", timeoutMs = 5_000)
+            SystemClock.sleep(500)
+            assertEquals("a Back the page handled does not move it", "\"/achievements\"", scenario.js("location.pathname"))
             scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
             scenario.awaitTrue("location.pathname === '/stats'", timeoutMs = 5_000)
             scenario.onActivity { assertFalse("still in the app", it.isFinishing) }

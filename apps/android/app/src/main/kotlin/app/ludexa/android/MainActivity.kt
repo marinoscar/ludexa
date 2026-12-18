@@ -15,13 +15,18 @@ import androidx.annotation.VisibleForTesting
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 
+/** Asks the page to handle Back (#95, `@ludexa/game-sdk` `requestBack`); "true" when it did. */
+private const val BACK_SCRIPT =
+    "(function(){try{return typeof window.ludexaBack==='function'&&window.ludexaBack()===true}catch(e){return false}})()"
+
 /**
  * The whole app: one WebView on the app-local origin, showing the bundled web app's library
  * with no server, no sign-in and no network on launch (#10, VISION §3.1).
  *
  * Lifecycle (docs/decisions/android-bundled-runtime.md, "Lifecycle"):
  * - rotation, fold and resize are `configChanges`: the WebView and the game keep running;
- * - Back walks the web app's history, then leaves the app;
+ * - Back asks the page first (a game closes its menu or pauses, #95), then walks the web app's
+ *   history, then leaves the app;
  * - system bar, cutout and keyboard insets pad the WebView's container (edge to edge);
  * - after process death the saved history is restored and the web app reloads its state from
  *   IndexedDB, where every move is already saved;
@@ -40,7 +45,13 @@ class MainActivity : ComponentActivity() {
 
     private val backCallback = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
-            if (webView.canGoBack()) webView.goBack() else isEnabled = false
+            // The page first (#95): a game closes its menu, leaves full screen or pauses
+            // instead of leaving. Only a Back the page did not handle moves the page back.
+            if (webViewDead) return
+            webView.evaluateJavascript(BACK_SCRIPT) { handled ->
+                if (handled == "true" || webViewDead) return@evaluateJavascript
+                if (webView.canGoBack()) webView.goBack() else isEnabled = false
+            }
         }
     }
 

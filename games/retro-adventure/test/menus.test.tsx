@@ -98,7 +98,7 @@ describe('Restart level and New campaign (#93)', () => {
 describe('sound and display settings (#93)', () => {
   it('defaults: music 70%, effects 100%, not muted, flashing follows the device, the line on, no retro lines', () => {
     const p = readPresentation(settingsOf());
-    expect(p).toEqual({ music: 70, effects: 100, muted: false, ludexaMuted: false, reducedFlashing: null, hud: true, retroScreen: false });
+    expect(p).toEqual({ music: 70, effects: 100, muted: false, ludexaMuted: false, reducedFlashing: null, hud: true, retroScreen: false, soundCues: false });
     expect(audioMixOf(p)).toEqual({ muted: false, music: 0.7, effects: 1 });
     expect(flashingReduced(p, true)).toBe(true);
     expect(flashingReduced(p, false)).toBe(false);

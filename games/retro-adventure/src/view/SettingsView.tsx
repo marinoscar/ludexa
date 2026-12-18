@@ -4,7 +4,7 @@
  * controls (#88, `touch.layout`, `touch.physicalInput`), the controller (#89,
  * `gamepad.bindings`, `gamepad.deadZone`) and the controls test, which needs no
  * campaign; the modes (#90: Relaxed's guard strength, Practice's level).
- * #93 adds sound and display (`sound.*`, `display.*`).
+ * #93 adds sound and display (`sound.*`, `display.*`); #95 How to play.
  */
 import type { GameSettingsViewProps } from '@ludexa/game-sdk';
 import { useState, type ReactElement } from 'react';
@@ -13,6 +13,8 @@ import { parseTouchLayout, TOUCH_LAYOUT_SETTING, type TouchLayout } from '../inp
 import { ControlsEditor } from './ControlsEditor';
 import { ControlsTest } from './ControlsTest';
 import { GamepadSettings } from './GamepadSettings';
+import { guessDevice, HelpPanel } from './HelpPanel';
+import { useLayoutMap } from './ControlsEditor';
 import { ModeSettings } from './ModeSettings';
 import { SoundDisplaySettings } from './SoundDisplaySettings';
 import { usePresentation } from './usePresentation';
@@ -38,6 +40,8 @@ export function AdventureSettingsView({ settings, theme, manifest, onClose }: Ga
   const pad = usePadSettings(settings);
   const pres = usePresentation(settings);
   const [testing, setTesting] = useState(false);
+  const layout = useLayoutMap();
+  const [device] = useState(() => guessDevice());
   const c = theme.colors;
   const change = (next: KeyBindings) => {
     setBindings(next);
@@ -58,6 +62,8 @@ export function AdventureSettingsView({ settings, theme, manifest, onClose }: Ga
           Close
         </button>
       </div>
+      <HelpPanel theme={theme} keys={bindings} pad={pad.bindings} layout={layout} device={device} title="How to play" />
+      <hr style={{ border: 0, borderTop: `1px solid ${c.divider}`, margin: '16px 0' }} />
       <ControlsEditor bindings={bindings} onChange={change} theme={theme} />
       <hr style={{ border: 0, borderTop: `1px solid ${c.divider}`, margin: '16px 0' }} />
       <TouchSettings layout={touch} onChange={changeTouch} physical={physical} onPhysicalChange={changePhysical} theme={theme} />
