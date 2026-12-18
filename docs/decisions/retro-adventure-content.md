@@ -1,6 +1,6 @@
 # Retro Adventure: content and rights decision record
 
-Status: accepted. Issue #77 (E02.2), epic #75. Spec §3. Provenance inventory: [games/retro-adventure/THIRD_PARTY.md](../../games/retro-adventure/THIRD_PARTY.md).
+Status: accepted; the per-device import (rules 2–4) is superseded by [game-packs-on-server.md](game-packs-on-server.md) (2026-12-18, epic #158): game files now live on the server and reach invited players' devices automatically. Issue #77 (E02.2), epic #75. Spec §3. Provenance inventory: [games/retro-adventure/THIRD_PARTY.md](../../games/retro-adventure/THIRD_PARTY.md).
 
 This record does not claim legal clearance. It records the owner's choice and the rules the build enforces.
 

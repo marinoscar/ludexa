@@ -42,7 +42,7 @@ Keys and buttons are remapped in Settings → Controls. The touch layout can be 
 ## Known limitations
 
 - **Continue resumes at the start of the saved level**, with that level's health. Not mid-room: the #92 spike showed the legacy engine can't restore mid-room state truthfully.
-- **The campaign needs your own game files.** Only the original practice pack is bundled. Import, which works offline, is in Settings → Game files. Files you import stay in this browser or app (IndexedDB) and are never backed up or synced.
+- **The campaign needs your own game files.** Only the original practice pack is bundled (server packs: epic #158). Import, which works offline, is in Settings → Game files. Files you import stay in this browser or app (IndexedDB) and are never backed up or synced.
 - **Input latency p95 is about 140 ms** against the 120 ms target. The p50 is 40 ms on desktop. The legacy engine advances the hero on its own fixed animation tick, so a key can wait up to one tick before the hero changes pose. That is the original game's behaviour, kept for fidelity (ADR §19).
 - **No "first ledge grab" or "first duel" achievement.** Nothing durable records them mid-level.
 - **Unverified items** from the table above: a physical device or controller, 120 Hz, battery, cutscenes on an imported pack, and the FID-01 comparison (`docs/runbooks/retro-adventure-fidelity.md`).
@@ -129,6 +129,8 @@ owner's own import, locally (#98).
 
 ## Playing the original campaign (#145)
 
+> **Changing (epic #158):** game files move to the server: the owner adds them once on Administration → Game packs, and every invited player's device gets them. The per-device import below is being removed. Decision: [docs/decisions/game-packs-on-server.md](../../docs/decisions/game-packs-on-server.md).
+
 On your own computer, build the import file from your copy of the PrinceJS game files, then import it on each device:
 
 ```bash
@@ -139,6 +141,8 @@ ludexa retro pack ./PrinceJS --out ~/prince-of-persia-pack.zip   # apps/cli/src/
 Then open **Settings → Game files → Import** in the game, and choose the `.zip`. The original game's sounds are MP3; a required sound is satisfied by the same name in WAV, MP3 or Ogg (`provides` in `src/content/required-assets.ts`). The card shows the pack's title on that device. `test/retro-pack-cli.test.ts` proves that a pack the command builds imports. Its files are the cleared fixture pack's, never the original game's.
 
 ## Pack format: importing your own game files (#96)
+
+> **Changing (epic #158):** game files move to the server: the owner adds them once on Administration → Game packs, and every invited player's device gets them. The per-device import below is being removed. Decision: [docs/decisions/game-packs-on-server.md](../../docs/decisions/game-packs-on-server.md).
 
 The campaign plays from game files you own, imported from a local `.zip`: open the game's settings (or **Import your game files** on its library card) and choose the file. There is no address field and no download, and the import works with no network. The files stay on this device, in the game's own IndexedDB database (`ludexa-retro-adventure-packs`). They are never uploaded, synced or put in a backup or export.
 
