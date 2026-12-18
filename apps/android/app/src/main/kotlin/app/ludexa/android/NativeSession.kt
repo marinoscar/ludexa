@@ -81,6 +81,9 @@ class NativeSession(
     val pollIntervalMs: Long get() = pending?.intervalMs ?: DEFAULT_POLL_MS
 
     @Synchronized
+    /** The server this app signs in to (built in, `ludexa android build --api-url`), or `null` when the build has none. */
+    val server: String? get() = origin?.toString()
+
     fun state(): SessionState {
         if (origin == null) return SessionState.Unavailable
         val now = clock()

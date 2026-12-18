@@ -33,7 +33,7 @@ class BridgeDispatcher(
     }
 
     private fun answer(run: BridgeOutcome.Run, openBrowser: (String) -> Unit): String = when (val command = run.command) {
-        BridgeCommand.SessionState -> BridgePolicy.sessionReply(run.id, session.state())
+        BridgeCommand.SessionState -> BridgePolicy.sessionReply(run.id, session.state(), session.server)
         BridgeCommand.SignIn -> {
             val pending = session.state() as? SessionState.Pending ?: session.startSignIn()
             if (pending == null) {
@@ -41,16 +41,16 @@ class BridgeDispatcher(
             } else {
                 onMain { openBrowser(pending.verificationUri) }
                 schedulePoll()
-                BridgePolicy.sessionReply(run.id, pending)
+                BridgePolicy.sessionReply(run.id, pending, session.server)
             }
         }
         BridgeCommand.CancelSignIn -> {
             session.cancelSignIn()
-            BridgePolicy.sessionReply(run.id, session.state())
+            BridgePolicy.sessionReply(run.id, session.state(), session.server)
         }
         BridgeCommand.SignOut -> {
             session.signOut()
-            BridgePolicy.sessionReply(run.id, session.state())
+            BridgePolicy.sessionReply(run.id, session.state(), session.server)
         }
         is BridgeCommand.Push -> BridgePolicy.syncReply(run.id, session.push(command.body))
         is BridgeCommand.Pull -> BridgePolicy.syncReply(run.id, session.pull(command.since, command.limit, command.clientSchemaVersion))

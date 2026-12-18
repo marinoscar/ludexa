@@ -192,7 +192,7 @@ Restore **replaces the production database**. It needs the `db_backup:restore` p
 3. Wait for `restoreStatus` `completed` (`GET /api/admin/db-backup/runs/<id>`). The restore loads into a scratch database, verifies it, swaps the names, and the API exits so its restart policy brings it back on the restored database (a second or two of 502s).
 4. The displaced database is kept as `ludexa_old_<timestamp>` for 48 hours (`oldDatabaseRetentionHours`).
 5. **Undo a restore** within that window: **Roll back** on the same run, or `POST /api/admin/db-backup/runs/<id>/rollback` with `{"confirmation":"ROLLBACK"}`: the displaced database is renamed back into place.
-6. [Verify](#4-verify). Sessions issued after the backup was taken no longer exist: affected players see "Sign in again to resume backup" in Settings; their games and local progress are untouched, and anything they played since is uploaded again on the next sync (records are deduplicated by id).
+6. [Verify](#4-verify). Sessions issued after the backup was taken no longer exist: affected players see "Sign in again to keep playing" at the library; their games and local progress are untouched, and anything they played since is uploaded again on the next sync (records are deduplicated by id).
 
 A failed restore leaves the live database as it was (rehearsed: the PostgreSQL 16 failure below changed nothing).
 

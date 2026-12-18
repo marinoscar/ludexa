@@ -1,6 +1,7 @@
 // The sign-in gate's pure parts (#137): which routes a lock waits behind, and
-// that inside the Android app the gate waits for E03.6 (#140).
-import { gateDeferredOnThisOrigin, isPlayPath, SIGN_IN_PATH } from '../account/PlayerGate';
+// where the sign-in screen sends the player. The Android app has the same gate (#140).
+import { isPlayPath, SIGN_IN_PATH } from '../account/PlayerGate';
+import { serverName } from '../account/NativeAccountPage';
 
 describe('PlayerGate', () => {
   it('lets a running game play on: only /play routes are spared a lock', () => {
@@ -15,9 +16,10 @@ describe('PlayerGate', () => {
     expect(SIGN_IN_PATH).toBe('/account?next=%2F');
   });
 
-  it('waits only on the Android app-local origin', () => {
-    expect(gateDeferredOnThisOrigin('appassets.androidplatform.net')).toBe(true);
-    expect(gateDeferredOnThisOrigin('localhost')).toBe(false);
-    expect(gateDeferredOnThisOrigin('ludexa.example.test')).toBe(false);
+  it('names the Android app’s server by its host, and nothing for a missing or broken one', () => {
+    expect(serverName('https://ludexa.example.test')).toBe('ludexa.example.test');
+    expect(serverName('https://ludexa.example.test:8443')).toBe('ludexa.example.test:8443');
+    expect(serverName(undefined)).toBeNull();
+    expect(serverName('not a url')).toBeNull();
   });
 });

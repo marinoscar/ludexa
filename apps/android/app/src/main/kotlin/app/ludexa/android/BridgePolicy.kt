@@ -133,8 +133,12 @@ object BridgePolicy {
         return BridgeOutcome.Run(id, command)
     }
 
-    /** The answer to a `session.*` operation: the state, the account's id and name, never the token. */
-    fun sessionReply(id: String, state: SessionState): String = envelope("session", id) {
+    /**
+     * The answer to a `session.*` operation: the state, the account's id and name, never the
+     * token. Signed out or pending, it also names [server], the origin the app signs in to, which
+     * the sign-in screen shows (#140).
+     */
+    fun sessionReply(id: String, state: SessionState, server: String? = null): String = envelope("session", id) {
         when (state) {
             SessionState.Unavailable -> {
                 put("available", false)
@@ -143,11 +147,13 @@ object BridgePolicy {
             SessionState.SignedOut -> {
                 put("available", true)
                 put("state", "signed-out")
+                server?.let { put("server", it) }
             }
             is SessionState.Pending -> {
                 put("available", true)
                 put("state", "pending")
                 put("userCode", state.userCode)
+                server?.let { put("server", it) }
             }
             is SessionState.SignedIn -> {
                 put("available", true)

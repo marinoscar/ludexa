@@ -37,7 +37,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 PART=${LUDEXA_ACCEPTANCE_PART:-all}
 case "$PART" in all | launch | games | phased) ;; *) echo "unknown LUDEXA_ACCEPTANCE_PART: $PART"; exit 2 ;; esac
 runs() { [ "$PART" = all ] || [ "$PART" = "$1" ]; }
-OFF01="$PKG.OfflineAcceptanceTest#off01_libraryOpensOfflineWithNoSetup"
+OFF01="$PKG.OfflineAcceptanceTest#off01_libraryOpensOfflineAfterOneSignIn"
 OFF02="$PKG.OfflineAcceptanceTest#off02_everyRegisteredGameStartsPlaysAndCompletes"
 mkdir -p "$OUT/junit" "$OUT/raw" "$OUT/screenshots" "$OUT/logcat"
 status=0

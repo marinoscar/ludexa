@@ -92,11 +92,25 @@ describe('sign-in on Android', () => {
     expect(await screen.findByRole('button', { name: 'Sign in' })).toBeInTheDocument();
   });
 
-  it('says when this build has no backup', async () => {
+  it('a device with no sign-in shows only the sign-in screen, naming the server the app signs in to (#140)', async () => {
+    await freshStore({ signedIn: false });
+    fake = installFakeNative({ state: 'signed-out' });
+    const user = userEvent.setup();
+    renderConsumer('/');
+    expect(await screen.findByRole('heading', { name: 'Sign in to play' })).toBeInTheDocument();
+    expect(await screen.findByText('Signs in to ludexa.example.test.')).toBeInTheDocument();
+    expect(screen.queryByRole('article', { name: 'Tally' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: 'Sign in' }));
+    expect(await screen.findByText('Signs in to ludexa.example.test.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeInTheDocument();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('says when this build has no server to sign in to', async () => {
     await freshStore({ signedIn: false });
     fake = installFakeNative({ state: 'unavailable' });
     renderConsumer('/account');
-    expect(await screen.findByText("Backup isn't available in this version of the app.")).toBeInTheDocument();
+    expect(await screen.findByText('This copy of Ludexa was built without a server to sign in to, so nobody can sign in with it.')).toBeInTheDocument();
   });
 
   it('never opens the EAB sign-in pages: every account path comes back to Settings → Account', async () => {
