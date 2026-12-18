@@ -11,6 +11,50 @@ and sound comes from a content pack: the original practice pack, or a pack the
 owner imports on their own device. `scripts/check-retro-rights.mjs` fails CI on
 any restricted file.
 
+## Controls guide
+
+The in-game Help (pause menu → Help) shows the controls for the device in use, with any remapped keys.
+
+| Move | Keyboard (default) | Touch | Controller (standard mapping) |
+|---|---|---|---|
+| Run | ← / → | D-pad left or right | D-pad or left stick |
+| Careful step | Shift + ← / → | Action + D-pad left or right | B or RB (Action) + direction |
+| Jump up / climb | ↑ | D-pad up or Jump | A or D-pad up |
+| Running jump | ↑ while running | Jump while running | A while running |
+| Crouch / climb down | ↓ | D-pad down | D-pad down |
+| Grab a ledge, sword | Shift (either, hold) | Action | B or RB |
+| Pause | Esc (never remapped) | Pause button | Start / Options |
+
+Keys and buttons are remapped in Settings → Controls. The touch layout can be resized, moved and mirrored in the controls editor, and there is a Classic gestures style. Settings → How to play and the Training mode teach each move.
+
+## Supported devices and controllers (what was actually tested)
+
+| Platform | Evidence | Status |
+|---|---|---|
+| Desktop Chromium (Linux, headful under xvfb, software rendering) | every e2e suite; PERF-01 desktop profile | **tested** |
+| Phone and tablet layouts (Chromium device emulation: 360×640 to 1280×800, portrait and landscape, touch) | touch, viewport and import e2e; PERF-01 midrange profile (4× CPU throttle) | **tested in emulation** |
+| Android (API 35 emulator, the APK's own WebView, airplane mode) | `OfflineAcceptanceTest` plays the three practice levels to the end; OFF-07 upgrade; Back handling | **tested on the emulator** |
+| Standard-mapping gamepad (the browser Gamepad API, simulated) | gamepad e2e and unit tests | **tested with a simulated pad** |
+| A physical phone, foldable or midrange Android device | none obtained | **unverified** |
+| A physical Bluetooth or USB controller, inside the Android WebView | none obtained | **unverified** |
+| A real 120 Hz display; a 30-minute battery and thermal session | none obtained | **unverified** |
+
+## Known limitations
+
+- **Continue resumes at the start of the saved level**, with that level's health. Not mid-room: the #92 spike showed the legacy engine can't restore mid-room state truthfully.
+- **The campaign needs your own game files.** Only the original practice pack is bundled. Import, which works offline, is in Settings → Game files. Files you import stay in this browser or app (IndexedDB) and are never backed up or synced.
+- **Input latency p95 is about 140 ms** against the 120 ms target. The p50 is 40 ms on desktop. The legacy engine advances the hero on its own fixed animation tick, so a key can wait up to one tick before the hero changes pose. That is the original game's behaviour, kept for fidelity (ADR §19).
+- **No "first ledge grab" or "first duel" achievement.** Nothing durable records them mid-level.
+- **Unverified items** from the table above: a physical device or controller, 120 Hz, battery, cutscenes on an imported pack, and the FID-01 comparison (`docs/runbooks/retro-adventure-fidelity.md`).
+
+## Build
+
+```bash
+npm ci && npm run build --workspace=web          # the web app with the game, its engine and the practice pack
+node scripts/ci/check-retro-adventure-build.mjs apps/web/dist   # the packaging gate (#97)
+cd apps/android && ./gradlew assembleDebug        # the APK, which packages apps/web/dist
+```
+
 ## Layout
 
 | Path | What |
@@ -70,6 +114,7 @@ xvfb-run -a node games/retro-adventure/e2e/play.e2e.mjs        # screenshots in 
 xvfb-run -a node games/retro-adventure/e2e/keyboard.e2e.mjs    # IN-01
 xvfb-run -a node games/retro-adventure/e2e/touch.e2e.mjs       # IN-02
 xvfb-run -a node games/retro-adventure/e2e/resume-spike.e2e.mjs # #92 resume spike, report in e2e/results/
+npm run e2e:retro-adventure-perf --workspace=web               # PERF-01, results in apps/web/e2e/results/
 node scripts/ci/check-retro-adventure-build.mjs apps/web/dist [--apk app-debug.apk] [--report size.json]  # #97 packaging gate
 ```
 

@@ -429,3 +429,48 @@ The owner's lawfully held game files arrive as a local `.zip` in the pack format
 - **Fidelity.** `docs/runbooks/retro-adventure-fidelity.md` is the FID-01/FID-02 checklist. It is run only on the owner's device, with text notes only.
   - The fixture pack's part is automated: levels, deaths, transitions, the ending and the statistics check in the e2e.
   - The comparison against the original game, and the cutscenes, stay **unverified** until the owner runs it.
+
+## 19. Performance, security review and release (#99)
+
+**PERF-01**: `apps/web/e2e/retro-adventure-perf.e2e.mjs`, run on 2026-12-18.
+- Build: the production web build, served with the platform's production CSP.
+- Browser: headful Chromium under xvfb, with software rendering.
+- Midrange profile: Chrome's mid-tier mobile emulation (412×915 touch, 4× CPU throttle). It is not a device.
+
+| Measure | Desktop | Midrange (emulated) | Target |
+|---|---|---|---|
+| Library launch | 738 ms | 927 ms | — |
+| First game ready (cold HTTP cache) | 653–2036 ms | 1189–1276 ms | < 3 s / < 5 s |
+| Frame time p50 / p95 | 16.7 / 16.7 ms (60 fps) | 16.7 / 16.7 ms (60 fps) | steady 60 |
+| Input latency p50 / p95 (keydown → hero pose change) | 40 / 141 ms | 92 / 142 ms | p95 ≤ 120 ms |
+| Heap, game opened and closed 20 times | 11.3 → 12.8 MiB; levels off after warm-up (6 % growth from cycle 6 to 20) | 10.7 → 12.9 MiB (9 %) | no leak |
+| Campaign clock while the tab is hidden | 0 ms in 3 s | 0 ms in 3 s | paused |
+
+**Deviation: input p95.**
+- The view reports the pose the legacy engine is in. That engine advances the hero on its own fixed animation tick, so a key pressed just after a tick waits for the next one.
+- The p50 (40 ms on desktop) is well inside the target. The p95 is that cadence, which is the original game's feel, kept for fidelity.
+- Speeding up the tick would change jump distances and fight timing, which FID-01 forbids.
+
+**Unverified:** a physical phone, foldable or midrange device; a 30-minute battery and thermal session; a real 120 Hz display. None was available to this work.
+
+**Security review.** `games/retro-adventure/test/security-boundary.test.ts` pins the code boundary:
+- the game imports only the SDK, React and the pinned Phaser build;
+- `fetch` appears only in the local asset reader (same-origin, `redirect: 'error'`);
+- there is no XHR, WebSocket, EventSource, beacon or service-worker access;
+- there is no storage, cookie, history or URL access.
+
+The same review also found:
+- the epic changes neither the web CSP (`vite.config.ts`, `infra/`) nor the Android manifest: no new permission;
+- WebView navigation is the shell's (epic #2), unchanged. The only Android change is the Back callback, which first asks the page (#95);
+- pack validation is #96's data-only validator. It has hostile-archive tests (traversal, bombs, scripts, ZIP64, symlinks, unlisted files);
+- the rights gate (`scripts/check-retro-rights.mjs`) scans the repository and the build.
+
+**Definition of done** (spec §12, adapted for the personal-pack profile):
+
+1. **Launch.** The owner launches the game inside Ludexa, on the bundled practice pack. With their own files imported offline, the classic campaign plays from them. Evidence: library card and import e2e. Playing the owner's real files is **unverified** until the owner runs the fidelity runbook.
+2. **Same code, no backend.** One code base runs in the APK and the PWA, with no backend, login or connection needed. Evidence: OFF-09 in the PWA e2e; Android `OfflineAcceptanceTest` in airplane mode; the packaging gate.
+3. **Controls.** Customizable multi-touch, the classic keyboard and gamepad all work. Evidence: touch, keyboard and gamepad e2e. A physical controller is **unverified**.
+4. **Layout.** Compact, landscape, foldable-sized and desktop layouts work, with a safe lifecycle. Evidence: viewport e2e at every size; the lifecycle tests. A physical foldable is **unverified**.
+5. **Ludexa services.** Campaign progress, timer, sound, settings, saves, resume and results all use Ludexa's services, and resume precision is stated truthfully (level start). Evidence: #90–#93, #98.
+6. **Gates.** The offline, rights, security and regression gates are green in CI, and the packaging gate is added. Fidelity: the fixture part is automated; FID-01 on the original is **unverified** (owner action).
+7. **Docs.** The game README covers the controls guide, tested devices and controllers, the pack profile, known limitations and the build, with the evidence in this ADR. The epic PR reaches main only with green checks.
