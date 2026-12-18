@@ -80,7 +80,8 @@ export interface BoardLayout {
 }
 
 export const MIN_CARD_WIDTH = 28;
-export const MAX_CARD_WIDTH = 120;
+/** Cards keep growing with the screen (#188, up from 120): large screens get large cards. */
+export const MAX_CARD_WIDTH = 220;
 /** The column a layout must always fit (the acceptance criterion): 6 face-down under a 13-card run. */
 export const DESIGN_COLUMN = { faceDown: 6, faceUp: 13 } as const;
 /** Below this width a short screen may use floor strips to keep cards larger. */

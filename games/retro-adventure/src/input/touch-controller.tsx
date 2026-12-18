@@ -27,6 +27,7 @@
 import type { GameTheme } from '@ludexa/game-sdk';
 import { useEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactElement, type ReactNode } from 'react';
 import type { AdventureAction, HeldAction } from '../runtime/host';
+import type { ControlsPlacement } from '../view/viewport';
 import type { InputCore } from './core';
 import { createTouchTracker, dpadDirections, type TouchTracker } from './touch';
 import { DEFAULT_TOUCH_LAYOUT, groupPosition, normalise, placeGroup, SIZE_SCALE, SPACING_PX, withPosition, type GroupId, type LayoutKey, type Point, type Rect, type TouchLayout } from './touch-layout';
@@ -70,6 +71,18 @@ export interface TouchControllerProps {
   /** Hidden (a keyboard or controller is in use): only Time and Pause, and a way back. */
   readonly hidden?: boolean;
   readonly onShow?: () => void;
+  /** Beside or below the picture (#188), chosen by `controlsPlacement`; default beside. */
+  readonly placement?: ControlsPlacement;
+}
+
+/** The space the two control groups take (#188): a column's width beside the picture, the row's height below it. */
+export function controlsMetrics(layout: TouchLayout, shown: boolean): { readonly columnWidth: number; readonly rowHeight: number } {
+  if (!shown) return { columnWidth: 0, rowHeight: 0 };
+  const scale = SIZE_SCALE[layout.size];
+  const pad = Math.round(160 * scale);
+  const button = Math.max(56, Math.round(72 * scale));
+  const gap = SPACING_PX[layout.spacing];
+  return { columnWidth: Math.max(pad, button) + 24, rowHeight: Math.max(pad, button * 2 + gap) + 16 };
 }
 
 function useTracker(core: InputCore | null): TouchTracker {
@@ -125,6 +138,7 @@ export function TouchController({
   onLayoutChange,
   hidden = false,
   onShow,
+  placement = 'beside',
 }: TouchControllerProps): ReactElement {
   const tracker = useTracker(core);
   const dpad = useRef<HTMLDivElement>(null);
@@ -362,16 +376,33 @@ export function TouchController({
       data-touch-controls
       data-touch-style={style}
       data-touch-hidden={hidden ? 'true' : 'false'}
+      data-touch-placement={placement}
       className="adventure-touch-layout"
-      style={{ display: 'grid', gridTemplateAreas: '"top top top" "left stage right"', gridTemplateColumns: 'auto minmax(0, 1fr) auto', alignItems: 'center', gap: 8, width: '100%' }}
+      style={
+        placement === 'below'
+          ? // Below the picture, Time and Pause sit between the two groups: the picture keeps that row's height.
+            { display: 'grid', gridTemplateAreas: '"stage stage stage" "left top right"', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center', gap: 8, width: '100%' }
+          : // Beside the picture, Time and Pause sit at the top of a control column: the picture keeps the full height
+            // (above the Jump and Action column, so the D-pad keeps its column's full height).
+            {
+              display: 'grid',
+              gridTemplateAreas: layout.mirror ? '"top stage right" "left stage right"' : '"left stage top" "left stage right"',
+              gridTemplateColumns: 'auto minmax(0, 1fr) auto',
+              gridTemplateRows: 'auto 1fr',
+              alignItems: 'center',
+              gap: 8,
+              width: '100%',
+            }
+      }
     >
-      <style>{`
-        @media (orientation: portrait) {
-          .adventure-touch-layout { grid-template-areas: "top top" "stage stage" "left right" !important; grid-template-columns: 1fr 1fr !important; }
-          .adventure-touch-layout > [data-touch-region] { width: auto !important; }
+      {placement === 'below' && <style>{`.adventure-touch-layout > [data-touch-region] { width: auto !important; }`}</style>}
+      <div
+        style={
+          placement === 'below'
+            ? { gridArea: 'top', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12 }
+            : { gridArea: 'top', display: 'flex', justifyContent: 'flex-end', gap: 12, paddingTop: 'env(safe-area-inset-top)', paddingRight: 'env(safe-area-inset-right)' }
         }
-      `}</style>
-      <div style={{ gridArea: 'top', display: 'flex', justifyContent: 'flex-end', gap: 12, paddingTop: 'env(safe-area-inset-top)', paddingRight: 'env(safe-area-inset-right)' }}>
+      >
         {hidden && onShow && (
           <button type="button" data-touch="show" onClick={onShow} style={small}>
             Show touch controls

@@ -7,7 +7,12 @@
 import { useEffect, useState, type RefObject } from 'react';
 import { fitStage, type StageFit } from './viewport';
 
-export function useStageFit(box: RefObject<HTMLElement | null>, reservedPx: number): StageFit | null {
+/**
+ * `belowPx`: what the page shows under the picture (the status line, the key hint and,
+ * when they sit below it, the touch controls). The free height is measured from the
+ * box's own top (#188), so the page's bars and any notice above it are counted exactly.
+ */
+export function useStageFit(box: RefObject<HTMLElement | null>, belowPx: number, fullscreenTopPx: number | null = null): StageFit | null {
   const [fit, setFit] = useState<StageFit | null>(null);
   useEffect(() => {
     const el = box.current;
@@ -17,7 +22,10 @@ export function useStageFit(box: RefObject<HTMLElement | null>, reservedPx: numb
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         const vv = window.visualViewport;
-        const height = (vv?.height ?? window.innerHeight) - reservedPx;
+        // In full screen the game's region centres its content, so the box's top follows
+        // the picture's own size: use the region's fixed top instead.
+        const top = fullscreenTopPx ?? el.getBoundingClientRect().top + window.scrollY;
+        const height = (vv?.height ?? window.innerHeight) - top - belowPx;
         const next = fitStage(el.clientWidth, height, window.devicePixelRatio || 1);
         setFit((current) => (current && current.width === next.width && current.scale === next.scale ? current : next));
       });
@@ -37,6 +45,6 @@ export function useStageFit(box: RefObject<HTMLElement | null>, reservedPx: numb
       window.visualViewport?.removeEventListener('resize', measure);
       document.removeEventListener('fullscreenchange', measure);
     };
-  }, [box, reservedPx]);
+  }, [box, belowPx, fullscreenTopPx]);
   return fit;
 }
