@@ -1,6 +1,6 @@
 {
   "name": "web",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -18,7 +18,13 @@
     "e2e:solitaire-stats": "xvfb-run -a -s \"-screen 0 1920x1080x24\" node e2e/solitaire-stats.e2e.mjs",
     "e2e:backup": "xvfb-run -a -s \"-screen 0 1920x1080x24\" node e2e/backup.e2e.mjs",
     "e2e:native-account": "xvfb-run -a -s \"-screen 0 1920x1080x24\" node e2e/native-account.e2e.mjs",
-    "e2e:pwa": "xvfb-run -a -s \"-screen 0 1920x1080x24\" node e2e/pwa.e2e.mjs"
+    "e2e:pwa": "xvfb-run -a -s \"-screen 0 1920x1080x24\" node e2e/pwa.e2e.mjs",
+    "e2e:retro-adventure": "xvfb-run -a -s \"-screen 0 1920x1080x24\" node e2e/retro-adventure.e2e.mjs",
+    "e2e:retro-adventure-menus": "xvfb-run -a -s \"-screen 0 1920x1080x24\" node e2e/retro-adventure-menus.e2e.mjs",
+    "e2e:retro-adventure-screen": "xvfb-run -a -s \"-screen 0 1920x1080x24\" node e2e/retro-adventure-screen.e2e.mjs",
+    "e2e:retro-adventure-training": "xvfb-run -a -s \"-screen 0 1920x1080x24\" node e2e/retro-adventure-training.e2e.mjs",
+    "e2e:retro-adventure-import": "xvfb-run -a -s \"-screen 0 1920x1080x24\" node e2e/retro-adventure-import.e2e.mjs",
+    "e2e:retro-adventure-perf": "xvfb-run -a -s \"-screen 0 1920x1080x24\" node e2e/retro-adventure-perf.e2e.mjs"
   },
   "dependencies": {
     "@app/shared": "*",
@@ -43,6 +49,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@ludexa/game-retro-adventure": "^0.1.0",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
     "@testing-library/user-event": "^14.6.15",

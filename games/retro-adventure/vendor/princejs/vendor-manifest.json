@@ -1,0 +1,207 @@
+{
+  "description": "Vendored PrinceJS for Ludexa (#80). Regenerate with: node games/retro-adventure/vendor/princejs/build.mjs",
+  "upstream": {
+    "repository": "https://github.com/oklemenz/PrinceJS",
+    "commit": "ea1a97a763ac78fee5b35129e2841ef31531328e",
+    "license": "The Unlicense"
+  },
+  "loadOrder": [
+    "src/Boot.js",
+    "src/Preloader.js",
+    "src/Game.js",
+    "src/Utils.js",
+    "src/Title.js",
+    "src/EndTitle.js",
+    "src/Credits.js",
+    "src/Cutscene.js",
+    "src/Scene.js",
+    "src/Level.js",
+    "src/LevelBuilder.js",
+    "src/Actor.js",
+    "src/Fighter.js",
+    "src/Enemy.js",
+    "src/Kid.js",
+    "src/Mouse.js",
+    "src/Interface.js",
+    "src/tiles/Base.js",
+    "src/tiles/Button.js",
+    "src/tiles/Chopper.js",
+    "src/tiles/Clock.js",
+    "src/tiles/ExitDoor.js",
+    "src/tiles/Gate.js",
+    "src/tiles/Loose.js",
+    "src/tiles/Mirror.js",
+    "src/tiles/Potion.js",
+    "src/tiles/Skeleton.js",
+    "src/tiles/Spikes.js",
+    "src/tiles/Star.js",
+    "src/tiles/Sword.js",
+    "src/tiles/Torch.js"
+  ],
+  "files": [
+    {
+      "path": "LICENSE",
+      "sha256": "ca2abdf695884c77ea4b4a5b64ca7b732d9d9dbade4eebc1c2e76c53e9e3bc83"
+    },
+    {
+      "path": "src/Actor.js",
+      "sha256": "54f91957d4abb8912fdf3d16411bb4f7d705360618fd1edd84bfc6332abc4776"
+    },
+    {
+      "path": "src/Boot.js",
+      "sha256": "a304743a8195cceaf9cf8013e1300f977ef4512beac391a4ab1da52d948568a1"
+    },
+    {
+      "path": "src/Credits.js",
+      "sha256": "3024aff0e7991c14f1322263f797db869faf0aae4559669352cccb5023a0a035"
+    },
+    {
+      "path": "src/Cutscene.js",
+      "sha256": "977fb2997b1e4832124c1a7dae6a53ebedbc91456bc20e7775a23ba55fdae06c"
+    },
+    {
+      "path": "src/EndTitle.js",
+      "sha256": "7f2dab5a70854738c7d6edc41b70f4114c312fbc12a82e8ebc4cec37ea05edde"
+    },
+    {
+      "path": "src/Enemy.js",
+      "sha256": "591939bbedc1c9eae5e0489b0708e332768e9929a60915a423c4adc5ff286bf5"
+    },
+    {
+      "path": "src/Fighter.js",
+      "sha256": "e7d06c85fb9bd5f524062e26ceb3f44fefdb3eabbb1c6d26f8738dbedf66906d"
+    },
+    {
+      "path": "src/Game.js",
+      "sha256": "7f667772377c0e379ce6eabfb62c25eff88c13e248aade0a1517345d8cacf375"
+    },
+    {
+      "path": "src/Interface.js",
+      "sha256": "4fa5b5aaa7f4fc1dc9c61c1f70c820f2571882555ac21c02e6acb75bf4e61843"
+    },
+    {
+      "path": "src/Kid.js",
+      "sha256": "41217c74a9a870d38cd343d915040a80bcd179752a747c709216f581770c3a29"
+    },
+    {
+      "path": "src/Level.js",
+      "sha256": "bea3ae9bf4c7ae0457c7cbadc5c0a90db9cabebddefd2137570755e281c734b9"
+    },
+    {
+      "path": "src/LevelBuilder.js",
+      "sha256": "75d9f549802a9b364b62e6c203d1fc2bcc2a23ac3293003f849af5bfcfdd23de"
+    },
+    {
+      "path": "src/Mouse.js",
+      "sha256": "d189a2c2082fb4fb9ee1f249a00550a640469154173cc6c71c8e4867d50c532d"
+    },
+    {
+      "path": "src/Preloader.js",
+      "sha256": "0762d367d3070fbfa2a0b2fee29ec350dde1f5b210f9213cc5145af8cdd13ecd"
+    },
+    {
+      "path": "src/Scene.js",
+      "sha256": "5bd9ba0bce9318ca8a314933c9f7b74cd2381dd77423d7a801cf8876c32889c1"
+    },
+    {
+      "path": "src/Title.js",
+      "sha256": "6ae04e6263bcc5b5165554803f5b4fccca95121b92124201ad56f9cc17c89bc6"
+    },
+    {
+      "path": "src/Utils.js",
+      "sha256": "9306947f6e131037769a417cfac1d77ae1b4cad5e262770293afb0a9026aef84"
+    },
+    {
+      "path": "src/tiles/Base.js",
+      "sha256": "f43bc59acd4fb61e121d9b86578bb06d3538038306f9e8fcf9b667d4f1b00b3c"
+    },
+    {
+      "path": "src/tiles/Button.js",
+      "sha256": "e0e876ba010e9503fc5c63f386a4d6853d5d600488f3c5ec3e3d354e8d6d010e"
+    },
+    {
+      "path": "src/tiles/Chopper.js",
+      "sha256": "71c525986663408945072669ce524d00f2101baebd41918f953bb5d1fa8df021"
+    },
+    {
+      "path": "src/tiles/Clock.js",
+      "sha256": "75182f6935458c7618b1babcb3f938590aed4b3fd5a0d6e8447d37c4a28491a1"
+    },
+    {
+      "path": "src/tiles/ExitDoor.js",
+      "sha256": "bf39b3e00d97de67da212199610332b325c32ff9d8280e72db9bfef7500dfaff"
+    },
+    {
+      "path": "src/tiles/Gate.js",
+      "sha256": "85297ad1979c0f5240966de8f0c6d53c7ca00be4d1c4a297b3d4fb8151b233ac"
+    },
+    {
+      "path": "src/tiles/Loose.js",
+      "sha256": "467416ab71de41a5e40521387ff3a1b99a9711c78aa3ba3964a9c3f09ef6c6c5"
+    },
+    {
+      "path": "src/tiles/Mirror.js",
+      "sha256": "2bfda4a578d83bab8cebfdaffc60806290d8ed38e4128bf7a6b3047b992e6877"
+    },
+    {
+      "path": "src/tiles/Potion.js",
+      "sha256": "895789e2ce1a944b51fa3fcd4f1dd322faa0c7a5e5a3c4f193179aff73fe400e"
+    },
+    {
+      "path": "src/tiles/Skeleton.js",
+      "sha256": "f384ad586a824939bc928ce3dc18c2b61555af9592612d1a0b09f1dfeacb9dd6"
+    },
+    {
+      "path": "src/tiles/Spikes.js",
+      "sha256": "3486c166883c5140f5cd38dbe7e3229c6afa9962dfba848d8e61128276ea4c42"
+    },
+    {
+      "path": "src/tiles/Star.js",
+      "sha256": "fbe796b964711ae58415cbdb41d88e3a22909b53cfb95f9acc8a6f3a40bef49f"
+    },
+    {
+      "path": "src/tiles/Sword.js",
+      "sha256": "c11639006c3d1b88deaf976578af1899ba1af3bdec53ce7b4db1afd3c67692cb"
+    },
+    {
+      "path": "src/tiles/Torch.js",
+      "sha256": "81704431f735d39b6e1072547c58a65c417ff0955019a9196f494ba9a6ce5f2c"
+    }
+  ],
+  "patches": [
+    {
+      "file": "patches/0001-host-timers-and-dom.mjs",
+      "id": "0001-host-timers-and-dom",
+      "edits": 7,
+      "sha256": "792d3e5ead9a5f39cd1b2af6a8a2e2e444795072a878f73ab32c98e00c50198f"
+    },
+    {
+      "file": "patches/0002-host-clock-and-progress.mjs",
+      "id": "0002-host-clock-and-progress",
+      "edits": 13,
+      "sha256": "bd19d4c3092f1076b7b0b4fa41668b3475429b615924315f76d7e05cabc8026d"
+    },
+    {
+      "file": "patches/0003-host-input-and-events.mjs",
+      "id": "0003-host-input-and-events",
+      "edits": 17,
+      "sha256": "3720898d42abf968b9e9889aaabe837ba47ec60d74640580ad863c50e45e9694"
+    },
+    {
+      "file": "patches/0004-host-entry-state.mjs",
+      "id": "0004-host-entry-state",
+      "edits": 2,
+      "sha256": "31e2c3f05ea4d427f366f989cda74744b00938102f9da7e3dfa02bba09858c3d"
+    }
+  ],
+  "outputs": [
+    {
+      "file": "generated/retro-legacy-princejs.js",
+      "sha256": "3b8ac8cce50fa24c4c4749a829794e156d87b20d8d325edb6dda84462cd72113"
+    },
+    {
+      "file": "generated/ludexa-changes.diff",
+      "sha256": "bebedb5a619082e033631f159f66d8d1b1273f86cfd2e5010cc067c16dc6dbc8"
+    }
+  ]
+}

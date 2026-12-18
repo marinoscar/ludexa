@@ -1,0 +1,448 @@
+diff --git a/src/Preloader.js b/src/Preloader.js
+index a9b588a..6788bb6 100644
+--- a/src/Preloader.js
++++ b/src/Preloader.js
+@@ -90,6 +90,10 @@ PrinceJS.Preloader.prototype = {
+ 
+   create: function () {
+     this.text.setText("Press to Start");
++    if (PrinceJS.host.config().autoStart) {
++      this.start();
++      return;
++    }
+ 
+     this.input.keyboard.onDownCallback = this.start.bind(this);
+     this.game.input.onDown.addOnce(() => {
+@@ -100,7 +104,6 @@ PrinceJS.Preloader.prototype = {
+     this.game.input.addPointer();
+     this.game.input.addPointer();
+ 
+-    this.game.input.gamepad.start();
+ 
+     this.game.canvas.oncontextmenu = function (event) {
+       event.preventDefault();
+@@ -114,7 +117,11 @@ PrinceJS.Preloader.prototype = {
+   },
+ 
+   start: function () {
+-    if (PrinceJS.SKIP_TITLE) {
++    this.input.keyboard.onDownCallback = null;
++    let entry = PrinceJS.host.config().entryState;
++    if (entry) {
++      this.state.start(entry);
++    } else if (PrinceJS.SKIP_TITLE) {
+       this.state.start("Game");
+     } else {
+       this.state.start("Title");
+diff --git a/src/Game.js b/src/Game.js
+index f7dbb6e..b8bd1c7 100644
+--- a/src/Game.js
++++ b/src/Game.js
+@@ -31,9 +31,8 @@ PrinceJS.Game.prototype = {
+     this.pressButtonToNext = false;
+ 
+     if (!PrinceJS.startTime) {
+-      let date = new Date();
+-      date.setMinutes(date.getMinutes() - (60 - PrinceJS.minutes));
+-      PrinceJS.startTime = date;
++      PrinceJS.startTime = true;
++      PrinceJS.host.startClock();
+     }
+ 
+     let json = this.game.cache.getJSON("level");
+@@ -124,10 +123,6 @@ PrinceJS.Game.prototype = {
+ 
+     this.game.time.events.loop(80, this.updateWorld, this);
+ 
+-    this.input.keyboard.addKey(Phaser.Keyboard.R).onDown.add(this.restartGameEvent, this);
+-    this.input.keyboard.addKey(Phaser.Keyboard.A).onDown.add(this.restartLevelEvent, this);
+-    this.input.keyboard.addKey(Phaser.Keyboard.L).onDown.add(this.nextLevelEvent, this);
+-    this.input.keyboard.addKey(Phaser.Keyboard.SPACEBAR).onDown.add(this.showRemainingMinutes, this);
+ 
+     this.input.keyboard.onDownCallback = this.buttonPressed.bind(this);
+ 
+@@ -137,45 +132,28 @@ PrinceJS.Game.prototype = {
+     }
+     PrinceJS.Utils.resetFlipScreen();
+     PrinceJS.Utils.updateQuery();
++    PrinceJS.host.emit("levelStarted", {
++      level: PrinceJS.currentLevel,
++      health: this.kid.health,
++      maxHealth: this.kid.maxHealth
++    });
+   },
+ 
+   update: function () {
+     if (PrinceJS.Utils.continueGame(this.game)) {
+       this.buttonPressed();
+-      let pos = PrinceJS.Utils.effectivePointer(this.game);
+-      let size = PrinceJS.Utils.effectiveScreenSize(this.game);
+-      if (
+-        (PrinceJS.Utils.isScreenFlipped() && pos.y >= 0 && pos.y <= 0.04 * size.height) ||
+-        (!PrinceJS.Utils.isScreenFlipped() && pos.y >= 0.96 * size.height && pos.y <= size.height)
+-      ) {
+-        if (this.isRemainingMinutesShown() || this.isLevelShown()) {
+-          if (pos.x >= 0 && pos.x <= 0.2 * size.width) {
+-            this.previousLevel(PrinceJS.currentLevel, true);
+-          } else if (pos.x >= 0.8 * size.width && pos.x <= size.width) {
+-            this.nextLevel(PrinceJS.currentLevel, true, true);
+-          } else if (pos.x >= 0.4 * size.width && pos.x <= 0.6 * size.width) {
+-            this.restartLevel(true);
+-          }
+-        }
+-        if (pos.x >= 0 && pos.x <= size.width) {
+-          this.showRemainingMinutes();
+-        }
+-      }
+-      if (PrinceJS.Utils.gamepadInfoPressed(this.game)) {
+-        if (this.isRemainingMinutesShown() || this.isLevelShown()) {
+-          this.restartLevel(true);
+-        } else {
+-          this.showRemainingMinutes();
+-        }
+-      } else if (PrinceJS.Utils.gamepadPreviousPressed(this.game)) {
+-        this.previousLevel(PrinceJS.currentLevel, true);
+-      } else if (PrinceJS.Utils.gamepadNextPressed(this.game)) {
+-        this.nextLevel(PrinceJS.currentLevel, true, true);
+-      }
++    }
++    if (PrinceJS.host.consume("info")) {
++      this.showRemainingMinutes();
++    }
++    let command = PrinceJS.host.takeCommand();
++    if (command === "restartLevel") {
++      this.restartLevel(true);
+     }
+   },
+ 
+   updateWorld: function () {
++    PrinceJS.host.tick(80);
+     this.level.update();
+     this.kid.updateActor();
+     for (let i = 0; i < this.enemies.length; i++) {
+@@ -480,7 +458,8 @@ PrinceJS.Game.prototype = {
+         jaffar = this.kid.opponent && this.kid.opponent.baseCharName === "jaffar" ? this.kid.opponent : null;
+         if (jaffar) {
+           if (!jaffar.alive && !PrinceJS.endTime) {
+-            PrinceJS.endTime = new Date();
++            PrinceJS.endTime = true;
++            PrinceJS.host.stopClock();
+             this.showRemainingMinutes();
+           }
+           if (!jaffar.alive && !this.level.triggerOpenExitDoor) {
+@@ -609,9 +588,9 @@ PrinceJS.Game.prototype = {
+   },
+ 
+   restartGame() {
++    // Ludexa: never drop the campaign back to the title; restart this level.
+     this.input.keyboard.onDownCallback = null;
+-    PrinceJS.Restart();
+-    this.state.start("Title");
++    this.reset(true);
+   },
+ 
+   restartLevel(skipped = true) {
+@@ -629,9 +608,17 @@ PrinceJS.Game.prototype = {
+     }
+ 
+     PrinceJS.danger = null;
++    let completedLevel = PrinceJS.currentLevel;
+     PrinceJS.currentLevel++;
+     PrinceJS.currentHealth = PrinceJS.currentLevel === 13 ? this.kid.health : null;
+     PrinceJS.maxHealth = this.kid.maxHealth;
++    PrinceJS.host.emit("levelCompleted", {
++      level: completedLevel,
++      nextLevel: PrinceJS.currentLevel,
++      health: this.kid.health,
++      maxHealth: this.kid.maxHealth,
++      skipped: skipped
++    });
+     if (PrinceJS.currentLevel > 15 && PrinceJS.currentLevel < 90) {
+       this.restartGame();
+       return;
+@@ -665,6 +652,7 @@ PrinceJS.Game.prototype = {
+ 
+   handleDead: function () {
+     this.continueTimer = 10;
++    PrinceJS.host.emit("died", { level: PrinceJS.currentLevel });
+   },
+ 
+   handleFlipped: function () {
+@@ -676,6 +664,7 @@ PrinceJS.Game.prototype = {
+   },
+ 
+   timeUp() {
++    PrinceJS.host.emit("timerExpired", { level: PrinceJS.currentLevel });
+     PrinceJS.Utils.delayed(() => {
+       PrinceJS.currentLevel = 16;
+       this.state.start("Cutscene");
+diff --git a/src/Utils.js b/src/Utils.js
+index 8ddcdfa..6981ddc 100644
+--- a/src/Utils.js
++++ b/src/Utils.js
+@@ -23,7 +23,7 @@ PrinceJS.Utils = {
+ 
+   delayed: function (fn, millis) {
+     return new Promise((resolve) => {
+-      setTimeout(() => {
++      PrinceJS.host.setTimeout(() => {
+         Promise.resolve()
+           .then(() => {
+             return fn && fn();
+@@ -39,10 +39,10 @@ PrinceJS.Utils = {
+     let timeout;
+     return {
+       cancel: () => {
+-        clearTimeout(timeout);
++        PrinceJS.host.clearTimeout(timeout);
+       },
+       promise: new Promise((resolve) => {
+-        timeout = setTimeout(() => {
++        timeout = PrinceJS.host.setTimeout(() => {
+           Promise.resolve()
+             .then(() => {
+               return fn && fn();
+@@ -58,7 +58,7 @@ PrinceJS.Utils = {
+   perform: function (fn, millis) {
+     return new Promise((resolve) => {
+       let result = fn && fn();
+-      setTimeout(() => {
++      PrinceJS.host.setTimeout(() => {
+         resolve(result);
+       }, millis);
+     });
+@@ -111,11 +111,12 @@ PrinceJS.Utils = {
+   },
+ 
+   random: function (max) {
+-    return Math.floor(Math.random() * Math.floor(max));
++    return Math.floor(PrinceJS.host.random() * Math.floor(max));
+   },
+ 
+   continueGame: function (game) {
+-    return PrinceJS.Utils.pointerPressed(game) || PrinceJS.Utils.gamepadAnyPressed(game);
++    // Ludexa: Continue is an edge from the input core (Enter, tap on the game, South).
++    return PrinceJS.host.consume("continue") || PrinceJS.Utils.pointerPressed(game);
+   },
+ 
+   gamepadButtonPressedCheck: function (game, buttons, name = "default") {
+@@ -249,8 +250,8 @@ PrinceJS.Utils = {
+   },
+ 
+   effectivePointer: function (game) {
+-    let width = document.getElementsByTagName("canvas")[0].getBoundingClientRect().width;
+-    let height = document.getElementsByTagName("canvas")[0].getBoundingClientRect().height;
++    let width = PrinceJS.host.canvas().getBoundingClientRect().width;
++    let height = PrinceJS.host.canvas().getBoundingClientRect().height;
+     let size = PrinceJS.Utils.effectiveScreenSize(game);
+     let x =
+       game.input.activePointer.x ||
+@@ -269,8 +270,8 @@ PrinceJS.Utils = {
+   },
+ 
+   effectiveScreenSize: function (game) {
+-    let width = document.getElementsByTagName("canvas")[0].getBoundingClientRect().width;
+-    let height = document.getElementsByTagName("canvas")[0].getBoundingClientRect().height;
++    let width = PrinceJS.host.canvas().getBoundingClientRect().width;
++    let height = PrinceJS.host.canvas().getBoundingClientRect().height;
+     if (width / height >= PrinceJS.WORLD_RATIO) {
+       return {
+         width: height * PrinceJS.WORLD_RATIO,
+@@ -285,7 +286,7 @@ PrinceJS.Utils = {
+   },
+ 
+   gameContainer: function () {
+-    return document.getElementById("gameContainer");
++    return PrinceJS.host.container();
+   },
+ 
+   resetFlipScreen: function () {
+@@ -301,20 +302,12 @@ PrinceJS.Utils = {
+   },
+ 
+   setRemainingMinutesTo15() {
+-    if (PrinceJS.Utils.getRemainingMinutes() > 15) {
+-      PrinceJS.Utils.minutes = 15;
+-      let date = new Date();
+-      date.setMinutes(date.getMinutes() - (60 - PrinceJS.Utils.minutes));
+-      PrinceJS.startTime = date;
+-      PrinceJS.Utils.updateQuery();
+-    }
++    // Ludexa: level skips are not part of scored play; the host decides (practice only).
++    PrinceJS.host.emit("skipTimePenalty", {});
+   },
+ 
+   resetRemainingMinutesTo60() {
+-    PrinceJS.Utils.minutes = 60;
+-    PrinceJS.startTime = undefined;
+-    PrinceJS.endTime = undefined;
+-    PrinceJS.Utils.updateQuery();
++    PrinceJS.host.emit("timerReset", {});
+   },
+ 
+   getDeltaTime: function () {
+@@ -324,13 +317,16 @@ PrinceJS.Utils = {
+         seconds: -1
+       };
+     }
+-    let diff = (PrinceJS.endTime || new Date()).getTime() - PrinceJS.startTime.getTime();
++    let diff = PrinceJS.host.elapsedMs();
+     let minutes = Math.floor(diff / 60000);
+     let seconds = Math.floor(diff / 1000) % 60;
+     return { minutes, seconds };
+   },
+ 
+   getRemainingMinutes: function () {
++    if (!PrinceJS.host.timed()) {
++      return 60;
++    }
+     let deltaTime = PrinceJS.Utils.getDeltaTime();
+     return Math.min(60, Math.max(0, 60 - deltaTime.minutes));
+   },
+@@ -348,6 +344,14 @@ PrinceJS.Utils = {
+   },
+ 
+   applyQuery: function () {
++    // Ludexa: the campaign's checkpoint, not the address bar, sets the start.
++    let config = PrinceJS.host.config();
++    PrinceJS.currentLevel = config.level;
++    PrinceJS.maxHealth = config.maxHealth;
++    PrinceJS.currentHealth = config.health;
++    PrinceJS.strength = config.strength;
++    PrinceJS.startTime = config.clockStarted ? true : undefined;
++    return;
+     let query = new URLSearchParams(window.location.search);
+     if (query.get("level") || query.get("l")) {
+       let queryLevel = parseInt(query.get("level") || query.get("l"), 10);
+@@ -386,12 +390,20 @@ PrinceJS.Utils = {
+   },
+ 
+   applyScreenWidth() {
++    // Ludexa: the view sizes the canvas (spec §6.2).
++    return;
+     if (PrinceJS.screenWidth > 0) {
+       PrinceJS.Utils.gameContainer().style["max-width"] = PrinceJS.screenWidth + "px";
+     }
+   },
+ 
+   updateQuery: function () {
++    PrinceJS.host.progress({
++      level: PrinceJS.currentLevel,
++      maxHealth: PrinceJS.maxHealth,
++      strength: PrinceJS.strength
++    });
++    return;
+     PrinceJS.minutes = PrinceJS.Utils.getRemainingMinutes();
+     if (PrinceJS.shortcut) {
+       PrinceJS.Utils.setHistoryState({
+@@ -414,6 +426,7 @@ PrinceJS.Utils = {
+   },
+ 
+   restoreQuery: function () {
++    return;
+     if (PrinceJS.Utils.getRemainingMinutes() < PrinceJS.minutes) {
+       let date = new Date();
+       date.setMinutes(date.getMinutes() - (60 - PrinceJS.minutes));
+@@ -422,6 +435,7 @@ PrinceJS.Utils = {
+   },
+ 
+   clearQuery: function () {
++    return;
+     if (PrinceJS.shortcut) {
+       PrinceJS.Utils.setHistoryState({
+         s: PrinceJS.strength,
+@@ -437,6 +451,7 @@ PrinceJS.Utils = {
+   },
+ 
+   setHistoryState(state) {
++    return;
+     history.replaceState(
+       null,
+       null,
+diff --git a/src/EndTitle.js b/src/EndTitle.js
+index 84cb52c..a9e621b 100644
+--- a/src/EndTitle.js
++++ b/src/EndTitle.js
+@@ -68,6 +68,7 @@ PrinceJS.EndTitle.prototype = {
+ 
+   next: function () {
+     this.input.keyboard.onDownCallback = null;
++    PrinceJS.host.emit("campaignEnded", { reason: "completed" });
+     this.state.start("Title");
+   },
+ 
+diff --git a/src/Cutscene.js b/src/Cutscene.js
+index 197af79..e9001f2 100644
+--- a/src/Cutscene.js
++++ b/src/Cutscene.js
+@@ -194,9 +194,11 @@ PrinceJS.Cutscene.prototype = {
+     if (PrinceJS.currentLevel === 1) {
+       this.state.start("Credits");
+     } else if (PrinceJS.currentLevel === 15) {
++      PrinceJS.host.emit("campaignCompleted", { level: PrinceJS.currentLevel });
+       PrinceJS.Restart();
+       this.state.start("EndTitle");
+     } else if (PrinceJS.currentLevel === 16) {
++      PrinceJS.host.emit("campaignEnded", { reason: "timerExpired" });
+       PrinceJS.Restart();
+       this.state.start("Title");
+     } else {
+diff --git a/src/Kid.js b/src/Kid.js
+index 83f3b9a..be7fdea 100644
+--- a/src/Kid.js
++++ b/src/Kid.js
+@@ -1096,23 +1096,23 @@ PrinceJS.Kid.prototype.tryPickup = function () {
+ };
+ 
+ PrinceJS.Kid.prototype.keyL = function () {
+-  return this.cursors.left.isDown || this.pointerL() || PrinceJS.Utils.gamepadLeftPressed(this.game);
++  return PrinceJS.host.held("left") || (PrinceJS.host.classicGestures() && this.pointerL());
+ };
+ 
+ PrinceJS.Kid.prototype.keyR = function () {
+-  return this.cursors.right.isDown || this.pointerR() || PrinceJS.Utils.gamepadRightPressed(this.game);
++  return PrinceJS.host.held("right") || (PrinceJS.host.classicGestures() && this.pointerR());
+ };
+ 
+ PrinceJS.Kid.prototype.keyU = function () {
+-  return this.cursors.up.isDown || this.pointerU() || PrinceJS.Utils.gamepadUpPressed(this.game);
++  return PrinceJS.host.held("up") || (PrinceJS.host.classicGestures() && this.pointerU());
+ };
+ 
+ PrinceJS.Kid.prototype.keyD = function () {
+-  return this.cursors.down.isDown || this.pointerD() || PrinceJS.Utils.gamepadDownPressed(this.game);
++  return PrinceJS.host.held("down") || (PrinceJS.host.classicGestures() && this.pointerD());
+ };
+ 
+ PrinceJS.Kid.prototype.keyS = function () {
+-  return this.shiftKey.isDown || this.pointerS() || PrinceJS.Utils.gamepadActionPressed(this.game);
++  return PrinceJS.host.held("action") || (PrinceJS.host.classicGestures() && this.pointerS());
+ };
+ 
+ PrinceJS.Kid.prototype.pointerL = function () {
+diff --git a/src/Interface.js b/src/Interface.js
+index 8cbc726..bc20c7d 100644
+--- a/src/Interface.js
++++ b/src/Interface.js
+@@ -216,6 +216,9 @@ PrinceJS.Interface.prototype = {
+     if (PrinceJS.endTime) {
+       return;
+     }
++    if (!PrinceJS.host.timed()) {
++      return;
++    }
+     if (PrinceJS.Utils.getRemainingMinutes() === 0) {
+       this.showRemainingSeconds();
+       this.delegate.timeUp();
+@@ -236,6 +239,11 @@ PrinceJS.Interface.prototype = {
+     if (this.showTextType && !force) {
+       return;
+     }
++    if (!PrinceJS.host.timed()) {
++      this.showText("LEVEL " + PrinceJS.currentLevel, "minutes");
++      this.hideTextTimer = 30;
++      return;
++    }
+     let minutes = PrinceJS.Utils.getRemainingMinutes();
+     this.showText(minutes + (minutes === 1 ? " MINUTE " : " MINUTES ") + "LEFT", "minutes");
+     this.hideTextTimer = 30;

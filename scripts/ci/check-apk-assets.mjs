@@ -87,6 +87,16 @@ const LOADED = 'js|mjs|css|woff2?|ttf|otf|png|svg|jpe?g|webp|gif|ico|avif|mp3|og
 const LOCAL_REF = new RegExp(String.raw`(?:["'\`(]|url\(\s*["']?)((?:\.{1,2}\/|\/(?!\/)|assets\/)[A-Za-z0-9_@~./-]+\.(?:${LOADED}))(?=["'\`)?#])`, 'g');
 
 /**
+ * Built files whose path-like strings are not references the page loads (Retro Adventure,
+ * epic #75). Both are classic scripts that import nothing:
+ * - the legacy runtime names content-pack keys (`assets/...`); the loader bridge answers
+ *   them from the prepared pack in memory and the resolver refuses anything else (#81);
+ * - Phaser 2.6.2's build bundles the p2 physics library with its browserify module ids
+ *   and its own package.json metadata (`./src/p2.js`, `../package.json`), never fetched.
+ */
+export const NOT_REFERENCE_FILES = [/^assets\/retro-legacy-princejs-[A-Za-z0-9_-]+\.js$/, /^assets\/phaser\.min-[A-Za-z0-9_-]+\.js$/];
+
+/**
  * The local paths one packaged file references, resolved against the web root (no leading `/`).
  *
  * @param {string} file - the referencing file, relative to the web root (`assets/index-x.js`).
@@ -94,6 +104,7 @@ const LOCAL_REF = new RegExp(String.raw`(?:["'\`(]|url\(\s*["']?)((?:\.{1,2}\/|\
  * @returns {string[]}
  */
 export function localReferences(file, text) {
+  if (NOT_REFERENCE_FILES.some((re) => re.test(file))) return [];
   const refs = new Set();
   for (const match of text.matchAll(LOCAL_REF)) {
     const ref = match[1];

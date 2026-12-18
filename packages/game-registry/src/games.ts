@@ -3,8 +3,9 @@
  * the bundler puts it in the web bundle, the APK and the precache; only views
  * load lazily (`loadView`). To add a game: one import and one array entry.
  */
+import retroAdventure from '@ludexa/game-retro-adventure';
 import solitaire from '@ludexa/game-solitaire';
 import testGame from '@ludexa/game-test-game';
 import type { AnyGameModule } from './define';
 
-export const GAME_MODULES: readonly AnyGameModule[] = [solitaire, testGame];
+export const GAME_MODULES: readonly AnyGameModule[] = [solitaire, retroAdventure, testGame];

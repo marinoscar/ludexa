@@ -95,6 +95,9 @@ jobs:
       - name: OFF-08, the APK carries the complete web app and nothing remote
         run: node scripts/ci/check-apk-assets.mjs apps/android/app/build/outputs/apk/debug/app-debug.apk apps/web/dist
 
+      - name: Retro Adventure is in the APK with the same bytes, within the upload limit (#97)
+        run: node scripts/ci/check-retro-adventure-build.mjs apps/web/dist --apk apps/android/app/build/outputs/apk/debug/app-debug.apk
+
       # OFF-07's inputs: two release APKs signed with the same throwaway key, one versionCode
       # apart (version.properties' code, then +1), the release test APK, and the newer APK
       # re-signed with a second throwaway key (the refused-update path). The keystores live in

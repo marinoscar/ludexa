@@ -67,6 +67,11 @@ jobs:
       # CLAUDE.md imports AGENTS.md and copies none of it.
       - run: npm run check:agents
 
+      # Retro Adventure rights gate (#77): no restricted upstream asset in
+      # the repository, vendored code matches its manifest, notices present.
+      - run: node --test scripts/check-retro-rights.test.mjs
+      - run: node scripts/check-retro-rights.mjs
+
       # The platform's lock and drift checks: installed migrations, the
       # composed schema and the infra fragments equal what the packages ship.
       - run: npm run platform:check
@@ -78,6 +83,14 @@ jobs:
       # Unit tests, runPlatformConformance(), web and CLI suites.
       - run: npm test
       - run: npm run build
+      # The build output carries no restricted asset and keeps the engine's license headers (#77).
+      - run: node scripts/check-retro-rights.mjs --scan apps/web/dist
+      # Retro Adventure's offline packaging (#97): every practice-pack file, the engine, the view
+      # and the import worker are in the build and the PWA precache list, within the size budget.
+      - run: node --test scripts/ci/check-retro-adventure-build.test.mjs
+      - run: node scripts/ci/check-retro-adventure-build.mjs apps/web/dist --report retro-adventure-size.json
+      - name: Retro Adventure size report
+        run: cat retro-adventure-size.json >> "$GITHUB_STEP_SUMMARY"
       # The production web build loads nothing from the network (fonts, scripts, styles).
       - run: npm run check:offline-assets --workspace=web
 
@@ -115,6 +128,48 @@ jobs:
           NODE_PATH: ${{ runner.temp }}/pw/node_modules
           SHOTS_DIR: ${{ runner.temp }}/shots/native-account
         run: npm run e2e:native-account --workspace=web
+      # Retro Adventure (#80, INT-02): 20 mounts and destroys of the legacy runtime per
+      # renderer under the Android CSP, headful: no canvas, timer, frame or audio context left.
+      - name: Retro Adventure disposal e2e (headful, xvfb)
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+        run: xvfb-run -a -s "-screen 0 1920x1080x24" node games/retro-adventure/e2e/disposal.e2e.mjs
+      # Retro Adventure (#78): the original Practice pack plays three levels end to end on the
+      # legacy runtime under the Android CSP: the exit completes level 1, spikes kill on level 2.
+      - name: Retro Adventure practice pack e2e (headful, xvfb)
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+          SHOTS_DIR: ${{ runner.temp }}/shots/retro-practice
+        run: xvfb-run -a -s "-screen 0 1920x1080x24" node games/retro-adventure/e2e/play.e2e.mjs
+      # IN-01 (#86): real key presses drive the hero through the keyboard source and the
+      # input core: run, jump, running jump, careful step with either Shift, taps, remap,
+      # pause, focus loss, and no reaction to a text field, Tab or a Ctrl shortcut.
+      - name: Retro Adventure keyboard e2e (headful, xvfb)
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+          SHOTS_DIR: ${{ runner.temp }}/shots/retro-practice
+        run: xvfb-run -a -s "-screen 0 1920x1080x24" node games/retro-adventure/e2e/keyboard.e2e.mjs
+      # IN-02 (#87): real multi-touch (CDP touch events, so real pointer events) on the
+      # on-screen controller: running jump, three fingers lifted in every order, a D-pad
+      # drag, cancel, pause; the controls never cover the picture in three layouts.
+      - name: Retro Adventure touch e2e (headful, xvfb)
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+          SHOTS_DIR: ${{ runner.temp }}/shots/retro-practice
+        run: xvfb-run -a -s "-screen 0 1920x1080x24" node games/retro-adventure/e2e/touch.e2e.mjs
+      - name: Upload Retro Adventure practice pack evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: retro-practice-e2e
+          path: ${{ runner.temp }}/shots/retro-practice
+          if-no-files-found: ignore
+      # Retro Adventure in the library (#82): the card, the lazy engine load, Play and Back.
+      - name: Retro Adventure library e2e (headful, xvfb)
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+          SHOTS_DIR: ${{ runner.temp }}/shots/retro-library
+        run: npm run e2e:retro-adventure --workspace=web
       - name: Upload shell e2e evidence
         if: always()
         uses: actions/upload-artifact@v4

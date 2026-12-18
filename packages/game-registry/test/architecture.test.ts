@@ -20,6 +20,8 @@ describe('dependency rules (VISION §5.1)', () => {
         'games/alpha/src/index.ts | @ludexa/game-beta | games do not import each other',
         'games/alpha/src/index.ts | @ludexa/game-registry | a game never imports the registry',
         'games/beta/src/index.ts | new WebSocket | no network call',
+        'games/retro-adventure/src/runtime/local-asset.ts | new WebSocket | no network call',
+        'games/retro-adventure/src/view/remote.ts | fetch( | no network call',
         'packages/game-sdk/src/bad.ts | ../../../apps/web/src/bridge | no import from apps/',
         'packages/game-sdk/src/bad.ts | ../../../apps/web/src/bridge | the SDK imports nothing outside itself by path',
         'packages/game-sdk/src/bad.ts | ../../../games/alpha/src/index | the SDK imports nothing outside itself by path',

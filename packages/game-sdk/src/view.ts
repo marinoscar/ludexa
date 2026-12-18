@@ -1,3 +1,4 @@
+import type { PersistStatus } from './controller';
 import type { GameEngine } from './engine';
 import type { GameManifest } from './manifest';
 import type { GameResultRecord } from './ports';
@@ -44,6 +45,16 @@ export interface GameViewProps<State, Action> {
    * Optional: a host without results omits it and the view shows none of them.
    */
   readonly pastResults?: () => Promise<readonly GameResultRecord[]>;
+  /**
+   * Whether the game's latest state is on the device (the controller's snapshot), for a
+   * view that shows it (a pause menu's "Saved"). Optional: a host without it omits it.
+   */
+  readonly saveStatus?: PersistStatus;
+  /**
+   * Write the latest state now and resolve whether it is saved (a "Save and exit" that
+   * leaves only once the save is confirmed). Optional, like `saveStatus`.
+   */
+  readonly save?: () => Promise<boolean>;
 }
 
 /** What a view asks of the host's New game (`GameViewProps.onNewGame`). */
@@ -114,11 +125,25 @@ export interface GameModule<State = unknown, Action = unknown, Options = unknown
    */
   readonly summarizeSave?: (save: SaveSummaryInput) => SaveSummary | null;
   /**
+   * One line the library's Resume card and the game's page show for a saved game in
+   * progress, from the save alone (for example "Classic · Level 2 · 3:05 · Resume from
+   * start of level": where a resume really starts). Null when the save cannot be read;
+   * the card then names the mode. Optional; pure: no storage.
+   */
+  readonly resumeLine?: (save: Omit<SaveSummaryInput, 'activeMs'>) => string | null;
+  /**
    * The result of a played attempt the player ends without finishing it (new game,
    * restart), or null when it does not count. The host passes it to the controller's
    * `abandon({ result })`, which records it once (#24). Pure.
    */
   readonly abandonResult?: (state: State) => Result | null;
+  /**
+   * The question the host's New game asks before it ends this game in progress (#93), for
+   * example "Start a new campaign? Your Classic campaign on level 4 ends.", or null when
+   * nothing would be lost. Optional: without it the host asks only when `abandonResult`
+   * would record a loss. Pure.
+   */
+  readonly newGameQuestion?: (state: State) => string | null;
   /**
    * The view shows its own results screen when the game is finished (#24), so the host
    * shows no "Game over" bar of its own.
@@ -148,6 +173,28 @@ export interface GameModule<State = unknown, Action = unknown, Options = unknown
    * yet. Pure.
    */
   readonly resultsSummary?: (results: readonly GameResultRecord[], settings: Pick<GameSettings, 'get'>) => string | null;
+  /**
+   * What the library card says about playing it now (#82), read from this device only,
+   * never the network. Optional: a game with everything bundled omits it.
+   */
+  readonly availability?: () => Promise<GameAvailability>;
+}
+
+/**
+ * Whether a game can be played now, as its library card says it. For a game whose
+ * content the player brings (an imported file), `ready` is false until it is there;
+ * the card never claims more than `label` says. Data only: the shell shows it.
+ */
+export interface GameAvailability {
+  /** One short line for the card, for example "Import your game files". */
+  readonly label: string;
+  /** True when every mode plays with what is on this device. */
+  readonly ready: boolean;
+  /**
+   * A button the card shows that opens the game's settings sheet on its page (#96: "Import
+   * your game files"). Only for a game with `loadSettingsView`.
+   */
+  readonly action?: { readonly label: string };
 }
 
 /** The mode and options a host opens a game with (`newGameSetup`). */

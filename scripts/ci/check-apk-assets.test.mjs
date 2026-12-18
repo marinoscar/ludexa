@@ -104,6 +104,10 @@ describe('check-apk-assets (OFF-08)', () => {
     const refs = localReferences('assets/index-AAA.js', webBuild()['assets/index-AAA.js']);
     assert.deepEqual(refs.sort(), ['assets/game-tally-DDD.js', 'assets/vendor-BBB.js']);
     assert.deepEqual(localReferences('index.html', '<a href="https://example.test/x.js">'), []);
+    // Retro Adventure's runtime names pack keys, never URLs (#81): not references.
+    assert.deepEqual(localReferences('assets/retro-legacy-princejs-Ab1_c.js', '"assets/sfx/x.mp3","assets/gfx/y.png"'), []);
+    assert.deepEqual(localReferences('assets/phaser.min-J2Hd.js', 'main:"./src/p2.js",a("../package.json")'), []);
+    assert.deepEqual(localReferences('assets/other-Ab1.js', '"assets/sfx/x.mp3"'), ['assets/sfx/x.mp3']);
   });
 
   it('passes a complete package', () => {

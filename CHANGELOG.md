@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-18
+
+### Added
+
+- **Retro Adventure** (epic #75): an offline cinematic platformer on the vendored PrinceJS engine and Phaser 2.6.2.
+  - It is played from a bundled, original practice pack, or from the player's own game files imported offline. Only the player's own files are used; no original content ships.
+  - Classic (60-minute clock), Relaxed (gentler guards) and Practice modes, plus a Training room.
+  - Saves at each level start; Continue resumes there.
+  - Keyboard with remapping, customizable on-screen multi-touch controls, and gamepad support with calibration.
+  - Pause menu, sound and display settings, full screen, wake lock, and recovery from a lost picture.
+  - Help, captions for important sounds, and Android Back handling.
+  - Statistics and achievements. Practice runs and the practice levels are kept apart from your campaigns.
+- Packaging gate `scripts/ci/check-retro-adventure-build.mjs`: the game's engine, view, import worker and practice pack are in the web build, the PWA precache and the APK, within a 4 MiB budget.
+- `npm run e2e:retro-adventure-perf --workspace=web`: PERF-01 measurements.
+
 ## [0.1.0] - 2026-12-16
 
 ### Added

@@ -30,7 +30,7 @@ export type {
 export { RevisionConflictError, SETTINGS_KEYS, resultIdFor } from './ports';
 export type { CreateGameServicesOptions, GameServices, GameSettings } from './services';
 export { createGameServices, createGameSettings } from './services';
-export type { GameModule, GameSettingsViewProps, GameViewProps, NewGameRequest, NewGameSetup, SaveSummary, SaveSummaryInput, ViewComponent } from './view';
+export type { GameAvailability, GameModule, GameSettingsViewProps, GameViewProps, NewGameRequest, NewGameSetup, SaveSummary, SaveSummaryInput, ViewComponent } from './view';
 export { newGameSetup } from './view';
 export type { AchievementStatus, GameStatistics, StatFigure, StatGroup } from './statistics';
 export { STATS_RESET_KEY, sinceReset, statsResetAt } from './statistics';
@@ -41,6 +41,8 @@ export type {
   SessionEvent,
   SessionSnapshot,
   SessionStatus,
+  PersistStatus,
   StartResult,
 } from './controller';
 export { createGameController } from './controller';
+export { BACK_EVENT, onBack, requestBack } from './back';
