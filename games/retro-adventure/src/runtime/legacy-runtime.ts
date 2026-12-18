@@ -14,6 +14,7 @@ import { DEFAULT_MIX, isMusicPath, mixSounds, type AudioMix, type SoundManagerLi
 export const LEGACY_STATES = ['Boot', 'Preloader', 'Game', 'Title', 'EndTitle', 'Credits', 'Cutscene'] as const;
 
 export type Renderer = 'auto' | 'canvas';
+export type AudioState = 'none' | 'suspended' | 'running' | 'closed';
 
 export interface MountOptions {
   readonly container: HTMLElement;
@@ -28,6 +29,8 @@ export interface MountOptions {
   readonly classicGestures?: () => boolean;
   /** The player's music and effects volumes at mount (#93); `setAudio` changes them later. */
   readonly audio?: AudioMix;
+  /** Called once if the WebGL picture is lost (#94); the session pauses itself first. */
+  readonly onGraphicsLost?: () => void;
   /** Read live (#93): while true, the engine's full-screen flashes are not drawn. */
   readonly reducedFlashing?: () => boolean;
   /** For tests: an already-loaded Phaser and factory. */
@@ -44,6 +47,12 @@ export interface LegacySession {
   restartLevel(): void;
   /** Music and effects volumes and mute (#93), applied to sounds playing now and later. */
   setAudio(mix: AudioMix): void;
+  /** Start sound after a tap or key press (#94): browsers keep audio suspended until one. */
+  unlockAudio(): void;
+  /** The session's audio context: 'none' without Web Audio (#94, for tests). */
+  audioState(): AudioState;
+  /** The renderer Phaser chose: 'webgl' or 'canvas' (#94); null before it boots. */
+  renderer(): 'webgl' | 'canvas' | null;
   /** Idempotent; nothing of the session runs or is reachable afterwards. */
   destroy(): void;
   /** Diagnostics for the disposal test. */
@@ -165,6 +174,17 @@ export async function mountLegacySession(options: MountOptions): Promise<LegacyS
   boot.create = function create() {
     // Ludexa's input layer reads the keyboard; Phaser's own window listeners stay off.
     this.game.input?.keyboard?.stop();
+    // A lost WebGL picture (#94): pause at once and let the view recover from its checkpoint.
+    const canvas = this.game.canvas;
+    canvas?.addEventListener(
+      'webglcontextlost',
+      () => {
+        if (destroyed) return;
+        session.pause();
+        options.onGraphicsLost?.();
+      },
+      { once: true },
+    );
     upstreamCreate.call(this);
   };
 
@@ -173,7 +193,8 @@ export async function mountLegacySession(options: MountOptions): Promise<LegacyS
   for (const key of LEGACY_STATES) game.state.add(key, prince[key]);
   game.state.start('Boot');
 
-  return {
+  const soundContext = () => (game as unknown as { sound?: { context?: { state?: string; resume?: () => Promise<void> } | null } } | null)?.sound?.context ?? null;
+  const session: LegacySession = {
     clock,
     get paused() {
       return paused;
@@ -200,6 +221,18 @@ export async function mountLegacySession(options: MountOptions): Promise<LegacyS
       if (destroyed) return;
       mix = next;
       mixer?.apply(next);
+    },
+    unlockAudio() {
+      const context = soundContext();
+      if (!destroyed && context?.state === 'suspended') void context.resume?.()?.catch(() => undefined);
+    },
+    audioState() {
+      const state = soundContext()?.state;
+      return state === 'suspended' || state === 'running' || state === 'closed' ? state : 'none';
+    },
+    renderer() {
+      if (!game?.isBooted) return null;
+      return (game as unknown as { renderType?: number }).renderType === Phaser.WEBGL ? 'webgl' : 'canvas';
     },
     destroy() {
       if (destroyed) return;
@@ -241,4 +274,5 @@ export async function mountLegacySession(options: MountOptions): Promise<LegacyS
       };
     },
   };
+  return session;
 }

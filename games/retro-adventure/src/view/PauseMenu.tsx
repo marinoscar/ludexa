@@ -40,6 +40,8 @@ export interface PauseMenuProps {
   /** End this campaign and start a new one after the player confirms `newCampaignQuestion` (#93). */
   readonly onNewCampaign?: () => void;
   readonly newCampaignQuestion?: string;
+  /** Full screen (#94): whether it is on, whether the last request was refused, and the switch. */
+  readonly fullscreen?: { readonly active: boolean; readonly refused: boolean; readonly toggle: () => void };
 }
 
 type Asking = 'restart' | 'new' | null;
@@ -67,6 +69,7 @@ export function PauseMenu({
   restartNote,
   onNewCampaign,
   newCampaignQuestion,
+  fullscreen,
 }: PauseMenuProps): ReactElement {
   const resume = useRef<HTMLButtonElement>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -145,6 +148,11 @@ export function PauseMenu({
               Sound and display
             </button>
           )}
+          {fullscreen && (
+            <button type="button" aria-pressed={fullscreen.active} onClick={fullscreen.toggle} style={button}>
+              {fullscreen.active ? 'Leave full screen' : 'Full screen'}
+            </button>
+          )}
           {onRestartLevel && (
             <button type="button" aria-haspopup="dialog" onClick={() => ask('restart')} style={button}>
               Restart level
@@ -202,6 +210,11 @@ export function PauseMenu({
               </button>
             </div>
           </div>
+        )}
+        {fullscreen?.refused && !fullscreen.active && (
+          <p role="status" data-fullscreen-refused style={{ margin: 0, color: c.muted }}>
+            Full screen isn’t available here. The game goes on in the window.
+          </p>
         )}
         {saveStatus && (
           <p role="status" data-save-status={saveStatus} style={{ margin: 0, color: saveStatus === 'failed' ? c.text : c.muted }}>

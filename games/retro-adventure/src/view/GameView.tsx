@@ -24,6 +24,13 @@
  * a new campaign through the host, each after the player confirms; the sound
  * and display settings drive the runtime's music and effects volumes, reduced
  * flashing, the level and time line and the optional retro screen lines.
+ *
+ * Screen (#94): the picture is fitted by `useStageFit` (whole-number scale where
+ * practical, letterboxed, safe areas respected) and a resize, rotation or fold
+ * never restarts the game. Full screen is asked for on a tap in the pause menu;
+ * the wake lock is held only while playing. Sound starts on the first tap or
+ * key press. A lost WebGL picture restarts the level from the campaign's
+ * checkpoint on the canvas renderer, with nothing of the save lost.
  */
 import type { GameViewProps } from '@ludexa/game-sdk';
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
@@ -46,14 +53,16 @@ import { mountLegacySession } from '../runtime/legacy-runtime';
 import { preparePack } from '../runtime/pack';
 import type { AdventureRuntime } from '../runtime/adapter';
 import { PauseMenu } from './PauseMenu';
-import { STAGE_CSS, stageBoxStyle } from './stage';
+import { STAGE_CSS, STAGE_RESERVED_PX, stageBoxStyle } from './stage';
+import { createWakeLock, enterFullscreen, exitFullscreen } from './screen';
+import { useStageFit } from './useStageFit';
 import { useLayoutMap } from './ControlsEditor';
 import { usePadSettings } from './usePadSettings';
 import { useTouchControls } from './useTouchControls';
 import { audioMixOf, flashingReduced } from './presentation';
 import { usePresentation } from './usePresentation';
 
-type Phase = { kind: 'loading' } | { kind: 'playing' } | { kind: 'error'; message: string } | { kind: 'needsContent'; packId: string; version: string };
+type Phase = { kind: 'loading' } | { kind: 'playing' } | { kind: 'recovering' } | { kind: 'error'; message: string } | { kind: 'needsContent'; packId: string; version: string };
 
 export default function GameView({ state, dispatch, services, theme, manifest, onExit, onNewGame, saveStatus, save }: GameViewProps<CampaignState, CampaignAction>): ReactElement {
   const host = useRef<HTMLDivElement>(null);
@@ -73,8 +82,18 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
   const touch = tc.touch;
   const pres = usePresentation(services.settings);
   const hud = useRef<HTMLParagraphElement>(null);
+  const region = useRef<HTMLDivElement>(null);
+  const fitBox = useRef<HTMLDivElement>(null);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [fullscreenRefused, setFullscreenRefused] = useState(false);
+  // Full screen has no app bar: only the touch controls' top row (or a margin) is reserved.
+  const fit = useStageFit(fitBox, fullscreen ? (touch ? 72 : 16) : STAGE_RESERVED_PX);
+  // The campaign's latest level start, for a recovery after a lost picture (#94).
+  const latest = useRef(state);
+  latest.current = state;
   const [editing, setEditing] = useState(false);
   const [context, setContext] = useState<HeroContext>('moving');
+  const rendererFor = useRef<'auto' | 'canvas'>('auto');
   const entry = useRef({
     level: state.level,
     health: state.health,
@@ -145,6 +164,10 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
       onDisconnect: () => pause(),
       onMenu: (move) => moveInMenu(container.parentElement?.querySelector<HTMLElement>('[data-pause-menu]') ?? null, move, resume),
     });
+    // Browsers keep sound suspended until a tap or key press: start it on the first one.
+    const unlock = () => runtime.unlockAudio();
+    container.addEventListener('pointerdown', unlock, true);
+    container.addEventListener('keydown', unlock, true);
     const offPause = input.onEdge((edge) => {
       if (edge === 'pause') pause();
     });
@@ -157,6 +180,21 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
         setPhase({ kind: 'playing' });
         container.focus({ preventScroll: true });
       } else if (event.type === 'fatalError') setPhase({ kind: 'error', message: event.detail });
+      else if (event.type === 'graphicsLost') {
+        // Restart the level on the canvas renderer from the campaign's checkpoint (the start of
+        // this level, with the clock as last synced): the save is untouched.
+        ready = false;
+        playing.current = false;
+        rendererFor.current = 'canvas';
+        setPhase({ kind: 'recovering' });
+        const s = latest.current;
+        void runtime.start({
+          timed: s.rules.timeLimitMs !== null,
+          strength: s.rules.guardStrength,
+          checkpoint: { level: s.level <= lastLevel ? s.level : 1, health: s.health, maxHealth: s.maxHealth, elapsedMs: Math.max(synced.elapsedMs, s.elapsedMs), clockStarted: synced.clockStarted || s.clockStarted },
+          renderer: 'canvas',
+        });
+      }
       const action = toCampaignAction(event, lastLevel);
       if (!action) return;
       syncClock();
@@ -186,6 +224,7 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
           timed: rules.timeLimitMs !== null,
           strength: rules.guardStrength,
           checkpoint: { level: level <= lastLevel ? level : 1, health, maxHealth, elapsedMs, clockStarted },
+          renderer: rendererFor.current,
         });
       })
       .catch((error: unknown) => {
@@ -199,6 +238,8 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
       setCore(null);
       off();
       offPause();
+      container.removeEventListener('pointerdown', unlock, true);
+      container.removeEventListener('keydown', unlock, true);
       detachKeyboard();
       padSource.dispose();
       detachLifecycle();
@@ -220,6 +261,8 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
       const el = host.current;
       if (!el) return;
       el.setAttribute('data-clock-ms', String(snap?.elapsedMs ?? 0));
+      el.setAttribute('data-renderer', snap?.renderer ?? '');
+      el.setAttribute('data-audio', snap?.audioState ?? '');
       el.setAttribute('data-hero-action', probe?.action ?? '');
       el.setAttribute('data-hero', probe ? JSON.stringify({ level: probe.level, room: probe.room, x: probe.blockX, alive: probe.alive }) : '');
       const line = hud.current;
@@ -232,6 +275,35 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
     }, 100);
     return () => window.clearInterval(timer);
   }, [touch, live]);
+
+  // The wake lock is held only while the game is actively playing (#94).
+  const wake = useRef<ReturnType<typeof createWakeLock> | null>(null);
+  useEffect(() => {
+    const lock = createWakeLock();
+    wake.current = lock;
+    return () => lock.dispose();
+  }, []);
+  useEffect(() => {
+    wake.current?.set(live);
+  }, [live]);
+  useEffect(() => {
+    const el = region.current;
+    const onChange = () => setFullscreen(document.fullscreenElement !== null && document.fullscreenElement === el);
+    document.addEventListener('fullscreenchange', onChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', onChange);
+      // Leaving the game leaves full screen too.
+      if (el && document.fullscreenElement === el) void exitFullscreen();
+    };
+  }, []);
+  const toggleFullscreen = useCallback(async () => {
+    if (document.fullscreenElement) {
+      await exitFullscreen();
+      return;
+    }
+    const ok = await enterFullscreen(region.current);
+    setFullscreenRefused(!ok);
+  }, []);
 
   // Sound and flashing (#93), re-applied when a new runtime starts.
   const mix = audioMixOf(pres.value);
@@ -276,8 +348,14 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
 
   const c = theme.colors;
   const stage = (
-    <div style={{ ...stageBoxStyle, display: phase.kind === 'error' || phase.kind === 'needsContent' || finished ? 'none' : 'block' }}>
+    <div ref={fitBox} style={{ ...stageBoxStyle, ...(fullscreen ? { width: '100%', maxWidth: 'none' } : null), display: phase.kind === 'error' || phase.kind === 'needsContent' || finished ? 'none' : 'block' }}>
       <style>{STAGE_CSS}</style>
+      <div
+        data-stage-fit
+        data-stage-scale={fit ? String(Math.round(fit.scale * 100) / 100) : ''}
+        data-stage-integer={fit ? String(fit.integer) : ''}
+        style={{ position: 'relative', width: fit && fit.width > 0 ? fit.width : '100%', marginInline: 'auto' }}
+      >
       <div
         ref={host}
         data-adventure-stage
@@ -311,6 +389,7 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
           restartNote={state.rules.credit ? 'The campaign clock keeps the time you have played.' : 'Practice restarts are free.'}
           onNewCampaign={onNewGame ? newCampaign : undefined}
           newCampaignQuestion={campaignNewGameQuestion(state) ?? undefined}
+          fullscreen={{ active: fullscreen, refused: fullscreenRefused, toggle: () => void toggleFullscreen() }}
           touch={
             touch
               ? {
@@ -324,11 +403,34 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
           }
         />
       )}
+      </div>
     </div>
   );
   const button = { minHeight: 48, padding: '0 16px', background: c.primary, color: c.onPrimary, border: 0, borderRadius: 8 } as const;
   return (
-    <div data-game="retro-adventure" role="region" aria-label={manifest.name} style={{ background: c.ground, color: c.text, minHeight: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, padding: 8 }}>
+    <div
+      ref={region}
+      data-game="retro-adventure"
+      data-fullscreen={fullscreen ? 'true' : 'false'}
+      role="region"
+      aria-label={manifest.name}
+      style={{
+        background: c.ground,
+        color: c.text,
+        minHeight: '100%',
+        boxSizing: 'border-box',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 12,
+        // Notches, rounded corners and the gesture bar never cover the picture or the controls.
+        paddingTop: 'max(8px, env(safe-area-inset-top))',
+        paddingRight: 'max(8px, env(safe-area-inset-right))',
+        paddingBottom: 'max(8px, env(safe-area-inset-bottom))',
+        paddingLeft: 'max(8px, env(safe-area-inset-left))',
+      }}
+    >
       {editing && (
         <div role="region" aria-label="Move touch controls" data-touch-editor style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, width: '100%', maxWidth: 960 }}>
           <p style={{ margin: 0, flex: 1, minWidth: 200 }}>Drag the direction pad and the Jump and Action buttons to where your thumbs rest.</p>
@@ -375,6 +477,11 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
         {hint}
       </p>
       {phase.kind === 'loading' && !finished && <p role="status">Loading…</p>}
+      {phase.kind === 'recovering' && (
+        <p role="status" data-recovering>
+          The picture was lost. Restarting this level…
+        </p>
+      )}
       {phase.kind === 'needsContent' && (
         <div role="alert" data-needs-content style={{ textAlign: 'center', maxWidth: 560 }}>
           <p>
