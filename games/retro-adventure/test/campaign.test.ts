@@ -75,8 +75,8 @@ describe('the game module', () => {
   });
 
   it('never says ready without the player\u2019s files', async () => {
-    expect(await adventureModule.availability!()).toEqual({ label: 'Practice levels included · Import your game files', ready: false });
-    expect(await adventureAvailability(async () => true)).toMatchObject({ ready: true });
+    expect(await adventureModule.availability!()).toEqual({ label: 'Practice levels included · Game files not imported', ready: false, action: { label: 'Import your game files' } });
+    expect(await adventureAvailability(async () => true)).toEqual({ label: 'Ready offline · your game files are on this device', ready: true });
     expect(await adventureAvailability(async () => Promise.reject(new Error('locked')))).toMatchObject({ ready: false });
   });
 });
