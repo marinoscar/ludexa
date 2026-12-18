@@ -78,10 +78,11 @@ async function invitationFor(email: string): Promise<SentMessage> {
 async function deliveryFor(email: string) {
   for (let i = 0; i < 100; i++) {
     const row = await prisma.notificationDelivery.findFirst({ where: { recipient: email }, orderBy: { createdAt: 'desc' } });
-    if (row) return row;
+    // The row is written 'queued' and then updated by the send, so wait for the send to settle.
+    if (row && row.status !== 'queued') return row;
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
-  throw new Error(`no delivery was recorded for ${email}`);
+  throw new Error(`no settled delivery was recorded for ${email}`);
 }
 
 let admin: { access: string };

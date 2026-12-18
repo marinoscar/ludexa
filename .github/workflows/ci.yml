@@ -203,6 +203,17 @@ jobs:
           name: e2e-players
           path: apps/web/e2e/results/players
           if-no-files-found: ignore
+      # Administration → Game packs end to end (#163): upload to Ready, a refused Git address to
+      # Failed, a player's download, Remove. Storage is a small S3 stand-in the test starts.
+      - name: Game packs end to end (headful, xvfb)
+        run: npm run e2e:game-packs --workspace=web
+      - name: Upload the evidence (game packs)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-game-packs
+          path: apps/web/e2e/results/game-packs
+          if-no-files-found: ignore
 
   # The headful browser suites (real Chromium under a virtual display, never headless: AGENTS.md),
   # sharded so the slowest shard sets the time. Each suite is unchanged and runs whole; a shard runs

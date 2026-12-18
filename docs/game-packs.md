@@ -18,6 +18,17 @@ Decision record: [docs/decisions/game-packs-on-server.md](decisions/game-packs-o
 
 The module is mounted only with the storage slice: packs are kept in the deployment's object storage, under `game-packs/`.
 
+## Administration → Game packs
+
+The owner's page (`apps/web/src/pages/admin/GamePacksPage.tsx`, card in `apps/web/src/slices/storage.tsx`, read with `game_packs:read`, every change with `game_packs:write`). One card per game that takes a pack:
+
+- **No pack yet:** two tabs, **From a Git URL** (address, optional branch or tag, Add) and **Upload a .zip** (Choose a .zip, Upload).
+- **A pack:** its status (Processing with a progress bar, Ready, or Failed with the reason in plain words), version, size, file count and source; **Replace** (the same two tabs) and **Remove** (asks first).
+- The page checks again every 3 seconds while a pack is Processing.
+- One line on top: "Use only game files you're entitled to use."
+
+The plain words for each code are in `apps/web/src/pages/admin/gamePackReasons.ts`. End to end: `npm run e2e:game-packs --workspace=web` (headful, `xvfb-run`; the real API and PostgreSQL, a small S3 stand-in for storage, the cleared fixture pack).
+
 ## How a pack gets onto the server
 
 1. The administrator gives a source: a **Git address** (and optionally a branch or tag), or an **uploaded `.zip`**.
