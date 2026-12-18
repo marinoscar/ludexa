@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-18
+
+### Fixed
+
+- **CLI menu install asked no environment questions** (#130). Opened outside a Ludexa checkout (for example from `$HOME` on a server), Deploy → Install asked only 7 questions: no database, JWT, cookie, Google sign-in or admin email. The install then stopped with those values missing. The menu now runs from the CLI's own checkout, so the screen finds `infra/compose/.env.example` and asks the full list. Subcommands are unchanged.
+
 ## [0.2.0] - 2026-12-18
 
 ### Added
