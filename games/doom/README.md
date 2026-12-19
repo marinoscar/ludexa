@@ -21,7 +21,7 @@ Chocolate Doom writes its own save slots (`doomsav0.dsg` … `doomsav5.dsg`). Th
 
 ## The web and WebAssembly
 
-The engine is WebAssembly. The APK's policy allows it; the web server's policy comes from the platform and does not yet (EnterpriseAppBase #1252). Until it does, the web card says the server needs an update, and the game plays in the Android app.
+The engine is WebAssembly. The APK's policy allows it. The web server allows it too: Ludexa switches on the platform's WebAssembly opt-in (`infra/nginx/app.d/csp/wasm-unsafe-eval.conf`, EnterpriseAppBase #1252, from Ludexa 0.9.0). A server still on an older Ludexa shows the card "your server needs an update"; updating it fixes that.
 
 ## Code
 

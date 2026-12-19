@@ -12,7 +12,8 @@
     "node": ">=24"
   },
   "overrides": {
-    "fastify": "^5"
+    "fastify": "^5",
+    "@marinoscar/platform-infra": "0.1.0-next.47"
   },
   "scripts": {
     "setup": "npm run build --workspace=cli && node apps/cli/dist/cli.js init",

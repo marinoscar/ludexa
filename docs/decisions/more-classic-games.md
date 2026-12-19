@@ -30,7 +30,7 @@ All three engines are WebAssembly.
   | `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'` | compiles |
 
 - **Why `'wasm-unsafe-eval'` is acceptable:** it allows WebAssembly compilation only. It does not allow JavaScript `eval`, inline script or another origin, and the engines are still served from `'self'`.
-- **Web:** the platform has no `script-src` hook (on purpose; `csp.conf`, "WHAT THIS CAN AND CANNOT DO"). This app never edits platform files, so the change was asked upstream as seam request [EnterpriseAppBase #1252](https://github.com/marinoscar/EnterpriseAppBase/issues/1252). Until a platform release carries it, the WebAssembly games say on the web that they are not available on this server yet, and play on Android.
+- **Web:** the platform has no `script-src` hook (on purpose; `csp.conf`, "WHAT THIS CAN AND CANNOT DO"). This app never edits platform files, so the change was asked upstream as seam request [EnterpriseAppBase #1252](https://github.com/marinoscar/EnterpriseAppBase/issues/1252). Platform 0.1.0-next.47 (`@marinoscar/platform-infra`) added a WebAssembly switch, not a general script-src hook; Ludexa turns it on with `infra/nginx/app.d/csp/wasm-unsafe-eval.conf` (`default 1;`) from 0.9.0 (#204). `/api/docs` keeps its own policy.
 - **Android:** the app's own policy (`apps/android/.../WebAssetResponder.kt`) gains `'wasm-unsafe-eval'` with the first engine (#172).
 - **Development and preview:** the Vite dev server and `vite preview` send no policy, so nothing changes there; the end-to-end test sends the production policy with and without `'wasm-unsafe-eval'` (`apps/web/e2e/dos-games.e2e.mjs`).
 

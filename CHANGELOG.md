@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.9.0] - 2026-12-19
+## [0.10.0] - 2026-12-19
 
 ### Added
 
@@ -15,7 +15,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Known limits
 
-- A device still on 0.8.x refuses a synced save that has added time (it keeps its own copy): update every device to 0.9.0.
+- A device still on 0.9.x or older refuses a synced save that has added time (it keeps its own copy): update every device to 0.10.0.
+
+## [0.9.0] - 2026-12-19
+
+### Added
+
+- **DOS Games, Classic Shooter and Classic Adventures play on the web** (#204, epic #168). The web server's security policy now allows WebAssembly, through the platform's opt-in (EnterpriseAppBase #1252, `@marinoscar/platform-infra` 0.1.0-next.47) that Ludexa switches on in `infra/nginx/app.d/csp/wasm-unsafe-eval.conf`. It allows compiling WebAssembly only: JavaScript `eval` and inline script stay refused, and `/api/docs` keeps its own policy.
+
+### Upgrade notes
+
+- `ludexa deploy update` brings the new nginx policy; nothing to set. After it, the three game cards in a browser say "Ready offline on this device" instead of "your server needs an update".
 
 ## [0.8.0] - 2026-12-19
 
