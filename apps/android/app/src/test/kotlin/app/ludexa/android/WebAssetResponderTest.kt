@@ -69,11 +69,13 @@ class WebAssetResponderTest {
     fun theCspAllowsOnlyTheBundle() {
         val csp = WebAssetResponder.CONTENT_SECURITY_POLICY
         assertTrue(csp.contains("default-src 'self'"))
-        assertTrue(csp.contains("script-src 'self';"))
+        assertTrue(csp.contains("script-src 'self' 'wasm-unsafe-eval';"))
         assertTrue(csp.contains("connect-src 'self'"))
         assertTrue(csp.contains("frame-ancestors 'none'"))
         assertTrue(csp.contains("object-src 'none'"))
-        assertFalse("no inline or eval script", csp.substringAfter("script-src").substringBefore(";").contains("unsafe"))
+        // WebAssembly from the APK only (#172): no inline script, no eval.
+        val scripts = csp.substringAfter("script-src").substringBefore(";").split(' ').filter { it.isNotBlank() }
+        assertEquals(listOf("'self'", "'wasm-unsafe-eval'"), scripts)
         assertFalse("no remote source", csp.contains("http"))
     }
 
