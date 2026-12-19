@@ -4,8 +4,9 @@
 // (#165): the owner's upload (the game files in one folder) built and checked exactly as the
 // `game-packs.build` job does (apps/api/src/game-packs/game-packs-build.job.ts).
 // Usage: node scripts/ci/build-fixture-pack.mjs <out-dir>   (needs packages/game-packs built)
-// Only the fixture pack is ever written: no other game files reach a test APK.
-import { mkdirSync, writeFileSync } from 'node:fs';
+// Only the fixture pack and the DOS probe pack are ever written: no other game files reach a test APK.
+import { createHash } from 'node:crypto';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,3 +31,14 @@ mkdirSync(join(out, 'packs'), { recursive: true });
 const file = join(out, 'packs', 'fixture-pack.zip');
 writeFileSync(file, Buffer.from(pack.zip));
 console.log(`fixture pack: ${pack.manifest.files.length} files, ${pack.zip.byteLength} bytes → ${file}`);
+
+// The DOS games pack the Android DOS test plays (#172): the probe program only, written for
+// Ludexa (games/dos-games/test/fixtures/probe, CC0), built and checked as the server does.
+const probe = new Uint8Array(readFileSync(join(ROOT, 'games/dos-games/test/fixtures/probe/PROBE.COM')));
+const dosType = packs.findPackType('dos-games');
+const dosUpload = packs.writeZip([{ path: 'dos-files/Probe/PROBE.COM', data: probe }], (d) => deflateRawSync(d));
+const dosPack = packs.buildPackNode(await packs.sourceFromZip(dosUpload, dosType), dosType);
+await packs.validateDosPack(dosPack.zip, async (b) => createHash('sha256').update(b).digest('hex'));
+const dosFile = join(out, 'packs', 'dos-probe-pack.zip');
+writeFileSync(dosFile, Buffer.from(dosPack.zip));
+console.log(`DOS probe pack: ${dosPack.manifest.files.length} files, ${dosPack.zip.byteLength} bytes → ${dosFile}`);

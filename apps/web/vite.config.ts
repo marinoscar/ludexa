@@ -9,6 +9,7 @@ import { build as viteBuild, defineConfig, type Plugin } from 'vite';
 import { openIdConfigurationNotFound, wellKnownProxy } from './build-config/oauth-well-known';
 // The build stamp the Android build checks before packaging dist/ (build-config/build-info.ts).
 import { buildInfoPlugin, readGitSha } from './build-config/build-info';
+import { dosEnginePlugin } from './build-config/dos-engine';
 // The PWA's precache manifest, prepended to /sw.js (build-config/precache.ts).
 import { createPrecacheManifest, withPrecacheManifest } from './build-config/precache';
 
@@ -166,7 +167,7 @@ export function readAppCommit(cwd = HERE): string | null {
 
 export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(readAppVersion()), __APP_COMMIT__: JSON.stringify(readAppCommit()) },
-  plugins: [react(), identityPlugin(), pageCspPlugin(), serviceWorkerPlugin(), openIdConfigurationNotFound(), buildInfoPlugin(HERE)],
+  plugins: [react(), identityPlugin(), pageCspPlugin(), serviceWorkerPlugin(), openIdConfigurationNotFound(), buildInfoPlugin(HERE), dosEnginePlugin()],
   build: {
     // The packaged pages are one chunk until the app splits its routes.
     chunkSizeWarningLimit: 2000,

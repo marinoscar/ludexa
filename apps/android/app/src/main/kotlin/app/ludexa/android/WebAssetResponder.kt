@@ -95,10 +95,12 @@ class WebAssetResponder(
         /**
          * The bundled origin's CSP: everything from the APK, nothing from anywhere else.
          * `style-src 'unsafe-inline'` because MUI's emotion injects `<style>` elements;
-         * scripts stay `'self'` only. `connect-src` gains the approved sync origin with #sync.
+         * scripts stay `'self'` only. `'wasm-unsafe-eval'` lets the page compile WebAssembly from
+         * the APK (DOS Games' DOSBox, #172); it does not allow `eval` or inline script.
+         * `connect-src` gains the approved sync origin with #sync.
          */
         const val CONTENT_SECURITY_POLICY: String =
-            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
+            "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; " +
                 "img-src 'self' data: blob:; font-src 'self'; media-src 'self' blob:; connect-src 'self'; " +
                 "worker-src 'self'; manifest-src 'self'; frame-src 'none'; frame-ancestors 'none'; " +
                 "object-src 'none'; base-uri 'self'; form-action 'self'"

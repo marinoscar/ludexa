@@ -225,6 +225,18 @@ jobs:
           name: e2e-pack-sync
           path: apps/web/e2e/results/pack-sync
           if-no-files-found: ignore
+      # DOS Games (#172): the owner's .zip of game folders to a pack, a device gets it, DOSBox starts the
+      # probe program, keys reach it, its save file survives Save & exit and an offline restart, nothing
+      # remote; under the production policy with and without 'wasm-unsafe-eval'.
+      - name: DOS games end to end (headful, xvfb)
+        run: npm run e2e:dos-games --workspace=web
+      - name: Upload the evidence (DOS games)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-dos-games
+          path: apps/web/e2e/results/dos-games
+          if-no-files-found: ignore
 
   # The headful browser suites (real Chromium under a virtual display, never headless: AGENTS.md),
   # sharded so the slowest shard sets the time. Each suite is unchanged and runs whole; a shard runs

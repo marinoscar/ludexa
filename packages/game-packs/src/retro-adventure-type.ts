@@ -7,6 +7,7 @@ import { contentProblem } from './content-check.js';
 import { isSafePackPath, PACK_EXTENSIONS, PACK_FORMAT, PACK_LIMITS } from './manifest.js';
 import type { PackType } from './pack-type.js';
 import { provides, REQUIRED_ASSETS } from './retro-adventure.js';
+import { validatePackArchive } from './validate.js';
 
 /** Upstream folders that are not game content: the web page's own files, and community levels (#145). */
 const SKIPPED_FOLDERS = ['assets/web/', 'assets/maps/custom/'];
@@ -33,6 +34,9 @@ export const retroAdventurePackType: PackType = {
   isSafePath: isSafePackPath,
   provides,
   checkContent: contentProblem,
+  validateBuilt: async (archive) => {
+    await validatePackArchive(archive);
+  },
   describe(paths) {
     const levels = paths
       .map((path) => /^assets\/maps\/level(\d+)\.json$/.exec(path))

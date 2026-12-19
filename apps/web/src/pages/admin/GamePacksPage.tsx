@@ -65,6 +65,14 @@ const formatSize = (bytes: string | null): string => {
 };
 
 /** The words for a failed call. */
+/** What players get without a game's files (#172: each game says its own). */
+const WITHOUT_FILES: Record<string, { empty: string; removed: string }> = {
+  'retro-adventure': { empty: 'No game files yet: players see the practice levels only.', removed: 'new devices get the practice levels only.' },
+  'dos-games': { empty: 'No game files yet: players have no DOS games to play.', removed: 'new devices get no DOS games.' },
+};
+const emptyText = (typeId: string) => WITHOUT_FILES[typeId]?.empty ?? 'No game files yet.';
+const removedText = (typeId: string) => WITHOUT_FILES[typeId]?.removed ?? 'new devices do not get them.';
+
 function errorText(error: unknown): string {
   if (isPlatformApiError(error)) {
     const code = refusalCode(error.details);
@@ -247,7 +255,7 @@ function GameCard({ type, pack, canWrite, reload }: { type: GamePackType; pack: 
   };
 
   return (
-    <Card variant="outlined" component="section" aria-label={pack?.title ?? type.defaultTitle}>
+    <Card variant="outlined" component="section" aria-label={pack?.title ?? type.defaultTitle} data-pack-type={type.id}>
       <CardContent>
         <Typography variant="h6" component="h2">
           {pack?.title ?? type.defaultTitle}
@@ -266,7 +274,7 @@ function GameCard({ type, pack, canWrite, reload }: { type: GamePackType; pack: 
           </Stack>
         ) : (
           <Typography variant="body2" color="text.secondary" sx={{ mt: 1, mb: 2 }}>
-            No game files yet: players see the practice levels only.
+            {emptyText(type.id)}
           </Typography>
         )}
         {error && (
@@ -303,7 +311,7 @@ function GameCard({ type, pack, canWrite, reload }: { type: GamePackType; pack: 
         <DialogTitle>Remove {pack?.title}?</DialogTitle>
         <DialogContent>
           <DialogContentText>
-            The game files are deleted from the server. Devices that already downloaded them keep playing; new devices get the practice levels only.
+            The game files are deleted from the server. Devices that already downloaded them keep playing; {removedText(type.id)}
           </DialogContentText>
         </DialogContent>
         <DialogActions>

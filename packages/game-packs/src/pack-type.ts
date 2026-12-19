@@ -27,7 +27,7 @@ export interface PackType {
   readonly format: string;
   /** `pack.json`'s `kind` for a pack built from the owner's files. */
   readonly kind: string;
-  /** File extensions a pack may hold, lowercase, without the dot. */
+  /** File extensions a pack may hold, lowercase, without the dot; `['*']` takes any (the type's `select` and `isSafePath` still decide). */
   readonly allowedExtensions: readonly string[];
   readonly limits: PackLimits;
   /** Files every copy of the game has: one missing means the wrong folder was given. */
@@ -44,11 +44,18 @@ export interface PackType {
   provides?(listed: ReadonlySet<string>, required: string): boolean;
   /** A reason the bytes are not what the path's extension says, or `null`. Default: no check. */
   checkContent?(path: string, bytes: Uint8Array): string | null;
+  /** A reason the selected paths as a whole are not this game's files (for example no program to start), or `null`. */
+  checkSelection?(paths: readonly string[]): string | null;
+  /** Checks a built pack archive the way the device will (the server's build job runs it). Throws on refusal. */
+  validateBuilt?(archive: Uint8Array): Promise<void>;
   /** Fields `pack.json` carries between `kind` and `files` (for example the levels), from the selected paths. */
   describe?(paths: readonly string[]): Record<string, unknown>;
 }
 
 /** The extension of a path, lowercase, without the dot ('' when there is none). */
+/** Whether a pack of `type` may hold a file with extension `ext`. */
+export const allowsExtension = (type: Pick<PackType, 'allowedExtensions'>, ext: string): boolean => type.allowedExtensions.includes('*') || type.allowedExtensions.includes(ext);
+
 export const extensionOf = (path: string): string => {
   const name = path.slice(path.lastIndexOf('/') + 1);
   const dot = name.lastIndexOf('.');

@@ -68,6 +68,8 @@ export const RULES = [
   // Games: their own shards, and the shell suites (the library lists every game).
   { test: /^games\/retro-adventure\//, jobs: [...CODE, 'e2e-retro-library', 'e2e-retro-runtime', 'e2e-shell'] },
   { test: /^games\/solitaire\//, jobs: [...CODE, 'e2e-solitaire', 'e2e-solitaire-play', 'e2e-shell'] },
+  // DOS Games' end to end runs in the database tier, against the real API (#172).
+  { test: /^games\/dos-games\//, jobs: [...CODE, 'db', ...E2E] },
   { test: /^games\//, jobs: [...CODE, ...E2E] },
 
   // The web app and the shared game packages: every browser suite, and the database tier, which

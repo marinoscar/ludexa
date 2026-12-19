@@ -126,6 +126,12 @@ A signed-in player's browser gets the server's packs by itself (#164). Nobody im
   - A failed download (no network, the server down, a checksum mismatch) leaves the library usable; the next attempt tries again.
 - **Proof.** Android: the JVM tests (`NativePacksTest`, the bridge and the asset responder) and the emulator test `ServerPackTest` (a 503 first, then the download, then play with the network off), on the cleared fixture pack that `scripts/ci/build-fixture-pack.mjs` builds into the test APK. Web: `npm run e2e:pack-sync --workspace=web` (headful, real API and PostgreSQL): background download after the library shows, a failed attempt retried, offline play of the server pack, replacement and removal reaching the device.
 
+## DOS Games (#172)
+
+The pack type `dos-games` (`packages/game-packs/src/dos-games.ts`) is a collection: any files, in safe DOS-like names, at least one program. Its `pack.json` (`ludexa-dos-pack/1`) lists every file with its size and sha256, and the games: each game's id, title (from its folder), folder and start program. A device checks the archive again (`validateDosPack`: every file listed and hashed, nothing extra) and keeps it whole in its own database (`ludexa-dos-games-packs`), reading one game's files when it starts. The game runs in DOSBox (js-dos's `emulators`, GPL-2.0, shipped with the app at `/engines/js-dos/8.5.3/`; [games/dos-games/README.md](../games/dos-games/README.md)). A player's progress is each game's changes to its drive, kept in their save, so it follows their account; the pack itself never is.
+
+DOSBox is WebAssembly. A page may compile it only when its Content Security Policy allows `'wasm-unsafe-eval'`: the APK's does; the web server's comes from the platform and does not yet (EnterpriseAppBase #1252). Until it does, the web card says "DOS games are on this device, but this browser page cannot run them yet: your server needs an update", and the game plays in the Android app.
+
 ## Rights
 
 A pack holds whatever files the administrator gives the server. The server serves them only to signed-in, invited players. It never puts them in a backup sync, an export, a log or a public address. What may be shared, and with whom, is the deployment owner's responsibility: see the decision record. Tests use only the cleared fixture pack.
