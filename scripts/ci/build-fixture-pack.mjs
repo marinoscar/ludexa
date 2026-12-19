@@ -4,7 +4,8 @@
 // (#165): the owner's upload (the game files in one folder) built and checked exactly as the
 // `game-packs.build` job does (apps/api/src/game-packs/game-packs-build.job.ts).
 // Usage: node scripts/ci/build-fixture-pack.mjs <out-dir>   (needs packages/game-packs built)
-// Only the fixture pack and the DOS probe pack are ever written: no other game files reach a test APK.
+// Only cleared or freely shareable game files are ever written (the fixture pack, the DOS probe,
+// Freedoom, Lure of the Temptress): no other game files reach a test APK.
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -56,4 +57,17 @@ if (process.env.FREEDOOM_WAD) {
   const doomFile = join(out, 'packs', 'freedoom-pack.zip');
   writeFileSync(doomFile, Buffer.from(doomPack.zip));
   console.log(`Freedoom pack: ${doomPack.manifest.files.length} files, ${doomPack.zip.byteLength} bytes → ${doomFile}`);
+}
+
+// Classic Adventures (#171): a pack with Lure of the Temptress (freeware, free to share with
+// its licence intact; games/scummvm/THIRD_PARTY.md). The workflow downloads ScummVM's copy and
+// checks its sha256 first, and names the .zip in LURE_ZIP; the owner's upload is that .zip as is.
+if (process.env.LURE_ZIP) {
+  const lureUpload = new Uint8Array(readFileSync(process.env.LURE_ZIP));
+  const svmType = packs.findPackType('scummvm');
+  const svmPack = packs.buildPackNode(await packs.sourceFromZip(lureUpload, svmType), svmType, { title: 'Classic Adventures' });
+  await packs.validateScummvmPack(svmPack.zip, async (b) => createHash('sha256').update(b).digest('hex'));
+  const svmFile = join(out, 'packs', 'lure-pack.zip');
+  writeFileSync(svmFile, Buffer.from(svmPack.zip));
+  console.log(`Lure pack: ${svmPack.manifest.files.length} files, ${svmPack.zip.byteLength} bytes → ${svmFile}`);
 }

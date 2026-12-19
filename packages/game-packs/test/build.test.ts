@@ -173,7 +173,7 @@ describe('the pack-type registry is generic (#160)', () => {
       describe: (paths) => ({ lists: paths.length }),
     };
     remove = registerPackType(wordGame);
-    expect(packTypes().map((t) => t.id)).toEqual(['retro-adventure', 'dos-games', 'doom', 'test-word-game']);
+    expect(packTypes().map((t) => t.id)).toEqual(['retro-adventure', 'dos-games', 'doom', 'scummvm', 'test-word-game']);
     const files = new Map([
       ['words/list.txt', new TextEncoder().encode('apple\npear\n')],
       ['words/rules.txt', new TextEncoder().encode('five letters\n')],

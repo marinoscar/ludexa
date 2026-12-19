@@ -12,7 +12,7 @@ const withManifest = (patch: Record<string, unknown>): AnyGameModule => ({
 
 describe('the build registry', () => {
   it('registers Solitaire, Retro Adventure and the test game', () => {
-    expect(listGames().map((g) => g.manifest.id)).toEqual(['solitaire', 'retro-adventure', 'dos-games', 'doom', 'test-game']);
+    expect(listGames().map((g) => g.manifest.id)).toEqual(['solitaire', 'retro-adventure', 'dos-games', 'doom', 'scummvm', 'test-game']);
     expect(getGame('retro-adventure')?.manifest.name).toBe('Retro Adventure');
     expect(getGame('solitaire')?.manifest.name).toBe('Solitaire');
     expect(getGame('test-game')?.manifest.name).toBe('Tally');

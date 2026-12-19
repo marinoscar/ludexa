@@ -9,12 +9,14 @@ import type { PackType } from './pack-type.js';
 import { doomPackType } from './doom.js';
 import { dosGamesPackType } from './dos-games.js';
 import { retroAdventurePackType } from './retro-adventure-type.js';
+import { scummvmPackType } from './scummvm.js';
 
 /** The built-in types: the games Ludexa ships whose files the owner supplies. */
 const types = new Map<string, PackType>([
   [retroAdventurePackType.id, retroAdventurePackType],
   [dosGamesPackType.id, dosGamesPackType],
   [doomPackType.id, doomPackType],
+  [scummvmPackType.id, scummvmPackType],
 ]);
 
 /** Registers a pack type; returns a function that removes it again (for tests). */

@@ -1,6 +1,6 @@
 /**
  * The games' engine files: js-dos's DOSBox files (#172) and the DOOM engine with its
- * player page (#170), served by the dev server and emitted by the build at fixed,
+ * player page (#170) and ScummVM with its player page (#171), served by the dev server and emitted by the build at fixed,
  * unhashed paths under `engines/<engine>/<version>/` (the engines load them by name).
  * Being files of the build, they are in the precache like every other file, so an
  * engine is on the device before a game is opened, and the APK carries them. Nothing
@@ -9,11 +9,13 @@
  */
 import type { Plugin } from 'vite';
 import { ENGINE_DIR as DOOM_DIR, engineFiles as doomFiles } from '@ludexa/game-doom/engine-files';
+import { ENGINE_DIR as SCUMMVM_DIR, engineFiles as scummvmFiles } from '@ludexa/game-scummvm/engine-files';
 import { ENGINE_DIR as DOS_DIR, engineFiles as dosFiles } from '@ludexa/game-dos-games/engine-files';
 
 const ENGINES: readonly { readonly dir: string; readonly files: () => readonly { name: string; bytes: Uint8Array }[] }[] = [
   { dir: DOS_DIR, files: dosFiles },
   { dir: DOOM_DIR, files: doomFiles },
+  { dir: SCUMMVM_DIR, files: scummvmFiles },
 ];
 
 const TYPES: Record<string, string> = {
@@ -24,6 +26,8 @@ const TYPES: Record<string, string> = {
   '.cfg': 'text/plain; charset=utf-8',
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
+  '.ini': 'text/plain; charset=utf-8',
+  '.json': 'application/json',
 };
 const typeOf = (name: string) => TYPES[name.slice(name.lastIndexOf('.'))] ?? 'application/octet-stream';
 

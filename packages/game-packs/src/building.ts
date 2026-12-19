@@ -13,5 +13,6 @@ export { dosGamesPackType } from './dos-games.js';
 export type { PackContentDefaults, PackLimits, PackType } from './pack-type.js';
 export { findPackType, packTypes, registerPackType } from './registry.js';
 export { retroAdventurePackType } from './retro-adventure-type.js';
+export { scummvmPackType } from './scummvm.js';
 export { writeZip } from './zip-write.js';
 export type { DeflateRaw, ZipItem } from './zip-write.js';
