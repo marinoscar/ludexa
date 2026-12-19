@@ -1,0 +1,13 @@
+--- a/backends/platform/sdl/emscripten/emscripten.cpp	2026-12-19 05:17:03.499785864 +0000
++++ b/backends/platform/sdl/emscripten/emscripten.cpp	2026-12-19 05:17:03.501833609 +0000
+@@ -139,8 +139,9 @@
+ bool OSystem_Emscripten::hasFeature(Feature f) {
+ 	if (f == kFeatureFullscreenMode)
+ 		return true;
++	// Ludexa: a game that ends quits ScummVM (the page tells Ludexa), never shows the launcher.
+ 	if (f == kFeatureNoQuit)
+-		return true;
++		return false;
+ 	return OSystem_POSIX::hasFeature(f);
+ }
+ 

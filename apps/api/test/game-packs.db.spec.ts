@@ -169,7 +169,7 @@ describeIfEnabled('Game packs on the server (#161)', () => {
   it('lists the games that take a pack; only an administrator may see or change packs', async () => {
     const list = await app.inject({ method: 'GET', url: '/api/admin/game-packs', headers: as(admin) });
     expect(list.statusCode).toBe(200);
-    expect(list.json().data).toEqual({ packs: [], types: [{ id: 'retro-adventure', defaultTitle: 'Prince of Persia' }, { id: 'dos-games', defaultTitle: 'DOS Games' }, { id: 'doom', defaultTitle: 'Classic Shooter' }] });
+    expect(list.json().data).toEqual({ packs: [], types: [{ id: 'retro-adventure', defaultTitle: 'Prince of Persia' }, { id: 'dos-games', defaultTitle: 'DOS Games' }, { id: 'doom', defaultTitle: 'Classic Shooter' }, { id: 'scummvm', defaultTitle: 'Classic Adventures' }] });
     expect((await app.inject({ method: 'GET', url: '/api/admin/game-packs', headers: as(player) })).statusCode).toBe(403);
     expect((await app.inject({ method: 'GET', url: '/api/admin/game-packs' })).statusCode).toBe(401);
     const add = await app.inject({ method: 'POST', url: '/api/admin/game-packs', headers: as(player), payload: { typeId: 'retro-adventure', url: REPO } });

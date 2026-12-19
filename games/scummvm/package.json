@@ -1,0 +1,39 @@
+{
+  "name": "@ludexa/game-scummvm",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Classic Adventures: point-and-click adventures on your server's pack (the freeware Lure of the Temptress, Beneath a Steel Sky, Flight of the Amazon Queen, Drascula, or your own copies), played offline in ScummVM, with saves per player (epic #168, docs/decisions/more-classic-games.md).",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./engine-files": {
+      "types": "./engine-files.d.mts",
+      "default": "./engine-files.mjs"
+    }
+  },
+  "scripts": {
+    "test:unit": "vitest run",
+    "check:types": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@ludexa/game-packs": "*",
+    "@ludexa/game-sdk": "*"
+  },
+  "peerDependencies": {
+    "react": "^19.2.7"
+  },
+  "devDependencies": {
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "fake-indexeddb": "^6.2.9",
+    "jsdom": "^29.1.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.12"
+  }
+}

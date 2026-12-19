@@ -122,6 +122,14 @@ jobs:
           unzip -q -o "$RUNNER_TEMP/freedoom/freedoom.zip" freedoom-0.13.0/freedoom1.wad -d "$RUNNER_TEMP/freedoom"
           echo "FREEDOOM_WAD=$RUNNER_TEMP/freedoom/freedoom-0.13.0/freedoom1.wad" >> "$GITHUB_ENV"
 
+      - name: Lure of the Temptress for the Classic Adventures emulator test (#171)
+        # Freeware, free to share with its licence intact, checked against ScummVM's published sha256.
+        run: |
+          mkdir -p "$RUNNER_TEMP/lure"
+          curl -fsSL --retry 4 -o "$RUNNER_TEMP/lure/lure-1.1.zip" "https://downloads.scummvm.org/frs/extras/Lure%20of%20the%20Temptress/lure-1.1.zip"
+          echo "f3178245a1483da1168c3a11e70b65d33c389f1f5df63d4f3a356886c1890108  $RUNNER_TEMP/lure/lure-1.1.zip" | sha256sum -c -
+          echo "LURE_ZIP=$RUNNER_TEMP/lure/lure-1.1.zip" >> "$GITHUB_ENV"
+
       - name: Fixture pack for the server-pack emulator test (#165)
         run: npm run build --workspace=@ludexa/game-packs && node scripts/ci/build-fixture-pack.mjs apps/android/app/build/generated/fixture-pack
 

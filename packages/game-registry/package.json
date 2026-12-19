@@ -18,6 +18,7 @@
     "@ludexa/game-doom": "*",
     "@ludexa/game-dos-games": "*",
     "@ludexa/game-retro-adventure": "*",
+    "@ludexa/game-scummvm": "*",
     "@ludexa/game-sdk": "*",
     "@ludexa/game-solitaire": "*",
     "@ludexa/game-test-game": "*",
