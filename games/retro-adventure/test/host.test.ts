@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
-import { createActiveClock, createHost, type InputReader, type LegacyConfig } from '../src/runtime/host';
+import { createActiveClock, createHost, limitMinutesOf, type InputReader, type LegacyConfig } from '../src/runtime/host';
 import { createScheduler } from '../src/runtime/scheduler';
 
 const config: LegacyConfig = {
@@ -29,6 +29,32 @@ function makeHost(input: Partial<InputReader> = {}) {
   });
   return { ...control, clock, onEvent };
 }
+
+describe('the countdown length (#205)', () => {
+  it('is the original 60 minutes by default', () => {
+    expect(makeHost().host.limitMinutes()).toBe(60);
+  });
+
+  it('is read live, in whole minutes, never below one', () => {
+    let ms = 75 * 60_000;
+    const control = createHost({
+      scheduler: createScheduler(),
+      clock: createActiveClock(),
+      input: { held: () => false, consume: () => false },
+      config,
+      timed: true,
+      timeLimitMs: () => ms,
+      canvas: () => document.createElement('canvas'),
+      container: document.createElement('div'),
+      onEvent: () => undefined,
+    });
+    expect(control.host.limitMinutes()).toBe(75);
+    ms = 90 * 60_000;
+    expect(control.host.limitMinutes()).toBe(90);
+    expect(limitMinutesOf(30_000)).toBe(1);
+    expect(limitMinutesOf(Number.NaN)).toBe(60);
+  });
+});
 
 describe('active campaign clock', () => {
   it('advances only after it starts and only with simulation ticks', () => {

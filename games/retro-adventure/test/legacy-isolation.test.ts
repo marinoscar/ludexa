@@ -60,4 +60,18 @@ describe('legacy runtime factory', () => {
     }
     expect((window as unknown as Scope).PrinceJS).toBeUndefined();
   });
+
+  it('counts down from the host\u2019s limit, read live (patch 0005, #205)', () => {
+    const scope = window as unknown as Scope;
+    const factory = scope.LudexaRetroLegacy as LegacyFactory;
+    let limit = 60;
+    const timedHost = { timed: () => true, elapsedMs: () => 61 * 60_000, limitMinutes: () => limit } as unknown as LegacyHost;
+    const ns = factory.create(scope.Phaser, timedHost) as unknown as { startTime: unknown; Utils: { getRemainingMinutes(): number } };
+    ns.startTime = true;
+    expect(ns.Utils.getRemainingMinutes()).toBe(0);
+    limit = 75;
+    expect(ns.Utils.getRemainingMinutes()).toBe(14);
+    const untimed = factory.create(scope.Phaser, { ...timedHost, timed: () => false } as LegacyHost) as unknown as { Utils: { getRemainingMinutes(): number } };
+    expect(untimed.Utils.getRemainingMinutes()).toBe(60);
+  });
 });

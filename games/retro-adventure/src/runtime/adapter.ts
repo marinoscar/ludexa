@@ -4,7 +4,7 @@
  * legacy session, and only the current generation's events reach listeners.
  * `destroy` is idempotent and leaves nothing of any generation running.
  */
-import type { InputReader, LegacyConfig, LegacyEvent } from './host';
+import { DEFAULT_TIME_LIMIT_MS, type InputReader, type LegacyConfig, type LegacyEvent } from './host';
 import type { AudioState, LegacyProbe, LegacySession, MountOptions } from './legacy-runtime';
 import type { PreparedPack } from './pack';
 import { clampMix, DEFAULT_MIX, type AudioMix } from './sound-mix';
@@ -14,6 +14,8 @@ export interface StartOptions {
   readonly checkpoint: RuntimeCheckpoint;
   /** Classic: the campaign clock counts down. */
   readonly timed: boolean;
+  /** The countdown's length (#205); default 60 minutes. `setTimeLimit` changes it while the session runs. */
+  readonly timeLimitMs?: number;
   /** Guard strength 0–100. */
   readonly strength?: number;
   /** 'canvas' after a lost WebGL picture (#94); default 'auto' (WebGL where it works). */
@@ -57,6 +59,8 @@ export interface AdventureRuntime {
   setAudio(audio: RuntimeAudio): void;
   /** While on, the engine draws none of its full-screen flashes (#93). Read live. */
   setReducedFlashing(on: boolean): void;
+  /** The countdown's length (#205), read live by the running session: time the player added takes effect at once. */
+  setTimeLimit(ms: number): void;
   /** Restart the current level at its entry state; the campaign clock goes on (#93). */
   restartLevel(): void;
   /** Start sound after a tap or key press (#94). */
@@ -94,6 +98,7 @@ export function createAdventureRuntime(options: AdventureRuntimeOptions): Advent
   let viewport: RuntimeViewport | null = null;
   let audio: RuntimeAudio = DEFAULT_MIX;
   let reducedFlashing = false;
+  let timeLimitMs = DEFAULT_TIME_LIMIT_MS;
   let pack: Promise<PreparedPack> | null = null;
 
   const emit = (gen: number, payload: RuntimeEventPayload) => {
@@ -151,6 +156,7 @@ export function createAdventureRuntime(options: AdventureRuntimeOptions): Advent
       generation += 1;
       const gen = generation;
       stopSession();
+      if (start.timeLimitMs !== undefined) runtime.setTimeLimit(start.timeLimitMs);
       let prepared: PreparedPack;
       try {
         pack ??= options.loadPack();
@@ -178,6 +184,7 @@ export function createAdventureRuntime(options: AdventureRuntimeOptions): Advent
           pack: prepared,
           config,
           timed: start.timed,
+          timeLimitMs: () => timeLimitMs,
           elapsedMs: checkpoint.elapsedMs,
           input: { held: (a) => input.held(a), consume: (a) => input.consume(a), beginTick: () => input.beginTick?.() },
           classicGestures: () => classicGestures,
@@ -216,6 +223,9 @@ export function createAdventureRuntime(options: AdventureRuntimeOptions): Advent
     },
     setReducedFlashing(on) {
       reducedFlashing = on;
+    },
+    setTimeLimit(ms) {
+      if (Number.isFinite(ms) && ms > 0) timeLimitMs = ms;
     },
     restartLevel() {
       if (destroyed || !session) return;

@@ -75,8 +75,11 @@ export function formatDuration(ms: number): string {
 
 /** A credited campaign on the player's own game files. */
 const isCampaign = (r: ReadResult): boolean => !r.practicePack && r.credit;
-/** Finished with time left on the Classic clock. */
-const withTimeLeft = (r: ReadResult): boolean => r.mode === 'classic' && r.outcome === 'won' && r.timeLimitMs !== null && r.elapsedMs < r.timeLimitMs;
+/**
+ * Finished with time left on the original 60-minute Classic clock. A run the player
+ * extended (#205) is a finished campaign, but never this: its limit is over 60 minutes.
+ */
+const withTimeLeft = (r: ReadResult): boolean => r.mode === 'classic' && r.outcome === 'won' && r.timeLimitMs === CLASSIC_TIME_LIMIT_MS && r.elapsedMs < r.timeLimitMs;
 
 const GROUPS: readonly { id: string; label: string; test: (r: ReadResult) => boolean }[] = [
   { id: 'campaigns', label: 'Campaigns', test: isCampaign },
@@ -120,7 +123,7 @@ export const ACHIEVEMENTS: readonly AchievementRule[] = [
   { id: 'first-level', title: 'First level', description: 'Complete a level of a Classic or Relaxed campaign on your game files.', target: 1, progress: (r) => (isCampaign(r) ? Math.min(1, r.levelsCompleted) : 0) },
   { id: 'level-6', title: 'Level 6', description: 'Reach level 6 in a Classic or Relaxed campaign on your game files.', target: 6, progress: (r) => (isCampaign(r) ? r.highestLevel : 0) },
   { id: 'finish-campaign', title: 'The end', description: 'Finish a Classic or Relaxed campaign on your game files.', target: 1, progress: (r) => (isCampaign(r) && r.outcome === 'won' ? 1 : 0) },
-  { id: 'finish-classic', title: 'Time to spare', description: 'Finish a Classic campaign on your game files with time left.', target: 1, progress: (r) => (isCampaign(r) && withTimeLeft(r) ? 1 : 0) },
+  { id: 'finish-classic', title: 'Time to spare', description: 'Finish a Classic campaign on your game files within the original 60 minutes, without adding time.', target: 1, progress: (r) => (isCampaign(r) && withTimeLeft(r) ? 1 : 0) },
 ];
 
 function achievements(all: readonly ReadResult[]): AchievementStatus[] {

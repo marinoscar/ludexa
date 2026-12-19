@@ -217,4 +217,17 @@ describe('classic gestures (#88)', () => {
     runtime.setClassicGestures(false);
     expect(read()).toBe(false);
   });
+
+  it('passes the countdown length live: a start sets it and setTimeLimit changes it in the running session (#205)', async () => {
+    const { runtime, sessions } = setup();
+    await runtime.start(START);
+    expect(sessions[0]!.options.timeLimitMs?.()).toBe(60 * 60_000);
+    runtime.setTimeLimit(75 * 60_000);
+    expect(sessions[0]!.options.timeLimitMs?.()).toBe(75 * 60_000);
+    runtime.setTimeLimit(Number.NaN);
+    runtime.setTimeLimit(0);
+    expect(sessions[0]!.options.timeLimitMs?.()).toBe(75 * 60_000);
+    await runtime.start({ ...START, timeLimitMs: 90 * 60_000 });
+    expect(sessions[1]!.options.timeLimitMs?.()).toBe(90 * 60_000);
+  });
 });

@@ -1,6 +1,6 @@
 /**
  * The Ludexa host the patched legacy runtime calls (`PrinceJS.host`, patches
- * 0001–0004): timers, the active campaign clock, the instance's own DOM,
+ * 0001–0005): timers, the active campaign clock, the instance's own DOM,
  * normalised input, typed events and the session's start configuration.
  */
 import type { ActiveClock } from './clock';
@@ -65,6 +65,8 @@ export interface LegacyHost {
   stopClock(): void;
   tick(ms: number): void;
   timed(): boolean;
+  /** The countdown's length in whole minutes, read live (patch 0005, #205); 60 unless the player added time. */
+  limitMinutes(): number;
   config(): LegacyConfig;
   progress(state: { level: number; maxHealth: number; strength: number }): void;
   emit(type: string, payload: Record<string, unknown>): void;
@@ -76,6 +78,14 @@ export interface LegacyHost {
 
 export { createActiveClock, type ActiveClock } from './clock';
 
+/** The original countdown (the campaign's `CLASSIC_TIME_LIMIT_MS`; the runtime does not import the campaign). */
+export const DEFAULT_TIME_LIMIT_MS = 60 * 60 * 1000;
+
+/** Whole minutes of a limit, never below one (the engine treats 0 as "time is up"). */
+export function limitMinutesOf(ms: number): number {
+  return Number.isFinite(ms) ? Math.max(1, Math.floor(ms / 60_000)) : 60;
+}
+
 const HELD = new Set<string>(['left', 'right', 'up', 'down', 'action']);
 const EDGES = new Set<string>(['info', 'continue', 'pause']);
 
@@ -86,6 +96,8 @@ export interface HostOptions {
   readonly config: LegacyConfig;
   /** Classic mode counts down; relaxed and practice do not. */
   readonly timed: boolean;
+  /** The countdown's length in milliseconds, read live (#205). Default: the original 60 minutes. */
+  readonly timeLimitMs?: () => number;
   readonly canvas: () => HTMLCanvasElement;
   readonly container: HTMLElement;
   readonly onEvent: (event: LegacyEvent) => void;
@@ -127,6 +139,7 @@ export function createHost(options: HostOptions): HostControl {
       options.clock.tick(ms);
     },
     timed: () => options.timed,
+    limitMinutes: () => limitMinutesOf(options.timeLimitMs?.() ?? DEFAULT_TIME_LIMIT_MS),
     config: () => options.config,
     progress: (state) => options.onEvent({ type: 'progress', ...state }),
     emit: (type, payload) => {
