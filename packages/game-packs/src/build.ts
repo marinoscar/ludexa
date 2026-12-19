@@ -5,7 +5,7 @@
  * (`pack.json` first, then the files, as a plain ZIP), or throws
  * `PackBuildError` with a closed code. Nothing in a source is ever run.
  */
-import { extensionOf, type PackType } from './pack-type.js';
+import { allowsExtension, extensionOf, type PackType } from './pack-type.js';
 import { listZip, readZipEntry, ZipError, type ZipLimits } from './zip-read.js';
 import { writeZip, type DeflateRaw } from './zip-write.js';
 
@@ -96,13 +96,15 @@ export function buildPack(source: PackSource, type: PackType, tools: PackTools, 
   }
   const skipped: string[] = [];
   const paths = all.filter((path) => {
-    const keep = type.select(path) && type.allowedExtensions.includes(extensionOf(path));
+    const keep = type.select(path) && allowsExtension(type, extensionOf(path));
     if (!keep) skipped.push(path);
     return keep;
   });
   for (const path of paths) {
     if (!type.isSafePath(path)) throw new PackBuildError('bad_path', path, `${path}: a file name the game refuses (letters, digits, ".", "_" and "-" only, at most 4 folders deep).`);
   }
+  const selectionProblem = type.checkSelection?.(paths) ?? null;
+  if (selectionProblem !== null) throw new PackBuildError('not_game_files', 'program', selectionProblem);
   if (paths.length + 1 > type.limits.files) throw new PackBuildError('too_many_files', String(paths.length), `${paths.length} files: more than the game accepts (${type.limits.files}).`);
   if (options.checkRequired !== false) {
     const listed = new Set(paths);
@@ -158,7 +160,7 @@ export async function sourceFromZip(archive: Uint8Array, type: PackType, limits:
     const bytes = new Map<string, Uint8Array>();
     for (const entry of inRoot) {
       const path = entry.name.slice(root.length);
-      if (type.select(path) && type.allowedExtensions.includes(extensionOf(path))) bytes.set(path, await readZipEntry(archive, entry));
+      if (type.select(path) && allowsExtension(type, extensionOf(path))) bytes.set(path, await readZipEntry(archive, entry));
     }
     return { list: () => paths, read: (path) => bytes.get(path) ?? new Uint8Array(0) };
   } catch (error) {

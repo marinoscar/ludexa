@@ -19,7 +19,7 @@ const BUILD_REASONS: Record<string, string> = {
   bad_zip: 'The file is not a readable .zip.',
   zip_bomb: 'The .zip expands to far more than its size, so it was refused.',
   too_many_files: 'The .zip holds too many files.',
-  not_game_files: "These are not this game's files: the expected levels and graphics were not found.",
+  not_game_files: "These are not this game's files: what the game needs to start was not found (for Prince of Persia, its levels and graphics; for DOS games, at least one .exe, .com or .bat program).",
   missing_required: "Some of the game's required files are missing.",
   bad_path: 'The .zip holds a file with an unsafe name.',
   bad_type: 'The .zip holds a file of a type the game does not use.',

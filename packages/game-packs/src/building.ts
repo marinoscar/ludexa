@@ -7,7 +7,8 @@
 export * from './index.js';
 export { buildPack, PackBuildError, sourceFromZip, SOURCE_ARCHIVE_LIMITS } from './build.js';
 export type { BuiltPack, PackBuildErrorCode, PackBuildOptions, PackFile, PackSource, PackTools } from './build.js';
-export { extensionOf } from './pack-type.js';
+export { allowsExtension, extensionOf } from './pack-type.js';
+export { dosGamesPackType } from './dos-games.js';
 export type { PackContentDefaults, PackLimits, PackType } from './pack-type.js';
 export { findPackType, packTypes, registerPackType } from './registry.js';
 export { retroAdventurePackType } from './retro-adventure-type.js';

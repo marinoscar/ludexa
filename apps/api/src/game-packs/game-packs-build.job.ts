@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { Readable } from 'node:stream';
 
 import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
-import { buildPackNode, findPackType, PackBuildError, PackImportError, sourceFromZip, SOURCE_ARCHIVE_LIMITS, validatePackArchive } from '@ludexa/game-packs/node';
+import { buildPackNode, DosPackError, findPackType, PackBuildError, PackImportError, sourceFromZip, SOURCE_ARCHIVE_LIMITS } from '@ludexa/game-packs/node';
 import { JobHandlerRegistry, type Job, type JobHandler } from '@marinoscar/platform-api/jobs';
 import { STORAGE_PROVIDER, type StorageProvider } from '@marinoscar/platform-api/storage';
 
@@ -75,7 +75,8 @@ export class GamePacksBuildHandler implements JobHandler, OnModuleInit {
       if (!type) throw new BuildRefused('unknown_type', row.typeId);
       const archive = await this.readSource(row);
       const pack = buildPackNode(await sourceFromZip(archive, type), type, { title: row.title });
-      await validatePackArchive(pack.zip);
+      // The pack type's own device-side check, run here so a pack a device would refuse is never served.
+      await type.validateBuilt?.(pack.zip);
       const sha256 = sha256Hex(pack.zip);
       const key = packKey(row.id, sha256);
       await this.storage.upload(key, readableOf(pack.zip), { mimeType: 'application/zip', metadata: { purpose: 'game-pack' } });
@@ -142,6 +143,7 @@ export class GamePacksBuildHandler implements JobHandler, OnModuleInit {
 function asRefusal(error: unknown): { code: string; detail: string } | null {
   if (error instanceof BuildRefused || error instanceof PackBuildError || error instanceof SourceFetchError) return { code: error.code, detail: error.detail };
   if (error instanceof PackImportError) return { code: `import_${error.code}`, detail: error.detail.split(':')[0] ?? '' };
+  if (error instanceof DosPackError) return { code: `import_${error.code}`, detail: error.detail };
   return null;
 }
 
