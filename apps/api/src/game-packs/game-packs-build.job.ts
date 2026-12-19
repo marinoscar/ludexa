@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { Readable } from 'node:stream';
 
 import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
-import { buildPackNode, DosPackError, findPackType, PackBuildError, PackImportError, sourceFromZip, SOURCE_ARCHIVE_LIMITS } from '@ludexa/game-packs/node';
+import { buildPackNode, CollectionPackError, DosPackError, findPackType, PackBuildError, PackImportError, sourceFromZip, SOURCE_ARCHIVE_LIMITS } from '@ludexa/game-packs/node';
 import { JobHandlerRegistry, type Job, type JobHandler } from '@marinoscar/platform-api/jobs';
 import { STORAGE_PROVIDER, type StorageProvider } from '@marinoscar/platform-api/storage';
 
@@ -143,7 +143,7 @@ export class GamePacksBuildHandler implements JobHandler, OnModuleInit {
 function asRefusal(error: unknown): { code: string; detail: string } | null {
   if (error instanceof BuildRefused || error instanceof PackBuildError || error instanceof SourceFetchError) return { code: error.code, detail: error.detail };
   if (error instanceof PackImportError) return { code: `import_${error.code}`, detail: error.detail.split(':')[0] ?? '' };
-  if (error instanceof DosPackError) return { code: `import_${error.code}`, detail: error.detail };
+  if (error instanceof DosPackError || error instanceof CollectionPackError) return { code: `import_${error.code}`, detail: error.detail };
   return null;
 }
 

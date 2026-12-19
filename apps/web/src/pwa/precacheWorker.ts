@@ -110,7 +110,9 @@ export function routeOf(request: { method: string; mode: string; url: string }, 
   if (request.method !== 'GET') return { kind: 'pass' };
   const url = new URL(request.url);
   if (url.origin !== origin || isNetworkOnly(url.pathname)) return { kind: 'pass' };
-  if (request.mode === 'navigate') return { kind: 'shell' };
+  // A game engine's own page (the DOOM player, #170) is a file of the build loaded in a frame:
+  // it is answered as that file, never with the app's shell.
+  if (request.mode === 'navigate' && !url.pathname.startsWith('/engines/')) return { kind: 'shell' };
   return { kind: 'asset', path: url.pathname };
 }
 

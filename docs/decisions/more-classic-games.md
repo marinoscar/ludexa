@@ -77,6 +77,13 @@ All three engines are WebAssembly.
 
   The readme of each says: "You may distribute this game for free on any medium, provided this readme and all associated copyright notices and disclaimers are left intact" and "You may not charge a fee for the game itself."
 - **Tests and CI** may download these freeware files from downloads.scummvm.org, checking each file's published sha256. They are never committed.
+- **As built in #171:**
+  - The engine runs in its **own same-origin frame** (`engines/scummvm/2026.4.0-1/player.html`), a separate program that Ludexa's code reaches only by messages (`start`, `key`, `mouse`, `menu`, `saves`), as with DOOM.
+  - It is built from the pinned source tarball (sha256 checked) by `games/scummvm/engine/build/build.sh`, with the four freeware engines and no network, cloud, image or music libraries; the binaries and their `SHA256SUMS` are committed, and `BUILD.md` says how to rebuild them. The build ran on a development machine, not yet in a CI job.
+  - One source patch: a finished game quits instead of opening ScummVM's launcher. ScummVM's own web shell scripts are replaced (they asked for Web MIDI and read options from the address).
+  - Input: tap or click acts at the pointer; on-screen **Right click**, **Menu** (the game's save screen), **Skip scene**, **Next line** and **Pause**. A long press and a controller cursor are not built yet.
+  - Saves: the game's own save files are kept per game in the player's save; **Continue from your last save** starts the engine from the newest one (`--save-slot`).
+  - Tested end to end with Lure of the Temptress (web, headful, `e2e:scummvm`) and on the Android emulator (`ScummvmPackTest`). The other three games are recognised by the pack type but not yet played in a test.
 
 ## DOOM engine with Freedoom, build third
 
@@ -91,6 +98,10 @@ All three engines are WebAssembly.
 - **Tests and CI** may use Freedoom: it is freely redistributable.
 - **Input:** keyboard; a controller; touch gets a D-pad, Fire, Use and a weapon switch.
 - **Saves:** Chocolate Doom writes save slots to its file system. Ludexa keeps them in the game SDK's save, as with ScummVM.
+- **As built in #170:**
+  - The engine runs in its **own same-origin frame** (`engines/doom/<version>/player.html`), a separate program that Ludexa's code reaches only by messages (`start`, `key`, `saves`); closing the game removes the frame and ends the engine. This answers the separate-program point below more firmly than js-dos's in-page engine. The APK's policy allows a frame of its own origin only (`frame-src 'self'; frame-ancestors 'self'`, [android-bundled-runtime.md](android-bundled-runtime.md)).
+  - The port is built single-threaded with `ASYNCIFY` and **no music** (`-nomusic`): its OPL synthesiser needs threads, which need cross-origin isolation the app does not have. Sound effects play. The build and its one patch are `games/doom/engine/build/`.
+  - The library card shows the pack's title, so the game's own name stays neutral ("Classic Shooter").
 
 ## What shipping a GPL engine requires
 

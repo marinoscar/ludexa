@@ -145,6 +145,8 @@ object GameDrivers {
     const val SOLITAIRE = "solitaire"
     const val RETRO_ADVENTURE = "retro-adventure"
     const val DOS_GAMES = "dos-games"
+    const val DOOM = "doom"
+    const val SCUMMVM = "scummvm"
 
     /**
      * Tally (games/test-game/src/view.tsx): press Take until the shell shows its "Game over"
@@ -332,11 +334,35 @@ object GameDrivers {
         Acceptance.log("DOS Games: no pack on this device, and the screen says so")
     }
 
+    /**
+     * Classic Shooter (games/doom, #170): like DOS Games, its games come from the server's
+     * pack only, so on this clean, offline device the driver checks the honest state: the
+     * screen opens offline and says the server has no shooter games yet. The engine itself is
+     * played on the emulator by [DoomPackTest], with a Freedoom pack.
+     */
+    private val doom = GameDriver { scenario, _ ->
+        scenario.awaitTrue("/Your server has no shooter games yet/.test(document.querySelector('${ShellContract.GAME}').innerText)", timeoutMs = 15_000)
+        Acceptance.log("Classic Shooter: no pack on this device, and the screen says so")
+    }
+
+    /**
+     * Classic Adventures (games/scummvm, #171): its games come from the server's pack only, so
+     * on this clean, offline device the driver checks the honest state: the screen opens offline
+     * and says the server has no adventures yet. ScummVM itself is played on the emulator by
+     * [ScummvmPackTest], with a Lure of the Temptress pack.
+     */
+    private val scummvm = GameDriver { scenario, _ ->
+        scenario.awaitTrue("/Your server has no adventures yet/.test(document.querySelector('${ShellContract.GAME}').innerText)", timeoutMs = 15_000)
+        Acceptance.log("Classic Adventures: no pack on this device, and the screen says so")
+    }
+
     fun forGame(id: String): GameDriver? = when (id) {
         TALLY -> tally
         SOLITAIRE -> solitaire
         RETRO_ADVENTURE -> retroAdventure
         DOS_GAMES -> dosGames
+        DOOM -> doom
+        SCUMMVM -> scummvm
         else -> null
     }
 }

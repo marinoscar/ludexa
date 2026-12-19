@@ -69,6 +69,8 @@ const formatSize = (bytes: string | null): string => {
 const WITHOUT_FILES: Record<string, { empty: string; removed: string }> = {
   'retro-adventure': { empty: 'No game files yet: players see the practice levels only.', removed: 'new devices get the practice levels only.' },
   'dos-games': { empty: 'No game files yet: players have no DOS games to play.', removed: 'new devices get no DOS games.' },
+  doom: { empty: 'No game files yet: players have no shooter games to play. Freedoom is free to use.', removed: 'new devices get no shooter games.' },
+  scummvm: { empty: 'No game files yet: players have no adventures to play. Several, such as Lure of the Temptress, are free to use.', removed: 'new devices get no adventures.' },
 };
 const emptyText = (typeId: string) => WITHOUT_FILES[typeId]?.empty ?? 'No game files yet.';
 const removedText = (typeId: string) => WITHOUT_FILES[typeId]?.removed ?? 'new devices do not get them.';

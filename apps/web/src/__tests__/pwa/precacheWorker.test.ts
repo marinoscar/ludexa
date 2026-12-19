@@ -62,6 +62,10 @@ describe('routeOf', () => {
     expect(routeOf({ method: 'GET', mode: 'navigate', url: `${origin}/games/tally?x=1` }, origin)).toEqual({ kind: 'shell' });
     expect(routeOf({ method: 'GET', mode: 'cors', url: `${origin}/assets/a.js` }, origin)).toEqual({ kind: 'asset', path: '/assets/a.js' });
   });
+
+  it('answers a game engine’s page in a frame as its own file, not the shell (#170)', () => {
+    expect(routeOf({ method: 'GET', mode: 'navigate', url: `${origin}/engines/doom/65e0d3a-1/player.html` }, origin)).toEqual({ kind: 'asset', path: '/engines/doom/65e0d3a-1/player.html' });
+  });
   it('never touches the API, well-known documents, the worker, other origins or non-GETs', () => {
     for (const url of [`${origin}/api/auth/me`, `${origin}/api`, `${origin}/.well-known/assetlinks.json`, `${origin}/sw.js`, 'https://other.example.test/a.js']) {
       expect(routeOf({ method: 'GET', mode: 'navigate', url }, origin)).toEqual({ kind: 'pass' });

@@ -4,7 +4,8 @@
 // (#165): the owner's upload (the game files in one folder) built and checked exactly as the
 // `game-packs.build` job does (apps/api/src/game-packs/game-packs-build.job.ts).
 // Usage: node scripts/ci/build-fixture-pack.mjs <out-dir>   (needs packages/game-packs built)
-// Only the fixture pack and the DOS probe pack are ever written: no other game files reach a test APK.
+// Only cleared or freely shareable game files are ever written (the fixture pack, the DOS probe,
+// Freedoom, Lure of the Temptress): no other game files reach a test APK.
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -42,3 +43,31 @@ await packs.validateDosPack(dosPack.zip, async (b) => createHash('sha256').updat
 const dosFile = join(out, 'packs', 'dos-probe-pack.zip');
 writeFileSync(dosFile, Buffer.from(dosPack.zip));
 console.log(`DOS probe pack: ${dosPack.manifest.files.length} files, ${dosPack.zip.byteLength} bytes → ${dosFile}`);
+
+// Classic Shooter (#170): a pack with Freedoom: Phase 1 (BSD-style licence, free to
+// share; games/doom/THIRD_PARTY.md). The workflow downloads Freedoom's release and checks
+// its sha256 first, and names the game file in FREEDOOM_WAD; without it there is no pack,
+// and DoomPackTest fails for want of its asset.
+if (process.env.FREEDOOM_WAD) {
+  const wad = new Uint8Array(readFileSync(process.env.FREEDOOM_WAD));
+  const doomType = packs.findPackType('doom');
+  const doomUpload = packs.writeZip([{ path: 'freedoom-0.13.0/freedoom1.wad', data: wad }], (d) => deflateRawSync(d));
+  const doomPack = packs.buildPackNode(await packs.sourceFromZip(doomUpload, doomType), doomType, { title: 'Freedoom' });
+  await packs.validateDoomPack(doomPack.zip, async (b) => createHash('sha256').update(b).digest('hex'));
+  const doomFile = join(out, 'packs', 'freedoom-pack.zip');
+  writeFileSync(doomFile, Buffer.from(doomPack.zip));
+  console.log(`Freedoom pack: ${doomPack.manifest.files.length} files, ${doomPack.zip.byteLength} bytes → ${doomFile}`);
+}
+
+// Classic Adventures (#171): a pack with Lure of the Temptress (freeware, free to share with
+// its licence intact; games/scummvm/THIRD_PARTY.md). The workflow downloads ScummVM's copy and
+// checks its sha256 first, and names the .zip in LURE_ZIP; the owner's upload is that .zip as is.
+if (process.env.LURE_ZIP) {
+  const lureUpload = new Uint8Array(readFileSync(process.env.LURE_ZIP));
+  const svmType = packs.findPackType('scummvm');
+  const svmPack = packs.buildPackNode(await packs.sourceFromZip(lureUpload, svmType), svmType, { title: 'Classic Adventures' });
+  await packs.validateScummvmPack(svmPack.zip, async (b) => createHash('sha256').update(b).digest('hex'));
+  const svmFile = join(out, 'packs', 'lure-pack.zip');
+  writeFileSync(svmFile, Buffer.from(svmPack.zip));
+  console.log(`Lure pack: ${svmPack.manifest.files.length} files, ${svmPack.zip.byteLength} bytes → ${svmFile}`);
+}

@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-19
+
+### Added
+
+- **Classic Shooter** (#170, epic #168). A new game in the library: the DOOM-engine games on the server's pack, played offline in Chocolate Doom (GPL-2.0, shipped with the app). The administrator uploads a `.zip` with Freedoom (free to share) or their own DOOM game files on **Administration → Game packs → Classic Shooter**. Keyboard, gamepad and on-screen controls; the game's own save slots follow the player's account.
+- **Classic Adventures** (#171, epic #168). A new game in the library: point-and-click adventures on the server's pack, played offline in ScummVM 2026.4.0 (GPL-3.0-or-later, shipped with the app). The administrator uploads ScummVM's freeware download of Lure of the Temptress, Beneath a Steel Sky, Flight of the Amazon Queen or Drascula as it is, on **Administration → Game packs → Classic Adventures**. Tap or click to play, with on-screen Menu, Right click and Skip buttons; the game's own saves follow the player's account, and **Continue** starts from the last one.
+- The Android app lets a game run its engine in a frame of the app's own origin (`frame-src 'self'`), and nothing else.
+
+### Known limits
+
+- Classic Shooter plays without music (sound effects play). On the web it waits for the same platform update as DOS Games (EnterpriseAppBase #1252).
+- Classic Adventures has no gamepad cursor yet. On the web it waits for the same platform update (EnterpriseAppBase #1252).
+
 ## [0.7.0] - 2026-12-19
 
 ### Added

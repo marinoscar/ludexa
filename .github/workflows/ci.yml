@@ -237,6 +237,43 @@ jobs:
           name: e2e-dos-games
           path: apps/web/e2e/results/dos-games
           if-no-files-found: ignore
+      # Classic Shooter (#170): Freedoom (BSD-style licence, checked against its sha256) uploaded to a
+      # pack, a device gets it, Chocolate Doom draws in its frame, keys and the game's own Save work,
+      # offline restart, nothing remote; with and without 'wasm-unsafe-eval'.
+      - name: Freedoom for the Classic Shooter end to end
+        run: |
+          mkdir -p "$RUNNER_TEMP/freedoom"
+          curl -fsSL --retry 4 -o "$RUNNER_TEMP/freedoom/freedoom.zip" https://github.com/freedoom/freedoom/releases/download/v0.13.0/freedoom-0.13.0.zip
+          echo "3f9b264f3e3ce503b4fb7f6bdcb1f419d93c7b546f4df3e874dd878db9688f59  $RUNNER_TEMP/freedoom/freedoom.zip" | sha256sum -c -
+          unzip -q -o "$RUNNER_TEMP/freedoom/freedoom.zip" freedoom-0.13.0/freedoom1.wad -d "$RUNNER_TEMP/freedoom"
+          echo "FREEDOOM_WAD=$RUNNER_TEMP/freedoom/freedoom-0.13.0/freedoom1.wad" >> "$GITHUB_ENV"
+      - name: Classic Shooter end to end (headful, xvfb)
+        run: npm run e2e:doom --workspace=web
+      - name: Upload the evidence (Classic Shooter)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-doom
+          path: apps/web/e2e/results/doom
+          if-no-files-found: ignore
+      # Classic Adventures (#171): Lure of the Temptress (freeware, free to share with its licence;
+      # checked against its published sha256) uploaded to a pack, a device gets it, ScummVM draws in
+      # its frame, the game's own Save and Continue work, offline restart, nothing remote.
+      - name: Lure of the Temptress for the Classic Adventures end to end
+        run: |
+          mkdir -p "$RUNNER_TEMP/lure"
+          curl -fsSL --retry 4 -o "$RUNNER_TEMP/lure/lure-1.1.zip" "https://downloads.scummvm.org/frs/extras/Lure%20of%20the%20Temptress/lure-1.1.zip"
+          echo "f3178245a1483da1168c3a11e70b65d33c389f1f5df63d4f3a356886c1890108  $RUNNER_TEMP/lure/lure-1.1.zip" | sha256sum -c -
+          echo "LURE_ZIP=$RUNNER_TEMP/lure/lure-1.1.zip" >> "$GITHUB_ENV"
+      - name: Classic Adventures end to end (headful, xvfb)
+        run: npm run e2e:scummvm --workspace=web
+      - name: Upload the evidence (Classic Adventures)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-scummvm
+          path: apps/web/e2e/results/scummvm
+          if-no-files-found: ignore
 
   # The headful browser suites (real Chromium under a virtual display, never headless: AGENTS.md),
   # sharded so the slowest shard sets the time. Each suite is unchanged and runs whole; a shard runs

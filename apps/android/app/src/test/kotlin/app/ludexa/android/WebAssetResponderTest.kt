@@ -71,7 +71,9 @@ class WebAssetResponderTest {
         assertTrue(csp.contains("default-src 'self'"))
         assertTrue(csp.contains("script-src 'self' 'wasm-unsafe-eval';"))
         assertTrue(csp.contains("connect-src 'self'"))
-        assertTrue(csp.contains("frame-ancestors 'none'"))
+        // The DOOM engine's player page (#170) is a frame of the APK's own origin, and nothing else.
+        assertTrue(csp.contains("frame-src 'self';"))
+        assertTrue(csp.contains("frame-ancestors 'self';"))
         assertTrue(csp.contains("object-src 'none'"))
         // WebAssembly from the APK only (#172): no inline script, no eval.
         val scripts = csp.substringAfter("script-src").substringBefore(";").split(' ').filter { it.isNotBlank() }

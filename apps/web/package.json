@@ -1,6 +1,6 @@
 {
   "name": "web",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -27,7 +27,9 @@
     "e2e:retro-adventure-perf": "xvfb-run -a -s \"-screen 0 1920x1080x24\" node e2e/retro-adventure-perf.e2e.mjs",
     "e2e:game-packs": "xvfb-run -a -s \"-screen 0 1920x1080x24\" node e2e/game-packs.e2e.mjs",
     "e2e:pack-sync": "xvfb-run -a -s \"-screen 0 1920x1080x24\" node e2e/pack-sync.e2e.mjs",
-    "e2e:dos-games": "xvfb-run -a -s \"-screen 0 1920x1080x24\" node e2e/dos-games.e2e.mjs"
+    "e2e:dos-games": "xvfb-run -a -s \"-screen 0 1920x1080x24\" node e2e/dos-games.e2e.mjs",
+    "e2e:doom": "xvfb-run -a -s \"-screen 0 1920x1080x24\" node e2e/doom.e2e.mjs",
+    "e2e:scummvm": "xvfb-run -a -s \"-screen 0 1920x1080x24\" node e2e/scummvm.e2e.mjs"
   },
   "dependencies": {
     "@app/shared": "*",
@@ -52,8 +54,10 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@ludexa/game-doom": "^0.1.0",
     "@ludexa/game-dos-games": "^0.1.0",
     "@ludexa/game-retro-adventure": "^0.1.0",
+    "@ludexa/game-scummvm": "^0.1.0",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
     "@testing-library/user-event": "^14.6.15",
