@@ -135,6 +135,7 @@ async function device(browser, wasm, errors, remote) {
   });
   const page = await context.newPage();
   page.on('pageerror', (error) => errors.push(String(error)));
+  page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') console.log(`  console ${m.type()}: ${m.text().slice(0, 200)}`); });
   page.on('request', (request) => {
     const url = new URL(request.url());
     if (url.hostname !== 'localhost' && url.protocol !== 'data:' && url.protocol !== 'blob:') remote.push(request.url());
@@ -166,7 +167,10 @@ async function drawsMovingPictures(page) {
 
 async function startGame(page) {
   await page.getByRole('button', { name: /Freedoom: Phase 1/ }).click();
-  await page.locator('[data-doom-running="started"]').waitFor({ timeout: 90000 });
+  await page.locator('[data-doom-running="started"]').waitFor({ timeout: 90000 }).catch(async (error) => {
+    await shot(page, 'not-started.png');
+    throw error;
+  });
   await frame(page).click();
 }
 
@@ -190,7 +194,8 @@ async function run(browser) {
 
   // 1. The owner uploads Freedoom; the server builds the DOOM-engine pack.
   const up = await upload(owner, freedoomZip());
-  check(up.status >= 200 && up.status < 300, `the owner uploads the Freedoom files (${up.status})`);
+  check(up.status >= 200 && up.status < 300, `the owner uploads the Freedoom files (${up.status}${up.status >= 300 ? ` ${JSON.stringify(up.json)}` : ''})`);
+  if (up.status >= 300) console.error(api.log.filter((l) => /ERROR|rror:/.test(l)).slice(-10).join(''));
   const built = await readyPack(playerToken);
   check(built.version === 1, `the server built the pack (${built.sha256.slice(0, 12)}…)`);
 
@@ -202,11 +207,13 @@ async function run(browser) {
   check(true, 'the card says Freedoom is ready offline');
   await shot(page, '1-library.png');
 
-  // 3. The engine starts in its frame and draws Freedoom's demo.
+  // 3. The engine starts in its frame, fills the play area and draws Freedoom's demo.
   await page.goto(`${BASE}/play/doom`);
   await page.getByText('Choose a game.', { exact: false }).waitFor({ timeout: 30000 });
   await startGame(page);
   check(await drawsMovingPictures(page), 'Chocolate Doom starts and draws moving pictures');
+  const box = await frame(page).boundingBox();
+  check(!!box && box.width >= 1200 && box.height >= 600, `the game fills the play area (${Math.round(box?.width ?? 0)}×${Math.round(box?.height ?? 0)})`);
   await shot(page, '2-started.png');
 
   // 4. Keys reach it: menu, New game (episode, skill), then the game's own Save to slot 0.
@@ -215,7 +222,9 @@ async function run(browser) {
   await page.waitForTimeout(1500);
   await shot(page, '3-playing.png');
   await press(page, 'F2');
-  await press(page, 'Enter', 2);
+  await press(page, 'Enter');
+  await page.keyboard.type('e2e', { delay: 120 });
+  await press(page, 'Enter');
   await page.waitForTimeout(2500);
   await shot(page, '4-saved-in-game.png');
   await page.getByRole('button', { name: 'Exit' }).click();

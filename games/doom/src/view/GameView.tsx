@@ -247,7 +247,7 @@ export default function DoomView({ state, dispatch, theme, manifest, onExit }: G
           src={PLAYER_URL}
           data-doom-screen=""
           allow="autoplay; gamepad"
-          style={{ border: 0, width: '100%', height: '100%', display: 'block', background: '#000' }}
+          style={{ border: 0, flex: 1, alignSelf: 'stretch', minWidth: 0, minHeight: 0, display: 'block', background: '#000' }}
         />
       </div>
       {controls ? (
