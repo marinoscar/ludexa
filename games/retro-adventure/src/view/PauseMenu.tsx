@@ -1,13 +1,13 @@
 /**
  * The pause menu (#86; #89 adds the controller settings and controller
  * navigation; #91 the save status and Save and exit; #93 adds restart and the
- * rest of the settings; #95 adds Help).
+ * rest of the settings; #95 adds Help; #205 adds Add 15 minutes).
  * It covers the stage, takes focus on Resume when it opens, keeps Tab inside
  * itself, and Esc resumes (unless the controls editor is waiting for a key,
  * which keeps Esc to cancel). Nothing here reaches the game while it is open:
  * the keyboard source only acts while the game is playing.
  *
- * Restart level and New campaign ask first, inside the menu (focus on the safe
+ * Restart level, Add 15 minutes and New campaign ask first, inside the menu (focus on the safe
  * answer; Esc says no). No sign-in, sync or update prompt ever appears here.
  */
 import type { GameTheme, PersistStatus } from '@ludexa/game-sdk';
@@ -38,6 +38,11 @@ export interface PauseMenuProps {
   /** Restart the level after the player confirms (#93); `restartNote` says what it costs. */
   readonly onRestartLevel?: () => void;
   readonly restartNote?: string;
+  /** Add 15 minutes to a timed campaign after the player confirms (#205); absent when it cannot. `addTimeNote` says what it costs. */
+  readonly onAddTime?: () => void;
+  readonly addTimeNote?: string;
+  /** A timed campaign's time left, as the menu shows it (#205), for example "59:56 left on the clock." */
+  readonly clockLine?: string;
   /** End this campaign and start a new one after the player confirms `newCampaignQuestion` (#93). */
   readonly onNewCampaign?: () => void;
   readonly newCampaignQuestion?: string;
@@ -47,7 +52,13 @@ export interface PauseMenuProps {
   readonly help?: Omit<HelpPanelProps, 'theme' | 'title'>;
 }
 
-type Asking = 'restart' | 'new' | null;
+type Asking = 'restart' | 'time' | 'new' | null;
+
+const QUESTION: Record<Exclude<Asking, null>, { readonly no: string; readonly yes: string }> = {
+  restart: { no: 'Keep playing', yes: 'Restart level' },
+  time: { no: 'Not now', yes: 'Add 15 minutes' },
+  new: { no: 'Keep this campaign', yes: 'Start a new campaign' },
+};
 
 const SAVE_TEXT: Record<PersistStatus, string> = {
   saved: 'Progress saved. Continue starts again at the beginning of this level.',
@@ -70,6 +81,9 @@ export function PauseMenu({
   presentation,
   onRestartLevel,
   restartNote,
+  onAddTime,
+  addTimeNote,
+  clockLine,
   onNewCampaign,
   newCampaignQuestion,
   fullscreen,
@@ -141,6 +155,11 @@ export function PauseMenu({
         <h2 id="adventure-pause-heading" style={{ margin: 0, fontSize: 20 }}>
           Paused
         </h2>
+        {clockLine && (
+          <p role="status" data-clock-line style={{ margin: 0, fontVariantNumeric: 'tabular-nums' }}>
+            {clockLine}
+          </p>
+        )}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           <button ref={resume} type="button" onClick={onResume} style={{ ...button, background: c.primary, color: c.onPrimary, border: 0 }}>
             Resume
@@ -166,6 +185,11 @@ export function PauseMenu({
           {onRestartLevel && (
             <button type="button" aria-haspopup="dialog" onClick={() => ask('restart')} style={button}>
               Restart level
+            </button>
+          )}
+          {onAddTime && (
+            <button type="button" aria-haspopup="dialog" data-add-time onClick={() => ask('time')} style={button}>
+              Add 15 minutes
             </button>
           )}
           {onNewCampaign && (
@@ -201,22 +225,30 @@ export function PauseMenu({
         {asking && (
           <div role="alertdialog" aria-modal="false" aria-labelledby="adventure-pause-question" data-pause-question={asking} style={{ border: `1px solid ${c.muted}`, borderRadius: 8, padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
             <p id="adventure-pause-question" style={{ margin: 0 }}>
-              {asking === 'restart' ? `Restart this level from where you entered it?${restartNote ? ` ${restartNote}` : ''}` : (newCampaignQuestion ?? 'Start a new campaign? This campaign ends and is not kept.')}
+              {asking === 'restart'
+                ? `Restart this level from where you entered it?${restartNote ? ` ${restartNote}` : ''}`
+                : asking === 'time'
+                  ? `Add 15 minutes to the clock?${addTimeNote ? ` ${addTimeNote}` : ''}`
+                  : (newCampaignQuestion ?? 'Start a new campaign? This campaign ends and is not kept.')}
             </p>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
               <button ref={cancel} type="button" onClick={stopAsking} style={button}>
-                {asking === 'restart' ? 'Keep playing' : 'Keep this campaign'}
+                {QUESTION[asking].no}
               </button>
               <button
                 type="button"
                 onClick={() => {
                   setAsking(null);
                   if (asking === 'restart') onRestartLevel?.();
-                  else onNewCampaign?.();
+                  else if (asking === 'time') {
+                    onAddTime?.();
+                    // Back to the menu (the game stays paused); focus returns to Resume.
+                    queueMicrotask(() => resume.current?.focus({ preventScroll: true }));
+                  } else onNewCampaign?.();
                 }}
                 style={{ ...button, background: c.primary, color: c.onPrimary, border: 0 }}
               >
-                {asking === 'restart' ? 'Restart level' : 'Start a new campaign'}
+                {QUESTION[asking].yes}
               </button>
             </div>
           </div>

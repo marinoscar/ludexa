@@ -14,7 +14,7 @@ describe('vendored PrinceJS', () => {
   it('is reproducible from the pinned upstream and the patch series', async () => {
     const result = (await build({ check: true })) as { stale: string[]; patches: number };
     expect(result.stale).toEqual([]);
-    expect(result.patches).toBe(4);
+    expect(result.patches).toBe(5);
   });
 
   it('pins the upstream commit and hashes every upstream file', () => {
@@ -41,6 +41,7 @@ describe('vendored PrinceJS', () => {
       '0002-host-clock-and-progress',
       '0003-host-input-and-events',
       '0004-host-entry-state',
+      '0005-host-time-limit',
     ]);
     const runtime = readFileSync(new URL('generated/retro-legacy-princejs.js', HERE), 'utf8');
     const live = runtime.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, '');

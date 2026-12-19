@@ -8,7 +8,10 @@ import {
   isCampaignState,
   isIntIn,
   MAX_LEVEL,
+  MAX_TIME_EXTENSIONS,
   START_HEALTH,
+  TIME_EXTENSION_MS,
+  timeExtensionsOf,
   type CampaignAction,
   type CampaignOptions,
   type CampaignResult,
@@ -29,7 +32,11 @@ export { deserializeCampaign, migrateCampaign, serializeCampaign } from './codec
  * the view copies it in (`clockSynced`) and the state keeps the largest value
  * seen, so a pause, a restart or a reload can never refill a Classic countdown.
  * The mode's rules are fixed at `create` from the options (the profile's
- * settings at that moment) and never change inside the campaign.
+ * settings at that moment) and never change inside the campaign, with one
+ * exception (#205): the player can add 15 minutes to a timed campaign in
+ * progress (`timeAdded`), which raises `rules.timeLimitMs`. The result keeps
+ * the raised limit, so statistics can tell an extended run from one that beat
+ * the original 60 minutes.
  */
 export const campaignEngine: GameEngine<CampaignState, CampaignAction, CampaignOptions, CampaignResult> = {
   create(options) {
@@ -69,6 +76,13 @@ export const campaignEngine: GameEngine<CampaignState, CampaignAction, CampaignO
       const clockStarted = state.clockStarted || action.clockStarted;
       if (elapsedMs === state.elapsedMs && clockStarted === state.clockStarted) return { error: 'unchanged' };
       return { state: { ...state, elapsedMs, clockStarted } };
+    }
+    if (action.type === 'timeAdded') {
+      if (action.ms !== TIME_EXTENSION_MS) return { error: 'bad_extension' };
+      const count = timeExtensionsOf(state.rules.timeLimitMs);
+      if (state.rules.timeLimitMs === null || count === null) return { error: 'untimed_mode' };
+      if (count >= MAX_TIME_EXTENSIONS) return { error: 'extension_limit' };
+      return { state: { ...state, rules: { ...state.rules, timeLimitMs: state.rules.timeLimitMs + TIME_EXTENSION_MS } } };
     }
     if (action.type === 'contentBound') {
       if (!isContentTag(action.contentPackId) || !isContentTag(action.contentVersion) || !isContentTag(action.engineVersion)) return { error: 'bad_content' };

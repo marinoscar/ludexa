@@ -43,7 +43,7 @@
 import { onBack, type GameViewProps } from '@ludexa/game-sdk';
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 import { toCampaignAction } from '../campaign/actions';
-import type { CampaignAction, CampaignState } from '../campaign/engine';
+import { MAX_TIME_EXTENSIONS, TIME_EXTENSION_MS, timeExtensionsOf, type CampaignAction, type CampaignState } from '../campaign/engine';
 import { HIGHEST_LEVEL_SETTING, readHighestLevel } from '../campaign/mode-settings';
 import { campaignNewGameQuestion, formatCampaignTime } from '../campaign/resume-line';
 import { LESSONS, lessonFor, readLessons, TRAINING_DONE_SETTING, TRAINING_LESSONS_SETTING, trainingComplete } from '../campaign/training';
@@ -239,6 +239,7 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
         const s = latest.current;
         void runtime.start({
           timed: s.rules.timeLimitMs !== null,
+          timeLimitMs: s.rules.timeLimitMs ?? undefined,
           strength: s.rules.guardStrength,
           checkpoint: { level: s.level <= lastLevel ? s.level : 1, health: s.health, maxHealth: s.maxHealth, elapsedMs: Math.max(synced.elapsedMs, s.elapsedMs), clockStarted: synced.clockStarted || s.clockStarted },
           renderer: 'canvas',
@@ -297,10 +298,13 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
         // Which pack plays, for the checks that play the game (an id, never a file's content).
         container.setAttribute('data-pack', manifest.contentPackId);
         lastLevel = Math.max(...manifest.levels.map((l) => l.number));
-        const { level, health, maxHealth, elapsedMs, clockStarted, rules } = entry.current;
+        const { level, health, maxHealth, elapsedMs, clockStarted } = entry.current;
+        // The rules as they are now: time the player added before the pack loaded counts (#205).
+        const { rules } = latest.current;
         void dispatchRef.current({ type: 'contentBound', contentPackId: manifest.contentPackId, contentVersion: manifest.contentVersion, engineVersion: ENGINE_VERSION });
         return runtime.start({
           timed: rules.timeLimitMs !== null,
+          timeLimitMs: rules.timeLimitMs ?? undefined,
           strength: rules.guardStrength,
           checkpoint: { level: level <= lastLevel ? level : 1, health, maxHealth, elapsedMs, clockStarted },
           renderer: rendererFor.current,
@@ -362,7 +366,7 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
       const line = hud.current;
       if (line) {
         const elapsed = snap?.elapsedMs ?? 0;
-        const limit = entry.current.rules.timeLimitMs;
+        const limit = latest.current.rules.timeLimitMs;
         const time = limit === null ? `${formatCampaignTime(elapsed)} played` : `${formatCampaignTime(limit - elapsed)} left`;
         line.textContent = `Level ${probe?.level ?? entry.current.level} · ${time}`;
       }
@@ -446,6 +450,19 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
     control.current?.runtime.setClassicGestures(gestures);
   }, [core, gestures]);
 
+  // Time the player added (#205): the running session reads the limit live, so the engine's
+  // countdown follows at once. Re-applied when a new runtime starts.
+  const timeLimitMs = state.rules.timeLimitMs;
+  useEffect(() => {
+    if (timeLimitMs !== null) control.current?.runtime.setTimeLimit(timeLimitMs);
+  }, [core, timeLimitMs]);
+  const extensions = timeExtensionsOf(timeLimitMs);
+  const canAddTime = state.status === 'playing' && extensions !== null && extensions < MAX_TIME_EXTENSIONS;
+  const addTime = useCallback(() => {
+    control.current?.syncClock();
+    void dispatchRef.current({ type: 'timeAdded', ms: TIME_EXTENSION_MS });
+  }, []);
+
   const changeBindings = useCallback(
     (next: KeyBindings) => {
       setBindingsState(next);
@@ -513,6 +530,13 @@ export default function GameView({ state, dispatch, services, theme, manifest, o
           onSaveAndExit={onExit && save ? saveAndExit : undefined}
           presentation={{ value: pres.value, onChange: pres.change, deviceReducedMotion: pres.deviceReducedMotion }}
           onRestartLevel={restartLevel}
+          onAddTime={canAddTime ? addTime : undefined}
+          clockLine={timeLimitMs === null ? undefined : `${formatCampaignTime(Math.max(0, timeLimitMs - state.elapsedMs))} left on the clock.`}
+          addTimeNote={
+            extensions === 0
+              ? 'The campaign still counts as finished, but no longer for Time to spare.'
+              : `You have added ${(extensions ?? 0) * 15} minutes so far.`
+          }
           restartNote={state.rules.credit ? 'The campaign clock keeps the time you have played.' : training ? 'Training restarts are free.' : 'Practice restarts are free.'}
           onNewCampaign={onNewGame ? newCampaign : undefined}
           newCampaignQuestion={campaignNewGameQuestion(state) ?? undefined}

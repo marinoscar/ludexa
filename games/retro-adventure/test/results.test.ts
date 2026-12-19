@@ -188,6 +188,16 @@ describe('achievements (#98)', () => {
     const stats = adventureStatistics([record({ outcome: 'won', mode: 'classic', level: 12, elapsedMs: 59 * 60_000 }, 7000)], null);
     expect(achievement(stats, 'finish-classic').earnedAt).toBe(7000);
   });
+
+  it('an extended Classic win (#205) is a finished campaign, never Time to spare', () => {
+    const extended = { ...rulesFor('classic'), timeLimitMs: CLASSIC_TIME_LIMIT_MS + 15 * 60_000 };
+    // Finished inside the extra time, and even inside the original 60 minutes after adding time.
+    for (const elapsedMs of [70 * 60_000, 50 * 60_000]) {
+      const stats = adventureStatistics([record({ outcome: 'won', mode: 'classic', level: 12, elapsedMs, rules: extended }, 7000)], null);
+      expect(achievement(stats, 'finish-campaign').earnedAt).toBe(7000);
+      expect(achievement(stats, 'finish-classic')).toMatchObject({ current: 0, earnedAt: null });
+    }
+  });
 });
 
 describe('the library line (#98)', () => {
@@ -199,6 +209,11 @@ describe('the library line (#98)', () => {
     expect(adventureResultsSummary([record({ outcome: 'lost', mode: 'classic', level: 5 })], settings())).toBe('Highest level: 5');
     expect(adventureResultsSummary([record({ outcome: 'won', mode: 'relaxed', level: 12 })], settings())).toBe('Campaigns finished: 1');
     expect(adventureResultsSummary([record({ outcome: 'won', mode: 'classic', level: 12, elapsedMs: 41 * 60_000 + 12_000 })], settings())).toBe('Classic: best 41:12');
+  });
+
+  it('an extended Classic win (#205) never shows as the best Classic time', () => {
+    const extended = { ...rulesFor('classic'), timeLimitMs: CLASSIC_TIME_LIMIT_MS + 15 * 60_000 };
+    expect(adventureResultsSummary([record({ outcome: 'won', mode: 'classic', level: 12, elapsedMs: 70 * 60_000, rules: extended })], settings())).toBe('Campaigns finished: 1');
   });
 
   it('respects a statistics reset', () => {

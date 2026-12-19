@@ -8,7 +8,9 @@ import { createRng, InvalidStateError } from '@ludexa/game-sdk';
 import {
   campaignEngine as engine,
   CLASSIC_TIME_LIMIT_MS,
+  MAX_TIME_EXTENSIONS,
   migrateCampaign,
+  TIME_EXTENSION_MS,
   rulesFor,
   SAVE_SCHEMA_VERSION,
   type CampaignAction,
@@ -93,6 +95,48 @@ describe('the campaign clock in the save', () => {
     expect(() => engine.deserialize({ ...v1, level: 0 }, 1)).toThrow(InvalidStateError);
     expect(() => migrateCampaign(v1, 7)).toThrow(InvalidStateError);
     expect(() => migrateCampaign(v1, SAVE_SCHEMA_VERSION)).toThrow(InvalidStateError);
+  });
+});
+
+describe('adding time to a Classic campaign (#205)', () => {
+  const add: CampaignAction = { type: 'timeAdded', ms: TIME_EXTENSION_MS };
+
+  it('adds 15 minutes to the limit, without counting a move or touching the clock', () => {
+    let s = apply(engine.create({}, rng), { type: 'clockSynced', elapsedMs: 50 * 60_000, clockStarted: true });
+    s = apply(s, add);
+    expect(s).toMatchObject({ elapsedMs: 50 * 60_000, moves: 0, rules: { timeLimitMs: CLASSIC_TIME_LIMIT_MS + TIME_EXTENSION_MS, guardStrength: 100, credit: true } });
+    s = apply(s, add);
+    expect(s.rules.timeLimitMs).toBe(90 * 60_000);
+  });
+
+  it('a run past 60 minutes goes on, and running out records the extended limit', () => {
+    let s = apply(engine.create({}, rng), add);
+    s = apply(s, { type: 'clockSynced', elapsedMs: 70 * 60_000, clockStarted: true });
+    expect(s.status).toBe('playing');
+    s = apply(s, { type: 'timerExpired', level: 3 });
+    expect(engine.getResult(s)).toMatchObject({ outcome: 'lost', elapsedMs: 75 * 60_000, rules: { timeLimitMs: 75 * 60_000 } });
+  });
+
+  it('is refused in an untimed mode, in a finished campaign, with another amount and past the bound', () => {
+    for (const mode of ['relaxed', 'practice', 'training'] as const) expect(engine.reduce(engine.create({ mode }, rng), add)).toEqual({ error: 'untimed_mode' });
+    const lost = apply(engine.create({}, rng), { type: 'timerExpired', level: 1 });
+    expect(engine.reduce(lost, add)).toEqual({ error: 'game_over' });
+    expect(engine.reduce(engine.create({}, rng), { type: 'timeAdded', ms: 60 * 60_000 })).toEqual({ error: 'bad_extension' });
+    let s = engine.create({}, rng);
+    for (let i = 0; i < MAX_TIME_EXTENSIONS; i += 1) s = apply(s, add);
+    expect(s.rules.timeLimitMs).toBe(CLASSIC_TIME_LIMIT_MS + MAX_TIME_EXTENSIONS * TIME_EXTENSION_MS);
+    expect(engine.reduce(s, add)).toEqual({ error: 'extension_limit' });
+  });
+
+  it('an extended save round-trips; a save cannot claim an odd or oversized Classic limit', () => {
+    const s = apply(apply(engine.create({}, rng), { type: 'clockSynced', elapsedMs: 61 * 60_000, clockStarted: true }), add);
+    expect(engine.deserialize(JSON.parse(JSON.stringify(engine.serialize(s))), SAVE_SCHEMA_VERSION)).toEqual(s);
+    const odd = { ...s, rules: { ...s.rules, timeLimitMs: CLASSIC_TIME_LIMIT_MS + 60_000 } };
+    expect(() => engine.deserialize(odd, SAVE_SCHEMA_VERSION)).toThrow(InvalidStateError);
+    const short = { ...s, rules: { ...s.rules, timeLimitMs: CLASSIC_TIME_LIMIT_MS - TIME_EXTENSION_MS } };
+    expect(() => engine.deserialize(short, SAVE_SCHEMA_VERSION)).toThrow(InvalidStateError);
+    const huge = { ...s, rules: { ...s.rules, timeLimitMs: CLASSIC_TIME_LIMIT_MS + (MAX_TIME_EXTENSIONS + 1) * TIME_EXTENSION_MS } };
+    expect(() => engine.deserialize(huge, SAVE_SCHEMA_VERSION)).toThrow(InvalidStateError);
   });
 });
 

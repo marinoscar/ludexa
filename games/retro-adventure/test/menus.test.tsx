@@ -37,6 +37,32 @@ function settingsOf(values: Record<string, unknown> = {}): GameSettings & { valu
 
 const base = { theme: adventureTheme, bindings: CLASSIC_BINDINGS, onBindingsChange: () => undefined, onResume: () => undefined };
 
+describe('Add 15 minutes (#205)', () => {
+  it('asks first, says what it costs, and adds time only after the player agrees', async () => {
+    const onAddTime = vi.fn();
+    render(<PauseMenu {...base} onAddTime={onAddTime} addTimeNote="The campaign still counts as finished, but no longer for Time to spare." />);
+    const add = screen.getByRole('button', { name: 'Add 15 minutes' });
+    add.focus();
+    fireEvent.click(add);
+    expect(screen.getByRole('alertdialog').textContent).toMatch(/Add 15 minutes to the clock\? The campaign still counts as finished, but no longer for Time to spare\./);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Not now' }));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Not now' })));
+    expect(onAddTime).not.toHaveBeenCalled();
+    fireEvent.click(add);
+    const inQuestion = screen.getAllByRole('button', { name: 'Add 15 minutes' });
+    await act(async () => fireEvent.click(inQuestion[inQuestion.length - 1]!));
+    expect(onAddTime).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    // The menu stays open (the game stays paused), with focus on Resume.
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Resume' }));
+  });
+
+  it('is not offered when the host gives no way to add time (an untimed mode, a finished campaign)', () => {
+    render(<PauseMenu {...base} onRestartLevel={() => undefined} />);
+    expect(screen.queryByRole('button', { name: 'Add 15 minutes' })).toBeNull();
+  });
+});
+
 describe('Restart level and New campaign (#93)', () => {
   it('Restart level asks first; Keep playing changes nothing and gives focus back', async () => {
     const onRestartLevel = vi.fn();
