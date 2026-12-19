@@ -144,6 +144,7 @@ object GameDrivers {
     const val TALLY = "test-game"
     const val SOLITAIRE = "solitaire"
     const val RETRO_ADVENTURE = "retro-adventure"
+    const val DOS_GAMES = "dos-games"
 
     /**
      * Tally (games/test-game/src/view.tsx): press Take until the shell shows its "Game over"
@@ -319,10 +320,23 @@ object GameDrivers {
         assertEquals("the end screen", "true", scenario.js("/You finished the practice levels/.test(document.querySelector('${ShellContract.GAME} [data-game=\"retro-adventure\"]')?.textContent ?? '')"))
     }
 
+    /**
+     * DOS Games (games/dos-games, #172): every game it has comes from the server's DOS games
+     * pack, so on a device with none (this test's clean, offline device) there is nothing to
+     * play or complete. The driver checks the honest state instead: the screen opens offline,
+     * and says the server has no DOS games yet. DOSBox itself is played on
+     * the emulator by [DosGamesPackTest], with the CC0 probe pack.
+     */
+    private val dosGames = GameDriver { scenario, _ ->
+        scenario.awaitTrue("/Your server has no DOS games yet/.test(document.querySelector('${ShellContract.GAME}').innerText)", timeoutMs = 15_000)
+        Acceptance.log("DOS Games: no pack on this device, and the screen says so")
+    }
+
     fun forGame(id: String): GameDriver? = when (id) {
         TALLY -> tally
         SOLITAIRE -> solitaire
         RETRO_ADVENTURE -> retroAdventure
+        DOS_GAMES -> dosGames
         else -> null
     }
 }
