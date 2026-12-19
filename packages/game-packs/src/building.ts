@@ -8,6 +8,7 @@ export * from './index.js';
 export { buildPack, PackBuildError, sourceFromZip, SOURCE_ARCHIVE_LIMITS } from './build.js';
 export type { BuiltPack, PackBuildErrorCode, PackBuildOptions, PackFile, PackSource, PackTools } from './build.js';
 export { allowsExtension, extensionOf } from './pack-type.js';
+export { doomPackType } from './doom.js';
 export { dosGamesPackType } from './dos-games.js';
 export type { PackContentDefaults, PackLimits, PackType } from './pack-type.js';
 export { findPackType, packTypes, registerPackType } from './registry.js';

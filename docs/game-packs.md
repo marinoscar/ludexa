@@ -132,6 +132,11 @@ The pack type `dos-games` (`packages/game-packs/src/dos-games.ts`) is a collecti
 
 DOSBox is WebAssembly. A page may compile it only when its Content Security Policy allows `'wasm-unsafe-eval'`: the APK's does; the web server's comes from the platform and does not yet (EnterpriseAppBase #1252). Until it does, the web card says "DOS games are on this device, but this browser page cannot run them yet: your server needs an update", and the game plays in the Android app.
 
+
+## Classic Shooter (#170)
+
+The pack type `doom` (`packages/game-packs/src/doom.ts`) is a collection of complete DOOM-engine game files (IWADs): Freedoom's `freedoom1.wad` and `freedoom2.wad`, or the owner's own `doom.wad`, `doom2.wad`, `plutonia.wad`, `tnt.wad` and the like, recognised by name. Only those files are kept; a file is checked to be a complete game (`IWAD` header), and an add-on (`PWAD`) is refused with a plain reason. Its `pack.json` (`ludexa-doom-pack/1`) lists every file with its size and sha256, and the games (id, title, file). A device checks the archive again (`validateDoomPack`) and keeps it in its own database (`ludexa-doom-packs`). The game runs in Chocolate Doom (GPL-2.0, shipped with the app at `/engines/doom/<version>/`, in its own same-origin frame; [games/doom/README.md](../games/doom/README.md)). A player's progress is the game's own save slots, kept per game in their save; the pack never is. Like DOS Games, the engine is WebAssembly: on the web it waits for EnterpriseAppBase #1252, and it plays in the Android app now.
+
 ## Rights
 
 A pack holds whatever files the administrator gives the server. The server serves them only to signed-in, invited players. It never puts them in a backup sync, an export, a log or a public address. What may be shared, and with whom, is the deployment owner's responsibility: see the decision record. Tests use only the cleared fixture pack.

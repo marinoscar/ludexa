@@ -102,7 +102,7 @@ class WebAssetResponder(
         const val CONTENT_SECURITY_POLICY: String =
             "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; " +
                 "img-src 'self' data: blob:; font-src 'self'; media-src 'self' blob:; connect-src 'self'; " +
-                "worker-src 'self'; manifest-src 'self'; frame-src 'none'; frame-ancestors 'none'; " +
+                "worker-src 'self'; manifest-src 'self'; frame-src 'self'; frame-ancestors 'self'; " +
                 "object-src 'none'; base-uri 'self'; form-action 'self'"
 
         const val API_UNAVAILABLE_BODY: String =

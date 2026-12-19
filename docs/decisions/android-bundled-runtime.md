@@ -70,10 +70,10 @@ Every response carries `X-Content-Type-Options: nosniff` and `Referrer-Policy: n
 ```
 default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:;
 font-src 'self'; media-src 'self' blob:; connect-src 'self'; worker-src 'self'; manifest-src 'self';
-frame-src 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'
+frame-src 'self'; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'
 ```
 
-`style-src 'unsafe-inline'` is required by MUI's emotion, which injects `<style>` elements; scripts stay `'self'` only, with no inline or eval; `'wasm-unsafe-eval'` (#172) only lets the page compile WebAssembly the APK carries (DOS Games' DOSBox). Optional sync (VISION §7, #14) does **not** widen it: the page never reaches the API. Sign-in and sync calls are made natively (`HttpURLConnection`) to the one API origin the build names (`-Pludexa.apiOrigin`, `ApiOrigin`, https only), the token never entering the WebView.
+`style-src 'unsafe-inline'` is required by MUI's emotion, which injects `<style>` elements; scripts stay `'self'` only, with no inline or eval; `'wasm-unsafe-eval'` (#172) only lets the page compile WebAssembly the APK carries (DOS Games' DOSBox, the DOOM engine). `frame-src 'self'` and `frame-ancestors 'self'` (#170) let a game run its engine in a frame of the APK's own origin (Classic Shooter's player page, `engines/doom/<version>/player.html`), so closing the game removes the frame and ends the engine; no other origin can be framed or frame the app, and `NavigationPolicy` still refuses a remote sub-frame. Optional sync (VISION §7, #14) does **not** widen it: the page never reaches the API. Sign-in and sync calls are made natively (`HttpURLConnection`) to the one API origin the build names (`-Pludexa.apiOrigin`, `ApiOrigin`, https only), the token never entering the WebView.
 
 ## 5. Permissions and data
 
