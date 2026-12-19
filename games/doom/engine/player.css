@@ -1,0 +1,2 @@
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+canvas#canvas { display: block; width: 100% !important; height: 100% !important; object-fit: contain; image-rendering: pixelated; outline: none; }

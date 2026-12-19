@@ -91,6 +91,10 @@ All three engines are WebAssembly.
 - **Tests and CI** may use Freedoom: it is freely redistributable.
 - **Input:** keyboard; a controller; touch gets a D-pad, Fire, Use and a weapon switch.
 - **Saves:** Chocolate Doom writes save slots to its file system. Ludexa keeps them in the game SDK's save, as with ScummVM.
+- **As built in #170:**
+  - The engine runs in its **own same-origin frame** (`engines/doom/<version>/player.html`), a separate program that Ludexa's code reaches only by messages (`start`, `key`, `saves`); closing the game removes the frame and ends the engine. This answers the separate-program point below more firmly than js-dos's in-page engine. The APK's policy allows a frame of its own origin only (`frame-src 'self'; frame-ancestors 'self'`, [android-bundled-runtime.md](android-bundled-runtime.md)).
+  - The port is built single-threaded with `ASYNCIFY` and **no music** (`-nomusic`): its OPL synthesiser needs threads, which need cross-origin isolation the app does not have. Sound effects play. The build and its one patch are `games/doom/engine/build/`.
+  - The library card shows the pack's title, so the game's own name stays neutral ("Classic Shooter").
 
 ## What shipping a GPL engine requires
 

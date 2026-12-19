@@ -5,7 +5,7 @@
 - **What:** DOSBox compiled to WebAssembly, with its loader: `wdosbox.js`, `wdosbox.wasm`, `wlibzip.js`, `wlibzip.wasm`, `emulators.js`.
 - **Licence:** GNU General Public License, version 2 (GPL-2.0). The full text ships with the app at `/engines/js-dos/8.5.3/LICENSE.txt`, copied unchanged from the package.
 - **Source code:** https://github.com/js-dos/emulators (npm `emulators@8.5.3`, the exact version in `package-lock.json`). DOSBox: https://www.dosbox.com.
-- **Where it is:** `node_modules/emulators/dist`, copied by the web build (`apps/web/build-config/dos-engine.ts`, `engine-files.mjs`) to `engines/js-dos/8.5.3/`. It is never bundled into Ludexa's JavaScript.
+- **Where it is:** `node_modules/emulators/dist`, copied by the web build (`apps/web/build-config/engines.ts`, `engine-files.mjs`) to `engines/js-dos/8.5.3/`. It is never bundled into Ludexa's JavaScript.
 - **Ludexa's one change** (`engine-files.mjs`, `patchEmulators`), in `emulators.js` only:
 
   ```

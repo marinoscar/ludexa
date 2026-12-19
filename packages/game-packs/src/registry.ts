@@ -6,6 +6,7 @@
  * effect, so loading this module twice cannot register anything twice).
  */
 import type { PackType } from './pack-type.js';
+import { doomPackType } from './doom.js';
 import { dosGamesPackType } from './dos-games.js';
 import { retroAdventurePackType } from './retro-adventure-type.js';
 
@@ -13,6 +14,7 @@ import { retroAdventurePackType } from './retro-adventure-type.js';
 const types = new Map<string, PackType>([
   [retroAdventurePackType.id, retroAdventurePackType],
   [dosGamesPackType.id, dosGamesPackType],
+  [doomPackType.id, doomPackType],
 ]);
 
 /** Registers a pack type; returns a function that removes it again (for tests). */

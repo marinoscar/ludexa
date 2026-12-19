@@ -15,5 +15,9 @@ export { ARCHIVE_LIMITS, IMPORT_ERROR_TEXT, PackImportError, validatePackArchive
 export type { PackImportErrorCode, ValidatedPack, ValidateOptions } from './validate.js';
 export { DOS_ARCHIVE_LIMITS, DOS_PACK_FORMAT, DOS_PACK_LIMITS, DosPackError, findDosGames, isSafeDosPath, parseDosPackManifest, readDosGameFiles, validateDosPack } from './dos-games.js';
 export type { DosGame, DosPackErrorCode, DosPackFile, DosPackManifest } from './dos-games.js';
+export { CollectionPackError, readCollectionFile, readCollectionFolder, validateCollectionPack } from './collection.js';
+export type { CollectionFile, CollectionPackErrorCode } from './collection.js';
+export { DOOM_ARCHIVE_LIMITS, DOOM_GAMES, DOOM_PACK_FORMAT, DOOM_PACK_LIMITS, findDoomGames, isSafeDoomPath, parseDoomPackManifest, validateDoomPack } from './doom.js';
+export type { DoomGame, DoomPackManifest } from './doom.js';
 export { crc32, isPlainZipName, listZip, readZipEntry, ZipError } from './zip-read.js';
 export type { ZipEntry, ZipErrorCode, ZipLimits } from './zip-read.js';

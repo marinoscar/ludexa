@@ -42,3 +42,18 @@ await packs.validateDosPack(dosPack.zip, async (b) => createHash('sha256').updat
 const dosFile = join(out, 'packs', 'dos-probe-pack.zip');
 writeFileSync(dosFile, Buffer.from(dosPack.zip));
 console.log(`DOS probe pack: ${dosPack.manifest.files.length} files, ${dosPack.zip.byteLength} bytes → ${dosFile}`);
+
+// Classic Shooter (#170): a pack with Freedoom: Phase 1 (BSD-style licence, free to
+// share; games/doom/THIRD_PARTY.md). The workflow downloads Freedoom's release and checks
+// its sha256 first, and names the game file in FREEDOOM_WAD; without it there is no pack,
+// and DoomPackTest fails for want of its asset.
+if (process.env.FREEDOOM_WAD) {
+  const wad = new Uint8Array(readFileSync(process.env.FREEDOOM_WAD));
+  const doomType = packs.findPackType('doom');
+  const doomUpload = packs.writeZip([{ path: 'freedoom-0.13.0/freedoom1.wad', data: wad }], (d) => deflateRawSync(d));
+  const doomPack = packs.buildPackNode(await packs.sourceFromZip(doomUpload, doomType), doomType, { title: 'Freedoom' });
+  await packs.validateDoomPack(doomPack.zip, async (b) => createHash('sha256').update(b).digest('hex'));
+  const doomFile = join(out, 'packs', 'freedoom-pack.zip');
+  writeFileSync(doomFile, Buffer.from(doomPack.zip));
+  console.log(`Freedoom pack: ${doomPack.manifest.files.length} files, ${doomPack.zip.byteLength} bytes → ${doomFile}`);
+}

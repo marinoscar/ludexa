@@ -1,0 +1,26 @@
+import type { GameAvailability } from '@ludexa/game-sdk';
+import type { DoomPackManifest } from '@ludexa/game-packs';
+
+/**
+ * The library card's line (#170). The games come from the server's DOOM-engine pack
+ * (Administration → Game packs), downloaded to the device by itself. The card says
+ * "Ready offline" only when a checked pack is on the device and this page can run
+ * the engine; otherwise it says plainly what is missing. With a pack, the card
+ * shows the pack's title (the owner's name for it, for example "Freedoom").
+ */
+export const NO_PACK = 'Your server has no shooter games yet';
+export const NO_WASM = 'The games are on this device, but this browser page cannot run them yet: your server needs an update';
+
+export async function doomAvailability(readPack: () => Promise<DoomPackManifest | null>, wasm: () => Promise<boolean>): Promise<GameAvailability> {
+  let pack: DoomPackManifest | null = null;
+  try {
+    pack = await readPack();
+  } catch {
+    pack = null;
+  }
+  if (!pack || pack.games.length === 0) return { label: NO_PACK, ready: false };
+  const title = pack.title.trim().slice(0, 80);
+  if (!(await wasm().catch(() => false))) return { label: NO_WASM, ready: false, title };
+  const count = pack.games.length === 1 ? pack.games[0]!.title : `${pack.games.length} games`;
+  return { label: `${count} · Ready offline on this device`, ready: true, title };
+}

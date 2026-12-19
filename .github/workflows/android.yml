@@ -113,6 +113,15 @@ jobs:
           echo "Deleting apps/web/dist/assets/$chunk"
           rm "apps/web/dist/assets/$chunk"
 
+      - name: Freedoom for the Classic Shooter emulator test (#170)
+        # Freedoom 0.13.0 (BSD-style licence, free to share), checked against its published sha256.
+        run: |
+          mkdir -p "$RUNNER_TEMP/freedoom"
+          curl -fsSL --retry 4 -o "$RUNNER_TEMP/freedoom/freedoom.zip" https://github.com/freedoom/freedoom/releases/download/v0.13.0/freedoom-0.13.0.zip
+          echo "3f9b264f3e3ce503b4fb7f6bdcb1f419d93c7b546f4df3e874dd878db9688f59  $RUNNER_TEMP/freedoom/freedoom.zip" | sha256sum -c -
+          unzip -q -o "$RUNNER_TEMP/freedoom/freedoom.zip" freedoom-0.13.0/freedoom1.wad -d "$RUNNER_TEMP/freedoom"
+          echo "FREEDOOM_WAD=$RUNNER_TEMP/freedoom/freedoom-0.13.0/freedoom1.wad" >> "$GITHUB_ENV"
+
       - name: Fixture pack for the server-pack emulator test (#165)
         run: npm run build --workspace=@ludexa/game-packs && node scripts/ci/build-fixture-pack.mjs apps/android/app/build/generated/fixture-pack
 
