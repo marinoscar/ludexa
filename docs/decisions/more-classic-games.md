@@ -32,7 +32,7 @@ All three engines are WebAssembly.
 - **Why `'wasm-unsafe-eval'` is acceptable:** it allows WebAssembly compilation only. It does not allow JavaScript `eval`, inline script or another origin, and the engines are still served from `'self'`.
 - **Web:** the platform has no `script-src` hook (on purpose; `csp.conf`, "WHAT THIS CAN AND CANNOT DO"). This app never edits platform files, so the change was asked upstream as seam request [EnterpriseAppBase #1252](https://github.com/marinoscar/EnterpriseAppBase/issues/1252). Until a platform release carries it, the WebAssembly games say on the web that they are not available on this server yet, and play on Android.
 - **Android:** the app's own policy (`apps/android/.../WebAssetResponder.kt`) gains `'wasm-unsafe-eval'` with the first engine (#172).
-- **Development and preview:** the app's own Vite policy gains it as well.
+- **Development and preview:** the Vite dev server and `vite preview` send no policy, so nothing changes there; the end-to-end test sends the production policy with and without `'wasm-unsafe-eval'` (`apps/web/e2e/dos-games.e2e.mjs`).
 
 ## js-dos (DOS games), build first
 
@@ -41,7 +41,9 @@ All three engines are WebAssembly.
   - The low-level `emulators` package only: DOSBox as WebAssembly (`dist/wdosbox.wasm`, 1,459,535 bytes; `dist/wdosbox.js`, 114,763 bytes).
   - Not the `js-dos` player UI (41 MB unpacked). It brings sign-in and cloud saves Ludexa does not want.
 - **Offline:**
-  - `emulators.pathPrefix` points at files Ludexa serves itself, and the engine runs in a worker (`dosboxWorker`).
+  - `emulators.pathPrefix` points at files Ludexa serves itself (`/engines/js-dos/8.5.3/`).
+  - **As built in #172:** the engine runs in the page (`emulators.dosboxDirect`), not in a worker. `dosboxWorker` starts a `blob:` worker, which the policy's `worker-src 'self'` refuses, and widening `worker-src` to `blob:` is not worth it for one engine.
+  - **One patch, as built in #172:** `emulators.js` loads the engine's script with `eval.call(window, …)`, which `script-src 'self'` refuses even with `'wasm-unsafe-eval'`. The web build replaces that one call with a `<script>` element for the same same-origin file (`games/dos-games/engine-files.mjs`; the build fails if the call is not found exactly once). The patch is published with the engine's source notice (`games/dos-games/THIRD_PARTY.md`).
   - `dist/emulators.js` names no host to load from at run time (the only URLs in it are licence links and `js-dos.com` in a comment).
   - `CommandInterface.net()` and `networkConnect` exist (IPX over a relay). Ludexa never calls them.
 - **Input:**
@@ -100,7 +102,7 @@ The Ludexa repository is private and carries no licence of its own. Shipping an 
 
    The game's About page and `THIRD_PARTY.md` say where they are.
 2. **Keep the engine a separate program:**
-   - it runs in its own worker or frame, loaded from its own files;
+   - it is loaded from its own files, never bundled into Ludexa's JavaScript (js-dos, #172, runs in the page rather than a worker or frame; see "js-dos" above, and the owner should confirm this still meets the GPL's separate-program reading);
    - Ludexa's code talks to it only through messages and its documented interface;
    - Ludexa's code is not compiled into the engine, and the engine is not bundled into Ludexa's JavaScript.
 3. **Never change the engine's licence notices.**
