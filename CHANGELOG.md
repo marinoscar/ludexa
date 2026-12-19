@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-19
+
 ### Added
 
 - **Classic Shooter** (#170, epic #168). A new game in the library: the DOOM-engine games on the server's pack, played offline in Chocolate Doom (GPL-2.0, shipped with the app). The administrator uploads a `.zip` with Freedoom (free to share) or their own DOOM game files on **Administration → Game packs → Classic Shooter**. Keyboard, gamepad and on-screen controls; the game's own save slots follow the player's account.
