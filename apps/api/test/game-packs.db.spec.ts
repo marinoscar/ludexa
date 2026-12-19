@@ -15,6 +15,7 @@ process.env.SECRETS_ENCRYPTION_KEY ||= Buffer.alloc(32, 7).toString('base64');
 
 import 'reflect-metadata';
 
+import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { deflateRawSync } from 'node:zlib';
@@ -25,7 +26,7 @@ import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 import { ModulesContainer } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
-import { folderRoot, folderSource, validatePackArchive, writeZip } from '@ludexa/game-packs/node';
+import { folderRoot, folderSource, validateDosPack, validatePackArchive, writeZip } from '@ludexa/game-packs/node';
 import type { Job } from '@marinoscar/platform-api/jobs';
 import { STORAGE_PROVIDER, StorageConfigService } from '@marinoscar/platform-api/storage';
 
@@ -168,7 +169,7 @@ describeIfEnabled('Game packs on the server (#161)', () => {
   it('lists the games that take a pack; only an administrator may see or change packs', async () => {
     const list = await app.inject({ method: 'GET', url: '/api/admin/game-packs', headers: as(admin) });
     expect(list.statusCode).toBe(200);
-    expect(list.json().data).toEqual({ packs: [], types: [{ id: 'retro-adventure', defaultTitle: 'Prince of Persia' }] });
+    expect(list.json().data).toEqual({ packs: [], types: [{ id: 'retro-adventure', defaultTitle: 'Prince of Persia' }, { id: 'dos-games', defaultTitle: 'DOS Games' }] });
     expect((await app.inject({ method: 'GET', url: '/api/admin/game-packs', headers: as(player) })).statusCode).toBe(403);
     expect((await app.inject({ method: 'GET', url: '/api/admin/game-packs' })).statusCode).toBe(401);
     const add = await app.inject({ method: 'POST', url: '/api/admin/game-packs', headers: as(player), payload: { typeId: 'retro-adventure', url: REPO } });
@@ -352,5 +353,22 @@ describeIfEnabled('Game packs on the server (#161)', () => {
     expect(fresh.statusCode).toBe(202);
     expect((await app.inject({ method: 'GET', url: '/api/game-packs', headers: as(player) })).json().data.packs).toEqual([]);
     expect((await download((fresh.json().data as PackView).id, player)).statusCode).toBe(404);
+  });
+  it('builds a DOS games pack from an uploaded .zip of game folders, and refuses one with no program (#172)', async () => {
+    const zip = (files: Record<string, string>) => Buffer.from(writeZip(Object.entries(files).map(([path, text]) => ({ path, data: new TextEncoder().encode(text) })), (d) => deflateRawSync(d)));
+    const body = multipartBody({ typeId: 'dos-games' }, zip({ 'dos/Tower/TOWER.EXE': 'MZ', 'dos/Tower/LEVELS.DAT': 'data', 'dos/Maze/MAZE.COM': 'x' }));
+    const res = await app.inject({ method: 'POST', url: '/api/admin/game-packs/upload', headers: { ...body.headers, ...as(admin) }, payload: body.payload });
+    expect(res.statusCode).toBe(202);
+    const ready = await build(res.json().data as PackView);
+    expect(ready).toMatchObject({ status: 'ready', typeId: 'dos-games', title: 'DOS Games', available: true });
+    const row = await prisma.gamePack.findUniqueOrThrow({ where: { typeId: 'dos-games' } });
+    const manifest = await validateDosPack(new Uint8Array(object(row.objectKey)!), async (b) => createHash('sha256').update(b).digest('hex'));
+    expect(manifest.games.map((g) => [g.id, g.start])).toEqual([['maze', 'MAZE.COM'], ['tower', 'TOWER.EXE']]);
+    expect((await app.inject({ method: 'GET', url: '/api/game-packs', headers: as(player) })).json().data.packs.map((p: PackView) => p.typeId)).toContain('dos-games');
+
+    const none = multipartBody({ typeId: 'dos-games' }, zip({ 'docs/readme.txt': 'hello' }));
+    const refused = await build((await app.inject({ method: 'POST', url: '/api/admin/game-packs/upload', headers: { ...none.headers, ...as(admin) }, payload: none.payload })).json().data as PackView);
+    expect(refused).toMatchObject({ status: 'failed', errorCode: 'not_game_files', available: true, sha256: row.sha256 });
+    expect((await app.inject({ method: 'DELETE', url: `/api/admin/game-packs/${row.id}`, headers: as(admin) })).statusCode).toBe(204);
   });
 });

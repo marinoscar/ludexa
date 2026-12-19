@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-19
+
+### Added
+
+- **DOS Games** (#172, epic #168). A new game in the library. The administrator uploads a `.zip` of DOS game folders (or gives a Git address) on **Administration → Game packs → DOS Games**; each folder with a `.exe`, `.com` or `.bat` program is a game. Players' devices download them by themselves and play them offline in DOSBox (js-dos, GPL-2.0, shipped with the app), with the keyboard, a gamepad, the mouse or on-screen keys. Each game keeps its own saves in the player's account.
+
+### Known limits
+
+- **On the web, DOS games need a platform update.** The web server's security policy does not yet allow WebAssembly (EnterpriseAppBase #1252); until it does, the card says so and the games play in the Android app. The Android app runs them now.
+- Android was checked in CI on the emulator only; no physical phone or gamepad was tested.
+
+### Upgrade notes
+
+- No new environment variables and no migration. `ludexa deploy update` is all it takes.
+
 ## [0.6.0] - 2026-12-18
 
 ### Fixed

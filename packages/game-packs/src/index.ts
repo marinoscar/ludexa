@@ -13,5 +13,7 @@ export type { PackFileEntry, PackManifest, PackManifestErrorCode, Sha256 } from 
 export { AUDIO_EXTENSIONS, levelMapPath, provides, REQUIRED_ASSETS } from './retro-adventure.js';
 export { ARCHIVE_LIMITS, IMPORT_ERROR_TEXT, PackImportError, validatePackArchive } from './validate.js';
 export type { PackImportErrorCode, ValidatedPack, ValidateOptions } from './validate.js';
+export { DOS_ARCHIVE_LIMITS, DOS_PACK_FORMAT, DOS_PACK_LIMITS, DosPackError, findDosGames, isSafeDosPath, parseDosPackManifest, readDosGameFiles, validateDosPack } from './dos-games.js';
+export type { DosGame, DosPackErrorCode, DosPackFile, DosPackManifest } from './dos-games.js';
 export { crc32, isPlainZipName, listZip, readZipEntry, ZipError } from './zip-read.js';
 export type { ZipEntry, ZipErrorCode, ZipLimits } from './zip-read.js';
