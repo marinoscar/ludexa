@@ -7,7 +7,7 @@
 //   4. The game's own Save (Menu, a slot, a name) is kept when the player exits.
 //   5. Continue starts the engine from that save.
 //   6. Offline, the game starts again; nothing is fetched from another host.
-//   7. With a policy that refuses WebAssembly (the platform's until EnterpriseAppBase #1252),
+//   7. With a policy that refuses WebAssembly (a server on a Ludexa before 0.9.0),
 //      the card says the server needs an update.
 //
 // Lure of the Temptress (freeware, free to share with its licence) is named by LURE_ZIP: the

@@ -5,7 +5,7 @@
 //   2. Player A's device gets the pack by itself; the card says it is ready offline.
 //   3. The game starts in DOSBox, keys reach it, it writes its save file, Save & exit keeps it.
 //   4. Offline, the game starts again with its saved file; nothing is fetched from another host.
-//   5. With a policy that refuses WebAssembly (the platform's until EnterpriseAppBase #1252),
+//   5. With a policy that refuses WebAssembly (a server on a Ludexa before 0.9.0),
 //      the card says the server needs an update.
 //
 // The program is the probe (games/dos-games/test/fixtures/probe, CC0, written for Ludexa):

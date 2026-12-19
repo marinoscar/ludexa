@@ -6,7 +6,7 @@
 //   3. Chocolate Doom starts in its frame and draws moving pictures (Freedoom's demo).
 //   4. Keys reach it: a new game starts, the game's own Save writes slot 0, Exit keeps it.
 //   5. Offline, the game starts again; nothing is fetched from another host.
-//   6. With a policy that refuses WebAssembly (the platform's until EnterpriseAppBase #1252),
+//   6. With a policy that refuses WebAssembly (a server on a Ludexa before 0.9.0),
 //      the card says the server needs an update.
 //
 // Freedoom (BSD-style licence, free to share) is named by FREEDOOM_WAD: the workflow downloads
