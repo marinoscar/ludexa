@@ -192,16 +192,22 @@
       "id": "0004-host-entry-state",
       "edits": 2,
       "sha256": "31e2c3f05ea4d427f366f989cda74744b00938102f9da7e3dfa02bba09858c3d"
+    },
+    {
+      "file": "patches/0005-host-time-limit.mjs",
+      "id": "0005-host-time-limit",
+      "edits": 2,
+      "sha256": "1c61b8fb7f6517cfc18a72fb0dcde20139aa396d2797258f44fe9ab2ae5d54a1"
     }
   ],
   "outputs": [
     {
       "file": "generated/retro-legacy-princejs.js",
-      "sha256": "3b8ac8cce50fa24c4c4749a829794e156d87b20d8d325edb6dda84462cd72113"
+      "sha256": "75fa214f935f09255bb02053d2696c35bb59bfb1e49d618815a06a0cd7671005"
     },
     {
       "file": "generated/ludexa-changes.diff",
-      "sha256": "bebedb5a619082e033631f159f66d8d1b1273f86cfd2e5010cc067c16dc6dbc8"
+      "sha256": "7ce2c8ea42e34af4710f7306647e00dd085b4207f93324bbbc4a0785ea5c0ed5"
     }
   ]
 }
