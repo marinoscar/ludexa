@@ -27,7 +27,7 @@ Without storage, adding a pack answers "Set up object storage first (Administrat
 
 ## Add a pack
 
-1. Open **Game packs**. Each game that takes files has a card; a new one says "No game files yet: players see the practice levels only."
+1. Open **Game packs**. Each game that takes files has a card; a new one says what players get without files (Prince of Persia: "No game files yet: players see the practice levels only."; DOS Games: "No game files yet: players have no DOS games to play.").
 2. Choose a tab:
    - **From a Git URL:** the repository address, and optionally a branch or tag; then **Add**.
    - **Upload a .zip:** **Choose a .zip**, then **Upload**.

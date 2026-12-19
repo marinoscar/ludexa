@@ -142,32 +142,34 @@ async function run(browser, s3) {
   const signIn = await context.request.post(`${BASE}/api/auth/test/login`, { data: { email: OWNER, role: 'admin' }, maxRedirects: 0 });
   check(signIn.status() === 302, `the owner signs in in the browser (${signIn.status()})`);
 
-  // 1. The page, with the game and no files.
+  // 1. The page, with the game and no files. The Prince of Persia card (DOS Games has its own, #172).
+  const pop = page.locator('[data-pack-type="retro-adventure"]');
   await page.goto(`${BASE}/admin/settings/game-packs`);
   await page.getByRole('heading', { name: 'Game packs' }).waitFor({ timeout: 30000 });
-  check(await page.getByText('No game files yet: players see the practice levels only.').isVisible(), 'the game is listed with no files');
+  check(await pop.getByText('No game files yet: players see the practice levels only.').isVisible(), 'the game is listed with no files');
+  check(await page.locator('[data-pack-type="dos-games"]').getByText('No game files yet: players have no DOS games to play.').isVisible(), 'DOS Games has its own card with its own wording (#172)');
   check(await page.getByText('Use only game files you’re entitled to use.').isVisible(), 'the entitlement line shows');
   await shot(page, '1-empty.png');
 
   // 2. Upload the .zip; Processing; Ready.
-  await page.getByRole('tab', { name: 'Upload a .zip' }).click();
-  await page.getByLabel('Game files .zip').setInputFiles({ name: 'game-files.zip', mimeType: 'application/zip', buffer: fixtureZip() });
-  await page.getByRole('button', { name: 'Upload' }).click();
-  await page.getByText(/Processing|Ready/).first().waitFor({ timeout: 15000 });
-  const sawProcessing = await page.getByText('Processing').isVisible();
+  await pop.getByRole('tab', { name: 'Upload a .zip' }).click();
+  await pop.getByLabel('Game files .zip').setInputFiles({ name: 'game-files.zip', mimeType: 'application/zip', buffer: fixtureZip() });
+  await pop.getByRole('button', { name: 'Upload' }).click();
+  await pop.getByText(/Processing|Ready/).first().waitFor({ timeout: 15000 });
+  const sawProcessing = await pop.getByText('Processing').isVisible();
   console.log(`  (Processing ${sawProcessing ? 'seen' : 'already over'} before Ready)`);
-  await page.getByText('Ready', { exact: true }).waitFor({ timeout: 60000 });
-  const versionLine = await page.getByText(/^Version 1 · /).textContent();
+  await pop.getByText('Ready', { exact: true }).waitFor({ timeout: 60000 });
+  const versionLine = await pop.getByText(/^Version 1 · /).textContent();
   check(/^Version 1 · \d+ KB · \d+ files$/.test(versionLine ?? ''), `the upload reaches Ready: "${versionLine}"`);
-  check(await page.getByText('From an uploaded .zip').isVisible(), 'the source shows as an upload');
+  check(await pop.getByText('From an uploaded .zip').isVisible(), 'the source shows as an upload');
   await shot(page, '2-ready.png');
 
   // 3. Replace from a Git address on the local network: Failed, in plain words; players keep the pack.
-  await page.getByRole('button', { name: 'Replace' }).click();
-  await page.getByLabel('Repository or .zip address').fill('https://127.0.0.1:9/game-files.zip');
-  await page.getByRole('button', { name: 'Replace' }).click();
-  await page.getByText('Failed', { exact: true }).waitFor({ timeout: 60000 });
-  const reason = await page.getByRole('alert').filter({ hasText: 'private or local network' }).textContent();
+  await pop.getByRole('button', { name: 'Replace' }).click();
+  await pop.getByLabel('Repository or .zip address').fill('https://127.0.0.1:9/game-files.zip');
+  await pop.getByRole('button', { name: 'Replace' }).click();
+  await pop.getByText('Failed', { exact: true }).waitFor({ timeout: 60000 });
+  const reason = await pop.getByRole('alert').filter({ hasText: 'private or local network' }).textContent();
   check(/private or local network.*Players keep the previous version\./.test(reason ?? ''), `a refused Git address fails in plain words: "${reason}"`);
   await shot(page, '3-failed.png');
 
@@ -182,13 +184,13 @@ async function run(browser, s3) {
   check([...s3.objects.keys()].some((key) => key.startsWith('game-packs/packs/')), 'the pack is in object storage');
 
   // 5. Remove, after the page asks.
-  await page.getByRole('button', { name: 'Remove' }).click();
+  await pop.getByRole('button', { name: 'Remove' }).click();
   const dialog = page.getByRole('dialog', { name: 'Remove Prince of Persia?' });
   await dialog.waitFor({ timeout: 10000 });
   check(true, 'Remove asks first');
   await shot(page, '4-confirm-remove.png');
   await dialog.getByRole('button', { name: 'Remove' }).click();
-  await page.getByText('No game files yet: players see the practice levels only.').waitFor({ timeout: 15000 });
+  await pop.getByText('No game files yet: players see the practice levels only.').waitFor({ timeout: 15000 });
   check((await call(player, 'GET', '/game-packs')).json?.data?.packs?.length === 0, 'after Remove, players see no pack');
   check(![...s3.objects.keys()].some((key) => key.startsWith('game-packs/')), 'its files are deleted from storage');
 
