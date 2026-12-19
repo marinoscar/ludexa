@@ -25,7 +25,7 @@ A game's progress is its changes to its drive (DOSBox's `persist`): its own save
 
 ## The web and WebAssembly
 
-DOSBox is WebAssembly, and a page may compile it only when its Content Security Policy allows `'wasm-unsafe-eval'`. The APK's policy does. The web server's policy comes from the platform and does not yet ([EnterpriseAppBase #1252](https://github.com/marinoscar/EnterpriseAppBase/issues/1252)): until a platform release adds it, the web card says "DOS games are on this device, but this browser page cannot run them yet: your server needs an update", and the games play in the Android app.
+DOSBox is WebAssembly, and a page may compile it only when its Content Security Policy allows `'wasm-unsafe-eval'`. The APK's policy does. The web server allows it too: Ludexa switches on the platform's WebAssembly opt-in (`infra/nginx/app.d/csp/wasm-unsafe-eval.conf`, EnterpriseAppBase #1252, from Ludexa 0.9.0). A server still on an older Ludexa shows the card "your server needs an update"; updating it fixes that.
 
 ## Code
 
