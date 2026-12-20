@@ -34,6 +34,18 @@ export type CampaignStatus = 'playing' | 'won' | 'lost';
 
 /** Classic's countdown: 60 minutes of active play (spec §7.1). */
 export const CLASSIC_TIME_LIMIT_MS = 60 * 60 * 1000;
+/** What one "Add 15 minutes" adds to a Classic campaign in progress (#205). */
+export const TIME_EXTENSION_MS = 15 * 60 * 1000;
+/** How many times a campaign can be extended (#205): 60 minutes plus up to 10 more hours. */
+export const MAX_TIME_EXTENSIONS = 40;
+/** How many extensions a Classic limit holds, or null when it is not 60 minutes plus whole extensions in range. */
+export function timeExtensionsOf(timeLimitMs: number | null): number | null {
+  if (timeLimitMs === null || timeLimitMs < CLASSIC_TIME_LIMIT_MS) return null;
+  const extra = timeLimitMs - CLASSIC_TIME_LIMIT_MS;
+  if (extra % TIME_EXTENSION_MS !== 0) return null;
+  const count = extra / TIME_EXTENSION_MS;
+  return count <= MAX_TIME_EXTENSIONS ? count : null;
+}
 /** Guard strengths Relaxed offers, in percent of the original (100). */
 export const GUARD_STRENGTHS = [25, 50, 75, 100] as const;
 export const DEFAULT_RELAXED_STRENGTH = 75;
@@ -47,7 +59,7 @@ export const MAX_ELAPSED_MS = 10_000_000_000;
  * and result: a later change of a setting applies to the next campaign only.
  */
 export interface CampaignRules {
-  /** The countdown, or null when running out of time never ends the campaign. */
+  /** The countdown, or null when running out of time never ends the campaign. Classic: 60 minutes, plus any time the player added (#205). */
   readonly timeLimitMs: number | null;
   /** Guard strength, 0–100 (100 is the original). */
   readonly guardStrength: number;
@@ -106,6 +118,8 @@ export type CampaignAction =
   | { readonly type: 'died'; readonly level: number }
   | { readonly type: 'timerExpired'; readonly level: number }
   | { readonly type: 'campaignCompleted'; readonly level: number }
+  /** The player added `TIME_EXTENSION_MS` to a timed campaign in progress (#205). Not a move. */
+  | { readonly type: 'timeAdded'; readonly ms: number }
   /** The runtime's active clock, read by the view; it only ever moves forward. Not a move. */
   | { readonly type: 'clockSynced'; readonly elapsedMs: number; readonly clockStarted: boolean }
   /** The view binds the campaign to the content it starts with (once). Not a move. */
@@ -177,8 +191,9 @@ export function isCampaignState(value: unknown): value is CampaignState {
     (s.engineVersion === null || isContentTag(s.engineVersion)) &&
     (CHECKPOINT_KINDS as readonly unknown[]).includes(s.checkpointKind) &&
     isIntIn(s.highestLevel, s.level as number, MAX_LEVEL) &&
-    // The mode's rules never change inside a campaign: Classic is always the original.
-    (s.mode !== 'classic' || (s.rules.timeLimitMs === CLASSIC_TIME_LIMIT_MS && s.rules.guardStrength === 100 && s.rules.credit)) &&
+    // The mode's rules never change inside a campaign, except the time the player adds to
+    // Classic (#205): its limit is 60 minutes plus whole extensions; its guards are the original.
+    (s.mode !== 'classic' || (timeExtensionsOf(s.rules.timeLimitMs) !== null && s.rules.guardStrength === 100 && s.rules.credit)) &&
     (s.mode !== 'practice' || (s.rules.timeLimitMs === null && !s.rules.credit)) &&
     (s.mode !== 'relaxed' || (s.rules.timeLimitMs === null && s.rules.credit)) &&
     (s.mode !== 'training' || (s.rules.timeLimitMs === null && !s.rules.credit))

@@ -155,7 +155,7 @@ Two checks now guard this:
 
 | Mode | Countdown | Guard strength | Counts as finished | Start level |
 |---|---|---|---|---|
-| Classic | 60 minutes of active play | 100 % | yes | 1 |
+| Classic | 60 minutes of active play, plus any time the player adds (§20) | 100 % | yes | 1 |
 | Relaxed | none (time is still recorded) | 25, 50, 75 (default) or 100 %, `relaxed.guardStrength` | yes | 1 |
 | Practice | none | 100 % | no | any level reached in Classic or Relaxed (`progress.highestLevel`), `practice.startLevel` |
 
@@ -476,3 +476,15 @@ The same review also found:
 5. **Ludexa services.** Campaign progress, timer, sound, settings, saves, resume and results all use Ludexa's services, and resume precision is stated truthfully (level start). Evidence: #90–#93, #98.
 6. **Gates.** The offline, rights, security and regression gates are green in CI, and the packaging gate is added. Fidelity: the fixture part is automated; FID-01 on the original is **unverified** (owner action).
 7. **Docs.** The game README covers the controls guide, tested devices and controllers, the pack profile, known limitations and the build, with the evidence in this ADR. The epic PR reaches main only with green checks.
+
+## 20. Adding time to a Classic campaign (#205)
+
+Owner decision, 2026-12-19: a player who runs short of time in Classic can add 15 minutes to the campaign in progress, and an extended run loses the Time to spare achievement.
+
+- **Where.** The pause menu shows **Add 15 minutes** in a Classic campaign that is playing, and asks first. The game stays paused. The menu also shows the time left ("59:56 left on the clock."), because the level and time line under the picture is hidden while paused.
+- **How much.** 15 minutes each time (`TIME_EXTENSION_MS`), at most 40 times (`MAX_TIME_EXTENSIONS`, 10 extra hours), so a save stays small and checkable.
+- **The save.** The added time raises `rules.timeLimitMs`. The schema stays at version 3, and the validator accepts a Classic limit of exactly 60 minutes plus whole extensions. The clock (`elapsedMs`) is untouched, so adding time never refills anything else and the result records the real play time. The campaign action is `timeAdded`; it is not a move. It is refused in untimed modes, in a finished campaign and past the bound.
+- **The engine.** Patch 0005 makes the vendored countdown read `host.limitMinutes()` live instead of a fixed 60, in `getRemainingMinutes` and the banner every 5 minutes. The adapter passes the limit through `StartOptions.timeLimitMs` and `setTimeLimit`, so the new limit applies mid-level with no restart. With no time added, the engine behaves exactly as before, so `PATCH_SERIES` is unchanged.
+- **Records.** An extended run is still Classic and still a finished campaign ("The end", the Classic group, best time). It never earns Time to spare (`finish-classic`) and never sets the library card's "Classic: best" line: both need a result whose limit is the original 60 minutes.
+- **Compatibility.** A device on a version before 0.10.0 refuses a synced save with an extended limit (its validator wants exactly 60 minutes) and keeps its own copy, so update every device first.
+

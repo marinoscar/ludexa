@@ -22,6 +22,8 @@ export interface MountOptions {
   readonly config: LegacyConfig;
   readonly input: InputReader;
   readonly timed: boolean;
+  /** The countdown's length, read live (#205); default 60 minutes. */
+  readonly timeLimitMs?: () => number;
   readonly onEvent: (event: LegacyEvent) => void;
   /** Campaign milliseconds already played (a resumed campaign). */
   readonly elapsedMs?: number;
@@ -116,6 +118,7 @@ export async function mountLegacySession(options: MountOptions): Promise<LegacyS
     input: options.input,
     config: options.config,
     timed: options.timed,
+    timeLimitMs: options.timeLimitMs,
     canvas: () => game?.canvas ?? (options.container.querySelector('canvas') as HTMLCanvasElement),
     container: options.container,
     classicGestures: options.classicGestures,

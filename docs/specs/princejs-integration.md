@@ -271,7 +271,7 @@ Optional enhancements: left-handed controls, adjustable difficulty, reduced flas
 
 | Mode | Default behavior | Result policy |
 | --- | --- | --- |
-| Classic | Original 60-minute challenge, authentic movement, combat and traps, default guard strength 100%, original campaign content only when authorized | Classic records; no level skips, rewinds or assisted rules. |
+| Classic | Original 60-minute challenge, authentic movement, combat and traps, default guard strength 100%, original campaign content only when authorized. The player may add 15 minutes at a time from the pause menu (#205). | Classic records; no level skips, rewinds or assisted rules. A run with added time is a finished campaign but never a "Time to spare" record. |
 | Relaxed | No campaign countdown failure; same movement/combat; adjustable guard strength | Separate records, clearly labeled. |
 | Practice | Unlocked level/training room, restart and learn freely, optional assist features | No classic campaign completion credit. |
 

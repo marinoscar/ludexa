@@ -9,6 +9,8 @@
 //  1. The level and time line shows the level and the Classic time left.
 //  2. Restart level asks first; "Keep playing" changes nothing; "Restart level" puts the hero
 //     back where the level started and the campaign clock goes on (never refilled).
+//  2b. Add 15 minutes (#205): asks first and says Time to spare is lost; "Not now" changes
+//     nothing; "Add 15 minutes" raises the Classic time left by 15 minutes and the menu stays.
 //  3. Sound and display: the retro screen lines and the level and time line follow their
 //     switches, and reduced flashing is stored for the profile (the settings sheet reads it).
 //  4. The header's New game asks in the campaign's words; "Keep playing" keeps the campaign.
@@ -143,6 +145,38 @@ try {
     await p.waitForTimeout(600);
     const clockAfter = await clockOf(p);
     check(clockAfter >= clockPaused, `the campaign clock is not refilled by a restart (${clockPaused} → ${clockAfter} ms)`);
+
+    // 2b. Add 15 minutes (#205).
+    // While paused the menu says the time left; while playing the level and time line does.
+    const leftMs = async () => {
+      const menu = p.locator('[data-pause-menu] [data-clock-line]');
+      const text = (await menu.count()) ? await menu.textContent() : await hud.textContent();
+      const m = /(?:(\d+):)?(\d+):(\d\d) left/.exec(text ?? '');
+      return m ? ((Number(m[1] ?? 0) * 60 + Number(m[2])) * 60 + Number(m[3])) * 1000 : Number.NaN;
+    };
+    await pause(p);
+    await p.waitForTimeout(300);
+    const beforeAdd = await leftMs();
+    check(/^\d+:\d\d left on the clock\.$/.test((await p.locator('[data-clock-line]').textContent()) ?? ''), `the pause menu says the Classic time left (${await p.locator('[data-clock-line]').textContent()})`);
+    await menuButton(p, 'Add 15 minutes').click();
+    const timeQuestion = p.locator('[data-pause-question="time"]');
+    check(await timeQuestion.isVisible(), 'Add 15 minutes asks first');
+    check(/no longer for Time to spare/.test((await timeQuestion.textContent()) ?? ''), 'and says the run no longer counts for Time to spare');
+    check((await p.evaluate(() => document.activeElement?.textContent)) === 'Not now', 'the safe answer, Not now, has focus');
+    await p.screenshot({ path: join(SHOTS, 'desktop-add-time-question.png') });
+    await timeQuestion.getByRole('button', { name: 'Not now' }).click();
+    await p.waitForTimeout(300);
+    check(Math.abs((await leftMs()) - beforeAdd) < 1500, `Not now changes nothing (${beforeAdd} → ${await leftMs()} ms left)`);
+    await menuButton(p, 'Add 15 minutes').click();
+    await timeQuestion.getByRole('button', { name: 'Add 15 minutes' }).click();
+    await p.waitForTimeout(300);
+    const afterAdd = await leftMs();
+    check(afterAdd - beforeAdd > 15 * 60_000 - 1500 && afterAdd - beforeAdd < 15 * 60_000 + 1500, `Add 15 minutes adds 15 minutes to the time left (${beforeAdd} → ${afterAdd} ms)`);
+    check((await p.locator('[data-pause-menu]').count()) === 1 && (await p.evaluate(() => document.activeElement?.textContent)) === 'Resume', 'the game stays paused, with focus on Resume');
+    await menuButton(p, 'Resume').click();
+    await p.waitForTimeout(1500);
+    const playing = await leftMs();
+    check(playing <= afterAdd && playing > 70 * 60_000, `the extended countdown runs on under the picture (${playing} ms left)`);
 
     // 3. Sound and display.
     await pause(p);

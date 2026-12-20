@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-19
+
+### Added
+
+- **Retro Adventure: Add 15 minutes** (#205). A Classic campaign that is running short of time can get 15 more minutes from the pause menu, as often as needed (up to 10 extra hours). The game asks first, then shows the new time left in the menu and under the picture, and the in-game "minutes left" countdown follows it. A campaign already in progress gets the option too. An extended run still counts as a finished campaign but no longer earns **Time to spare** or the library card's best Classic time.
+
+### Known limits
+
+- A device still on 0.9.x or older refuses a synced save that has added time (it keeps its own copy): update every device to 0.10.0.
+
 ## [0.9.0] - 2026-12-19
 
 ### Added
