@@ -168,9 +168,19 @@ curl -fsSL https://raw.githubusercontent.com/marinoscar/ludexa/main/install.sh |
 ludexa deploy update --root /opt/infra/apps/ludexa
 ```
 
-The update fetches the ref, asks for any new `.env.example` key, builds, migrates, re-seeds permissions, restarts and waits for health; "up to date" when the ref has not moved (`--force` rebuilds anyway). Back up first (Administration → Database backup → Back up now) when the update carries a migration. Then [Verify](#4-verify). An administrator can also update from Administration → Software update once the host runner is installed (`ludexa deploy runner install`; "back up first" works because `db-backup` is enabled).
+The update fetches the ref, asks for any new `.env.example` key, builds, migrates, re-seeds permissions, restarts and waits for health; "up to date" when the ref has not moved (`--force` rebuilds anyway). Back up first (Administration → Database backup → Back up now) when the update carries a migration. Then [Verify](#4-verify).
 
 Then Administration → About shows the new version, its commit and the time of the deploy.
+
+### Updating from the admin UI
+
+An administrator can also update from Administration → Software update (`/admin/settings/software-update`, permission `software_update:read`; starting and cancelling an update need `software_update:write`). The page writes a signed request into the deployment's spool and a host runner on the server performs the same `ludexa deploy update`.
+
+- `ludexa deploy install` and `ludexa deploy update` install or refresh the host runner themselves (the `update-runner` step). To install it by hand: `sudo env "PATH=$PATH" ludexa deploy runner install --root /opt/infra/apps/ludexa`.
+- `ludexa deploy runner status --root /opt/infra/apps/ludexa` checks it: the unit is active and runs as the deploy user.
+- "Back up first" on the page takes a database backup through the `db-backup` slice before the update starts, so object storage must be configured (Administration → Object storage).
+
+Design and recovery: EnterpriseAppBase `docs/specs/software-update.md` and `docs/runbooks/software-update.md`.
 
 Players are not interrupted: an open web app keeps running its version, downloads the new one in the background and runs it on the next launch, with no prompt (apps/web/README.md, "Updates").
 
