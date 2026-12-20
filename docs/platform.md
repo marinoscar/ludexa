@@ -115,7 +115,7 @@ and restart. Nothing else is required in code: the slice's runtime configuration
 | `ai` | `@mui/x-data-grid` (its lists use the packaged data table) |
 | `telemetry` | `@mui/x-charts`, `@mui/x-data-grid`, `@uiw/react-codemirror`, `@codemirror/lang-sql` |
 
-The root `package.json` carries `overrides: { "fastify": "^5" }` because `@nestjs/platform-fastify` pins one exact `fastify` and the API declares the peer range: without it npm installs two copies and the Fastify plugin types stop matching. It also carries `"@marinoscar/platform-infra": "0.1.0-next.47"` (#204): that release added the WebAssembly opt-in Ludexa uses, but `@marinoscar/platform-cli` 0.1.0-next.46 pins infra next.46 exactly, so without it the root `platform-infra` command (and `platform:check`) would run the older copy. Drop it when a platform-cli release pins next.47 or later.
+The root `package.json` carries `overrides: { "fastify": "^5" }` because `@nestjs/platform-fastify` pins one exact `fastify` and the API declares the peer range: without it npm installs two copies and the Fastify plugin types stop matching. (An `@marinoscar/platform-infra` override added for #204 was dropped with the move to 0.1.0-next.47: `@marinoscar/platform-cli` 0.1.0-next.47 pins infra next.47 itself.)
 
 `@mui/x-data-grid` stays while either slice, or any other page of yours that uses the packaged data table, remains.
 

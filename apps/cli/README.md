@@ -25,7 +25,7 @@ export PATH="$HOME/.local/bin:$PATH"
 Check it:
 
 ```bash
-ludexa --version        # e.g. 0.2.1 (platform 0.1.0-next.46)
+ludexa --version        # e.g. 0.2.1 (platform 0.1.0-next.47)
 ```
 
 ### Install a branch or tag
