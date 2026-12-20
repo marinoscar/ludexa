@@ -1,6 +1,6 @@
 {
   "name": "web",
-  "version": "0.10.1",
+  "version": "0.10.2",
   "private": true,
   "type": "module",
   "scripts": {
@@ -42,7 +42,7 @@
     "@ludexa/game-registry": "^0.1.0",
     "@ludexa/game-sdk": "^0.1.0",
     "@ludexa/local-storage": "^0.1.0",
-    "@marinoscar/platform-web": "0.1.0-next.46",
+    "@marinoscar/platform-web": "0.1.0-next.47",
     "@mui/icons-material": "^9.1.0",
     "@mui/material": "^9.1.0",
     "@mui/x-charts": "^9.14.0",

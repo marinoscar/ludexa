@@ -1,6 +1,6 @@
 {
   "name": "api",
-  "version": "0.10.1",
+  "version": "0.10.2",
   "private": true,
   "engines": {
     "node": ">=24"
@@ -30,9 +30,9 @@
     "@fastify/cookie": "~11.0.2",
     "@fastify/multipart": "^10.0.0",
     "@ludexa/game-packs": "*",
-    "@marinoscar/platform-api": "0.1.0-next.46",
-    "@marinoscar/platform-contract": "0.1.0-next.46",
-    "@marinoscar/platform-db": "0.1.0-next.46",
+    "@marinoscar/platform-api": "0.1.0-next.47",
+    "@marinoscar/platform-contract": "0.1.0-next.47",
+    "@marinoscar/platform-db": "0.1.0-next.47",
     "@nestjs/common": "^11.1.12",
     "@nestjs/config": "^4.0.2",
     "@nestjs/core": "^11.1.12",
